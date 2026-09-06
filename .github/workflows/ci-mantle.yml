@@ -2,10 +2,10 @@ name: ci-mantle
 
 on:
   pull_request:
-    paths: ["apps/mantle/**"]
+    paths: ["apps/mantle/**", ".github/workflows/ci-mantle.yml"]
   push:
     branches: [main]
-    paths: ["apps/mantle/**"]
+    paths: ["apps/mantle/**", ".github/workflows/ci-mantle.yml"]
 
 defaults:
   run:

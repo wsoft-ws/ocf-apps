@@ -3,7 +3,10 @@ name: build-and-push
 on:
   push:
     branches: [main]
-    paths: ["apps/*/Dockerfile", "apps/**"]
+    paths:
+      - "apps/*/Dockerfile"
+      - "apps/**"
+      - ".github/workflows/build-and-push.yml"
 
 jobs:
   detect:
