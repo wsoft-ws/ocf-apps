@@ -1,0 +1,63 @@
+name: build-and-push
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ "apps/*/Dockerfile", "apps/**" ]
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.detect.outputs.apps }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Detect apps with changes
+        id: detect
+        run: |
+          base="${{ github.event.before }}"
+          if ! git cat-file -e "$base" 2>/dev/null; then
+            base=$(git rev-list --max-parents=0 HEAD)
+          fi
+
+          changed_apps=$(git diff --name-only "$base" "${{ github.sha }}" -- apps | cut -d/ -f2 | sort -u)
+
+          apps=$(for app in $changed_apps; do
+            [ -f "apps/$app/Dockerfile" ] && echo "$app"
+          done | jq -R -s -c 'split("\n") | map(select(length > 0))')
+
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+
+  build-push:
+    needs: detect
+    if: needs.detect.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: ${{ fromJson(needs.detect.outputs.apps) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to cr.wsnet.jp
+        uses: docker/login-action@v3
+        with:
+          registry: cr.wsnet.jp
+          username: ${{ secrets.CR_USERNAME }}
+          password: ${{ secrets.CR_PASSWORD }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/${{ matrix.app }}
+          push: true
+          tags: |
+            cr.wsnet.jp/ocf-apps/${{ matrix.app }}:latest
+            cr.wsnet.jp/ocf-apps/${{ matrix.app }}:${{ github.sha }}
