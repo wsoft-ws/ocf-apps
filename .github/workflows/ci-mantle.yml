@@ -14,6 +14,8 @@ defaults:
 jobs:
   ci:
     runs-on: wsoft-ws-arc-docker
+    env:
+      RUNNER_TOOL_CACHE: /tmp/hostedtoolcache
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
