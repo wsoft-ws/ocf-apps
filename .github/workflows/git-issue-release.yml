@@ -1,0 +1,22 @@
+name: git-issue-release
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [released]
+
+jobs:
+  action:
+    runs-on: wsoft-ws-arc
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: kouki-dan/git-issue-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          release-tag-pattern: ^v
+          release-label: "release"
