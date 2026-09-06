@@ -10,9 +10,8 @@ jobs:
   action:
     runs-on: wsoft-ws-arc
     permissions:
-      contents: read
+      contents: write
       issues: write
-      pull-requests: read
     steps:
       - uses: kouki-dan/git-issue-release@v1
         env:
