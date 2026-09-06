@@ -28,6 +28,7 @@ jobs:
         with:
           bundler-cache: true
           working-directory: apps/mantle
+          self-hosted: true
 
       - name: Run CI (setup, lint, security scans, tests)
         env:
