@@ -2,12 +2,12 @@ name: build-and-push
 
 on:
   push:
-    branches: [ main ]
-    paths: [ "apps/*/Dockerfile", "apps/**" ]
+    branches: [main]
+    paths: ["apps/*/Dockerfile", "apps/**"]
 
 jobs:
   detect:
-    runs-on: ubuntu-latest
+    runs-on: wsoft-ws-arc
     outputs:
       apps: ${{ steps.detect.outputs.apps }}
     steps:
@@ -35,7 +35,7 @@ jobs:
   build-push:
     needs: detect
     if: needs.detect.outputs.apps != '[]'
-    runs-on: ubuntu-latest
+    runs-on: wsoft-ws-arc-docker
     strategy:
       matrix:
         app: ${{ fromJson(needs.detect.outputs.apps) }}

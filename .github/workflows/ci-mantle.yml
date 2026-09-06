@@ -2,10 +2,10 @@ name: ci-mantle
 
 on:
   pull_request:
-    paths: [ "apps/mantle/**" ]
+    paths: ["apps/mantle/**"]
   push:
-    branches: [ main ]
-    paths: [ "apps/mantle/**" ]
+    branches: [main]
+    paths: ["apps/mantle/**"]
 
 defaults:
   run:
@@ -13,7 +13,7 @@ defaults:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    runs-on: wsoft-ws-arc-docker
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -24,7 +24,6 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: apps/mantle/.ruby-version
           bundler-cache: true
           working-directory: apps/mantle
 
