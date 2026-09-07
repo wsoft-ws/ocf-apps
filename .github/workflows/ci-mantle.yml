@@ -14,8 +14,6 @@ defaults:
 jobs:
   ci:
     runs-on: wsoft-ws-arc-docker
-    env:
-      RUNNER_TOOL_CACHE: /tmp/hostedtoolcache
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -23,12 +21,14 @@ jobs:
       - name: Install packages
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libvips
 
+      - name: Fix tool cache permissions
+        run: sudo mkdir -p /opt/hostedtoolcache && sudo chown -R "$(id -u):$(id -g)" /opt/hostedtoolcache
+
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
           working-directory: apps/mantle
-          self-hosted: true
 
       - name: Run CI (setup, lint, security scans, tests)
         env:
