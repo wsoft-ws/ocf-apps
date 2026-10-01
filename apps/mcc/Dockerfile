@@ -1,9 +1,15 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.21.0-alpine AS build
+# alpine(musl)だとvite依存のrolldownのネイティブバインディングがnpmの
+# optionalDependencies解決バグ(https://github.com/npm/cli/issues/4828)で
+# 見つからず壊れるため、CIランナーと同じglibc系(bookworm-slim)を使う。
+FROM node:24.21.0-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# .npmはCI(ワークフロー側)が事前に`npm ci --cache .npm`で温めたキャッシュ。
+# ArcランナーのDockerビルド環境はnpmレジストリに出られないため--offlineで使う。
+COPY .npm ./.npm
+RUN npm ci --cache ./.npm --prefer-offline --offline && rm -rf .npm
 COPY . .
 RUN npm run build
 

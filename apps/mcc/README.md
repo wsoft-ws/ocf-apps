@@ -14,3 +14,11 @@ npm run dev
 ## デプロイ
 
 `npm run build`で静的ファイルを生成し、nginxで配信する。`config.js`はk8sのConfigMap(`k8s/base/mcc/configmap.yaml`、環境ごとにocf-release側でoverlayされる)でビルド後に上書きされるため、ビルド時にAPIのURLを埋め込む必要はない。
+
+Dockerビルドは、ArcランナーのDockerビルド環境がnpmレジストリに出られないため`.npm`キャッシュを事前に温めて`--offline`で使う(questrecordと同じ構成、CIが自動でやる)。`.npm`はDockerfileのビルドステージ(`node:24.21.0-bookworm-slim`)と同じOS/archで温める必要がある(vite依存のrolldownがネイティブバインディングを持つため、macOSで温めたキャッシュはLinuxコンテナ内では使えない)。ローカルでイメージをビルドする場合:
+
+```sh
+docker run --rm -v "$(pwd)":/app -w /app node:24.21.0-bookworm-slim npm ci --cache .npm
+rm -rf node_modules
+docker build -t mcc .
+```

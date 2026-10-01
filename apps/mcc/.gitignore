@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Dockerビルド用に温めるoffline npmキャッシュ(CIが生成する)
+.npm
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

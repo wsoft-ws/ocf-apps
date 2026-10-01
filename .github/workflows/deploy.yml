@@ -69,6 +69,20 @@ jobs:
           username: ${{ secrets.CR_USERNAME }}
           password: ${{ secrets.CR_PASSWORD }}
 
+      # ArcランナーのDockerビルド環境はnpmレジストリに出られないため、npmアプリは
+      # ここでキャッシュを温めてDockerfile側で`npm ci --offline`させる
+      # (questrecordと同じ対応)。
+      - name: Set up Node (if npm app)
+        if: hashFiles(format('apps/{0}/package-lock.json', matrix.app)) != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/${{ matrix.app }}/.nvmrc
+
+      - name: Warm npm cache for offline Docker build
+        if: hashFiles(format('apps/{0}/package-lock.json', matrix.app)) != ''
+        working-directory: apps/${{ matrix.app }}
+        run: npm ci --cache .npm
+
       - name: Build and push ${{ matrix.app }} image
         uses: docker/build-push-action@v6
         with:
