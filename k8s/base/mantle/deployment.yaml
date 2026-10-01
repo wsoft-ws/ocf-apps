@@ -5,10 +5,6 @@ metadata:
   namespace: ocf
 spec:
   replicas: 1
-  # SQLite(storage/)はReadWriteOnce PVC上の単一ファイル群。ローリング中に新旧
-  # Podが同時にPVCをマウントしようとするとスタックするため、先に旧Podを消す。
-  strategy:
-    type: Recreate
   selector:
     matchLabels:
       app: mantle
@@ -23,10 +19,6 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
-        # PVC/emptyDirはデフォルトでroot所有で作られ、UID 1000では書き込めない
-        # (mini_magickが/tmpを要求して落ちた原因)。fsGroupでGID 1000に
-        # chownさせて書き込み可能にする。
-        fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -37,15 +29,11 @@ spec:
             - name: http
               containerPort: 80
           env:
-            # 単一サーバー構成なので、Solid QueueのSupervisorをPuma内で動かす
-            # (config/deploy.yml の Kamal 設定と同じ方針)。
-            - name: SOLID_QUEUE_IN_PUMA
-              value: "true"
-            - name: RAILS_MASTER_KEY
+            - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
                   name: mantle-secret
-                  key: RAILS_MASTER_KEY
+                  key: DATABASE_URL
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -59,43 +47,21 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
-          # docker-entrypointが起動ごとに`db:prepare`(マイグレーション含む)を
-          # 実行してからHTTPサーバーが上がる。初回や大きめのマイグレーションは
-          # livenessProbeの猶予(10s+15s*2=40s)を超えうるため、startupProbeで
-          # 十分な時間(最大5分)を与えてからlivenessに切り替える。
           startupProbe:
             httpGet:
-              path: /up
+              path: /healthz
               port: http
             periodSeconds: 5
-            failureThreshold: 60
+            failureThreshold: 12
           livenessProbe:
             httpGet:
-              path: /up
+              path: /healthz
               port: http
-            initialDelaySeconds: 10
+            initialDelaySeconds: 5
             periodSeconds: 15
           readinessProbe:
             httpGet:
-              path: /up
+              path: /healthz
               port: http
             initialDelaySeconds: 5
             periodSeconds: 10
-          volumeMounts:
-            - name: storage
-              mountPath: /rails/storage
-            - name: tmp
-              mountPath: /rails/tmp
-            # mini_magick(ActiveStorageの画像解析)がロード時にRubyの
-            # システム一時ディレクトリ(絶対パスの/tmp。/rails/tmpとは別)を
-            # 要求し、readOnlyRootFilesystemだと書き込めず起動がクラッシュする。
-            - name: system-tmp
-              mountPath: /tmp
-      volumes:
-        - name: storage
-          persistentVolumeClaim:
-            claimName: mantle-storage
-        - name: tmp
-          emptyDir: {}
-        - name: system-tmp
-          emptyDir: {}

@@ -10,7 +10,6 @@ resources:
   - mantle/service.yaml
   - mantle/deployment.yaml
   - mantle/externalsecret.yaml
-  - mantle/pvc.yaml
 
   # --- cr.wsnet.jp イメージ pull 認証 ---
   - registry-credentials.yaml
