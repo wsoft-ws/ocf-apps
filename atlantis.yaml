@@ -1,0 +1,15 @@
+version: 3
+
+# db-prod と db-stg が同じプロバイダ(cyrilgdn/postgresql)を並行取得すると
+# プラグインキャッシュが競合して checksum mismatch を起こすことがあるため
+# 直列実行にする。
+parallel_plan: false
+parallel_apply: false
+
+automerge: true
+
+projects:
+  - name: mantle-db-prod
+    dir: ./terraform/mantle/db/prod
+  - name: mantle-db-stg
+    dir: ./terraform/mantle/db/stg
