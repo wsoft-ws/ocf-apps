@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.3](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.2...v0.0.3) - 2026-10-01
+
+- mcc: 予約管理の社内向け管理画面を追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/12
+
 ## [v0.0.2](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.1...v0.0.2) - 2026-10-01
 
 - mantle: 絶対パスの/tmpにもemptyDirをマウント by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/7
