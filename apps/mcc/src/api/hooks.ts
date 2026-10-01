@@ -13,6 +13,7 @@ import {
   reservationSchema,
   reservationsListSchema,
 } from "@/api/types";
+import { recruitmentNoticeText } from "@/lib/recruitment-notice";
 
 export function useReservations() {
   return useQuery({
@@ -107,5 +108,29 @@ export function useDeleteAttendee(reservationId: number) {
       apiFetch<void>(`/api/attendees/${attendeeId}`, { method: "DELETE" }),
     invalidateKey: ["reservations", reservationId],
     successMessage: "クルーを削除しました。",
+  });
+}
+
+export function useIssueRecruitmentNotice() {
+  return useMutation({
+    mutationFn: async ({
+      reservation,
+      attendee,
+    }: {
+      reservation: Reservation;
+      attendee: Attendee;
+    }) => {
+      const response = await fetch("https://receipt.taiseiue.jp/print", {
+        method: "POST",
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        body: recruitmentNoticeText(reservation, attendee),
+      });
+
+      if (!response.ok) {
+        throw new Error(`印刷サービスへの送信に失敗しました (${response.status})`);
+      }
+    },
+    onSuccess: () => toast.success("採用通知を発行しました。"),
+    onError: (error) => toast.error(error.message),
   });
 }

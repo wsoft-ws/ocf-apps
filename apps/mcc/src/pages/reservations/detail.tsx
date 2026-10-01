@@ -5,6 +5,7 @@ import {
   useAddAttendee,
   useDeleteAttendee,
   useDeleteReservation,
+  useIssueRecruitmentNotice,
   useReservation,
   useUpdateReservation,
 } from "@/api/hooks";
@@ -56,6 +57,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
   const deleteMutation = useDeleteReservation();
   const addAttendeeMutation = useAddAttendee(reservationId);
   const deleteAttendeeMutation = useDeleteAttendee(reservationId);
+  const issueRecruitmentNoticeMutation = useIssueRecruitmentNotice();
 
   return (
     <div className="max-w-2xl space-y-8">
@@ -119,8 +121,8 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
         </h2>
 
         <div className="rounded-xl border bg-background shadow-sm">
-          <Table>
-            <TableHeader>
+            <Table>
+              <TableHeader>
               <TableRow>
                 <TableHead>ID</TableHead>
                 <TableHead className="w-0" />
@@ -132,15 +134,29 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                   <TableRow key={a.id}>
                     <TableCell>{a.id}</TableCell>
                     <TableCell className="text-right">
-                      <ConfirmActionButton
-                        triggerLabel="削除"
-                        triggerVariant="outline"
-                        title="このクルーを削除しますか?"
-                        description="この操作は取り消せません。"
-                        actionLabel="削除する"
-                        pending={deleteAttendeeMutation.isPending}
-                        onConfirm={() => deleteAttendeeMutation.mutate(a.id)}
-                      />
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          variant="outline"
+                          disabled={issueRecruitmentNoticeMutation.isPending}
+                          onClick={() =>
+                            issueRecruitmentNoticeMutation.mutate({
+                              reservation,
+                              attendee: a,
+                            })
+                          }
+                        >
+                          採用通知発行
+                        </Button>
+                        <ConfirmActionButton
+                          triggerLabel="削除"
+                          triggerVariant="outline"
+                          title="このクルーを削除しますか?"
+                          description="この操作は取り消せません。"
+                          actionLabel="削除する"
+                          pending={deleteAttendeeMutation.isPending}
+                          onConfirm={() => deleteAttendeeMutation.mutate(a.id)}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
