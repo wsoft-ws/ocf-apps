@@ -63,7 +63,7 @@ func TestReservationCRUD(t *testing.T) {
 	visitAt := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
 
 	// Create
-	rec := doJSON(t, mux, http.MethodPost, "/reservations", map[string]any{
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
 		"visit_at": visitAt,
 		"issuer":   "staff-a",
 	})
@@ -79,13 +79,13 @@ func TestReservationCRUD(t *testing.T) {
 	}
 
 	// Get
-	rec = doJSON(t, mux, http.MethodGet, "/reservations/1", nil)
+	rec = doJSON(t, mux, http.MethodGet, "/api/reservations/1", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("get: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// List
-	rec = doJSON(t, mux, http.MethodGet, "/reservations", nil)
+	rec = doJSON(t, mux, http.MethodGet, "/api/reservations", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("list: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -98,7 +98,7 @@ func TestReservationCRUD(t *testing.T) {
 	}
 
 	// Update
-	rec = doJSON(t, mux, http.MethodPatch, "/reservations/1", map[string]any{
+	rec = doJSON(t, mux, http.MethodPatch, "/api/reservations/1", map[string]any{
 		"issuer": "staff-b",
 	})
 	if rec.Code != http.StatusOK {
@@ -113,7 +113,7 @@ func TestReservationCRUD(t *testing.T) {
 	}
 
 	// Add attendee
-	rec = doJSON(t, mux, http.MethodPost, "/reservations/1/attendees", nil)
+	rec = doJSON(t, mux, http.MethodPost, "/api/reservations/1/attendees", nil)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("add attendee: expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -126,7 +126,7 @@ func TestReservationCRUD(t *testing.T) {
 	}
 
 	// Get again, expect attendee embedded
-	rec = doJSON(t, mux, http.MethodGet, "/reservations/1", nil)
+	rec = doJSON(t, mux, http.MethodGet, "/api/reservations/1", nil)
 	var withAttendee Reservation
 	if err := json.Unmarshal(rec.Body.Bytes(), &withAttendee); err != nil {
 		t.Fatalf("decode get response: %v", err)
@@ -136,19 +136,19 @@ func TestReservationCRUD(t *testing.T) {
 	}
 
 	// Delete attendee
-	rec = doJSON(t, mux, http.MethodDelete, "/attendees/1", nil)
+	rec = doJSON(t, mux, http.MethodDelete, "/api/attendees/1", nil)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("delete attendee: expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// Delete reservation
-	rec = doJSON(t, mux, http.MethodDelete, "/reservations/1", nil)
+	rec = doJSON(t, mux, http.MethodDelete, "/api/reservations/1", nil)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("delete reservation: expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// Get after delete, expect 404
-	rec = doJSON(t, mux, http.MethodGet, "/reservations/1", nil)
+	rec = doJSON(t, mux, http.MethodGet, "/api/reservations/1", nil)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("get after delete: expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}

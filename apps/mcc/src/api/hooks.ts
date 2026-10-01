@@ -1,0 +1,111 @@
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
+import { toast } from "sonner";
+
+import { apiFetch } from "@/api/client";
+import {
+  type Attendee,
+  type Reservation,
+  reservationSchema,
+  reservationsListSchema,
+} from "@/api/types";
+
+export function useReservations() {
+  return useQuery({
+    queryKey: ["reservations"],
+    queryFn: async () =>
+      reservationsListSchema.parse(
+        await apiFetch<unknown>("/api/reservations"),
+      ),
+  });
+}
+
+export function useReservation(id: number) {
+  return useQuery({
+    queryKey: ["reservations", id],
+    queryFn: async () =>
+      reservationSchema.parse(
+        await apiFetch<unknown>(`/api/reservations/${id}`),
+      ),
+  });
+}
+
+// useReservationMutation wraps useMutation with the shared success-toast /
+// error-toast / cache-invalidation behavior of the reservation actions.
+function useReservationMutation<TData, TVariables>({
+  mutationFn,
+  invalidateKey,
+  successMessage,
+}: {
+  mutationFn: (variables: TVariables) => Promise<TData>;
+  invalidateKey: QueryKey;
+  successMessage: string;
+}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => toast.success(successMessage),
+    onError: (error) => toast.error(error.message),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: invalidateKey });
+      void queryClient.invalidateQueries({ queryKey: ["reservations"] });
+    },
+  });
+}
+
+export function useCreateReservation() {
+  return useReservationMutation({
+    mutationFn: (input: { visit_at: string; issuer: string }) =>
+      apiFetch<Reservation>("/api/reservations", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    invalidateKey: ["reservations"],
+    successMessage: "予約を作成しました。",
+  });
+}
+
+export function useUpdateReservation(id: number) {
+  return useReservationMutation({
+    mutationFn: (input: { visit_at?: string; issuer?: string }) =>
+      apiFetch<Reservation>(`/api/reservations/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    invalidateKey: ["reservations", id],
+    successMessage: "予約を更新しました。",
+  });
+}
+
+export function useDeleteReservation() {
+  return useReservationMutation({
+    mutationFn: (id: number) =>
+      apiFetch<void>(`/api/reservations/${id}`, { method: "DELETE" }),
+    invalidateKey: ["reservations"],
+    successMessage: "予約を削除しました。",
+  });
+}
+
+export function useAddAttendee(reservationId: number) {
+  return useReservationMutation({
+    mutationFn: () =>
+      apiFetch<Attendee>(`/api/reservations/${reservationId}/attendees`, {
+        method: "POST",
+      }),
+    invalidateKey: ["reservations", reservationId],
+    successMessage: "予約者を追加しました。",
+  });
+}
+
+export function useDeleteAttendee(reservationId: number) {
+  return useReservationMutation({
+    mutationFn: (attendeeId: number) =>
+      apiFetch<void>(`/api/attendees/${attendeeId}`, { method: "DELETE" }),
+    invalidateKey: ["reservations", reservationId],
+    successMessage: "予約者を削除しました。",
+  });
+}

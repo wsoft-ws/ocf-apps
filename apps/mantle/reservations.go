@@ -241,15 +241,18 @@ func (s *server) deleteAttendee(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// 公開APIは/api配下に置く。mccのnginxがこのprefixだけ内部Service経由で
+// プロキシするため(mantleはexternalに公開しない)。/healthzはk8sのprobeが
+// Service経由で直接叩くのでprefix不要。
 func (s *server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
-	mux.HandleFunc("POST /reservations", s.createReservation)
-	mux.HandleFunc("GET /reservations", s.listReservations)
-	mux.HandleFunc("GET /reservations/{id}", s.getReservation)
-	mux.HandleFunc("PATCH /reservations/{id}", s.updateReservation)
-	mux.HandleFunc("DELETE /reservations/{id}", s.deleteReservation)
-	mux.HandleFunc("POST /reservations/{id}/attendees", s.addAttendee)
-	mux.HandleFunc("DELETE /attendees/{id}", s.deleteAttendee)
+	mux.HandleFunc("POST /api/reservations", s.createReservation)
+	mux.HandleFunc("GET /api/reservations", s.listReservations)
+	mux.HandleFunc("GET /api/reservations/{id}", s.getReservation)
+	mux.HandleFunc("PATCH /api/reservations/{id}", s.updateReservation)
+	mux.HandleFunc("DELETE /api/reservations/{id}", s.deleteReservation)
+	mux.HandleFunc("POST /api/reservations/{id}/attendees", s.addAttendee)
+	mux.HandleFunc("DELETE /api/attendees/{id}", s.deleteAttendee)
 	return mux
 }

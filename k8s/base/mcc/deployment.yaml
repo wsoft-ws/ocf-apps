@@ -54,12 +54,6 @@ spec:
           volumeMounts:
             - name: nginx-tmp
               mountPath: /tmp
-            - name: mcc-config
-              mountPath: /usr/share/nginx/html/config.js
-              subPath: config.js
       volumes:
         - name: nginx-tmp
           emptyDir: {}
-        - name: mcc-config
-          configMap:
-            name: mcc-config

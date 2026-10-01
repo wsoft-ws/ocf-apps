@@ -1,13 +1,43 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "./index.css";
-import { router } from "./router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createBrowserRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 
-const queryClient = new QueryClient();
+import { AppLayout } from "@/components/layout/app-layout";
+import { NewReservationPage } from "@/pages/reservations/new";
+import { ReservationDetailPage } from "@/pages/reservations/detail";
+import { ReservationsPage } from "@/pages/reservations/index";
+import "@/index.css";
 
-createRoot(document.getElementById("root")!).render(
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+const router = createBrowserRouter([
+  {
+    element: <AppLayout />,
+    children: [
+      { path: "/", element: <ReservationsPage /> },
+      { path: "/reservations/new", element: <NewReservationPage /> },
+      { path: "/reservations/:id", element: <ReservationDetailPage /> },
+    ],
+  },
+]);
+
+const rootElement = document.getElementById("root");
+
+if (!rootElement) {
+  throw new Error("Root element was not found");
+}
+
+createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

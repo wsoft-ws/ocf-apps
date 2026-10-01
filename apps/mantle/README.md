@@ -2,6 +2,8 @@
 
 OCF(アトラクション)の予約を管理する Go 製 REST API サーバー。外部 PostgreSQL に予約(`reservations`)と予約者(`attendees`)を保存する。
 
+外部に公開しない内部APIで、[apps/mcc](../mcc)のnginxが`/api`配下をこのサービスにreverse proxyする。
+
 ## 環境変数
 
 - `DATABASE_URL`(必須): PostgreSQL接続文字列。例: `postgres://user:pass@host:5432/dbname?sslmode=disable`
@@ -24,15 +26,15 @@ TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=
 
 ## API
 
-| Method | Path                          | 説明                               |
-| ------ | ----------------------------- | ---------------------------------- |
-| GET    | `/healthz`                    | ヘルスチェック(DB疎通確認)        |
-| POST   | `/reservations`                | 予約作成 `{visit_at, issuer}`      |
-| GET    | `/reservations`                | 予約一覧                           |
-| GET    | `/reservations/{id}`           | 予約詳細(予約者一覧を含む)        |
-| PATCH  | `/reservations/{id}`           | 予約更新 `{visit_at?, issuer?}`    |
-| DELETE | `/reservations/{id}`           | 予約削除(予約者も連動削除)        |
-| POST   | `/reservations/{id}/attendees` | 予約者を1件追加                    |
-| DELETE | `/attendees/{id}`              | 予約者を1件削除                    |
+| Method | Path                              | 説明                               |
+| ------ | ---------------------------------- | ---------------------------------- |
+| GET    | `/healthz`                         | ヘルスチェック(DB疎通確認)        |
+| POST   | `/api/reservations`                | 予約作成 `{visit_at, issuer}`      |
+| GET    | `/api/reservations`                | 予約一覧                           |
+| GET    | `/api/reservations/{id}`           | 予約詳細(予約者一覧を含む)        |
+| PATCH  | `/api/reservations/{id}`           | 予約更新 `{visit_at?, issuer?}`    |
+| DELETE | `/api/reservations/{id}`           | 予約削除(予約者も連動削除)        |
+| POST   | `/api/reservations/{id}/attendees` | 予約者を1件追加                    |
+| DELETE | `/api/attendees/{id}`              | 予約者を1件削除                    |
 
 `visit_at` / `issued_at` は RFC3339 形式(例: `2026-11-01T10:00:00Z`)。
