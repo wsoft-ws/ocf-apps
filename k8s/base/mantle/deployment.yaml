@@ -82,9 +82,16 @@ spec:
               mountPath: /rails/storage
             - name: tmp
               mountPath: /rails/tmp
+            # mini_magick(ActiveStorageの画像解析)がロード時にRubyの
+            # システム一時ディレクトリ(絶対パスの/tmp。/rails/tmpとは別)を
+            # 要求し、readOnlyRootFilesystemだと書き込めず起動がクラッシュする。
+            - name: system-tmp
+              mountPath: /tmp
       volumes:
         - name: storage
           persistentVolumeClaim:
             claimName: mantle-storage
         - name: tmp
+          emptyDir: {}
+        - name: system-tmp
           emptyDir: {}
