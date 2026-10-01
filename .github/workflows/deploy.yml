@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   release-info:
-    runs-on: wsoft-ws-arc
+    runs-on: arc
     permissions:
       contents: read
       pull-requests: read
@@ -34,7 +34,7 @@ jobs:
           echo "url=${URL}" >> "$GITHUB_OUTPUT"
 
   detect:
-    runs-on: wsoft-ws-arc
+    runs-on: arc
     outputs:
       apps: ${{ steps.detect.outputs.apps }}
     steps:
@@ -50,7 +50,7 @@ jobs:
   build-and-push:
     needs: detect
     if: needs.detect.outputs.apps != '[]'
-    runs-on: wsoft-ws-arc-docker
+    runs-on: arc
     strategy:
       fail-fast: false
       matrix:
@@ -80,7 +80,7 @@ jobs:
 
   update-stg-manifest:
     needs: [release-info, detect, build-and-push]
-    runs-on: wsoft-ws-arc
+    runs-on: arc
     permissions:
       contents: read
     steps:
@@ -137,7 +137,7 @@ jobs:
 
   update-prod-manifest:
     needs: [release-info, detect, build-and-push]
-    runs-on: wsoft-ws-arc
+    runs-on: arc
     permissions:
       contents: read
     steps:

@@ -13,7 +13,7 @@ defaults:
 
 jobs:
   ci:
-    runs-on: wsoft-ws-arc-docker
+    runs-on: arc
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
