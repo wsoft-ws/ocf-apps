@@ -1,0 +1,17 @@
+# ponytail: SQLite(主/cache/queue/cable DB + Active Storageのローカルファイル)を
+# /rails/storage に永続化するための単一PVC。NFS越しのSQLiteファイルロックは
+# 本来不安定だが、Deploymentはreplicas:1 + strategy:Recreateで同時書き込み元が
+# 常に1プロセスのみになるようにして回避している。将来マルチレプリカや外部DB
+# (Postgres等)が必要になったらPVCをやめてそちらへ移行する。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mantle-storage
+  namespace: ocf
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: nfs-csi
+  resources:
+    requests:
+      storage: 1Gi

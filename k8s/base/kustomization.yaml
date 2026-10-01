@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ocf
+
+resources:
+  - namespace.yaml
+
+  # --- Mantle ---
+  - mantle/service.yaml
+  - mantle/deployment.yaml
+  - mantle/externalsecret.yaml
+  - mantle/pvc.yaml
+
+  # --- cr.wsnet.jp イメージ pull 認証 ---
+  - registry-credentials.yaml
+
+# overlays でリリース済みの不変タグへ上書きする際は、ここの name を参照すること
+images:
+  - name: cr.wsnet.jp/ocf-apps/mantle
+    newTag: latest
