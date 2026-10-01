@@ -1,92 +1,154 @@
-import { PlusIcon } from "lucide-react";
+import { CalendarDaysIcon, Clock3Icon, PlusIcon, UsersIcon } from "lucide-react";
 import { Link } from "react-router";
 
 import { useReservations } from "@/api/hooks";
+import { type Reservation } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { formatDateTime } from "@/lib/format";
+
+const HOUR_HEIGHT = 80;
+const RESERVATION_MINUTES = 15;
+
+function isToday(date: Date, today: Date) {
+  return (
+    date.getFullYear() === today.getFullYear() &&
+    date.getMonth() === today.getMonth() &&
+    date.getDate() === today.getDate()
+  );
+}
+
+function formatTime(date: Date) {
+  return date.toLocaleTimeString("ja-JP", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+function DaySchedule({ reservations }: { reservations: Reservation[] }) {
+  const today = new Date();
+  const schedule = reservations
+    .map((reservation) => ({ reservation, visitAt: new Date(reservation.visit_at) }))
+    .filter(({ visitAt }) => !Number.isNaN(visitAt.getTime()) && isToday(visitAt, today))
+    .sort((a, b) => a.visitAt.getTime() - b.visitAt.getTime());
+  const dayLabel = today.toLocaleDateString("ja-JP", {
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+  });
+
+  return (
+    <section className="overflow-hidden rounded-xl border bg-background shadow-sm">
+      <div className="flex items-center justify-between border-b px-4 py-3 sm:px-5">
+        <div className="flex items-center gap-2">
+          <CalendarDaysIcon className="size-4 text-muted-foreground" />
+          <h2 className="font-medium">{dayLabel} のスケジュール</h2>
+        </div>
+        <span className="text-sm text-muted-foreground">{schedule.length}件</span>
+      </div>
+
+      {schedule.length === 0 ? (
+        <div className="flex min-h-64 flex-col items-center justify-center gap-2 px-4 text-center">
+          <CalendarDaysIcon className="size-8 text-muted-foreground/60" />
+          <p className="font-medium">本日の予約はありません</p>
+          <p className="text-sm text-muted-foreground">新規予約から予定を追加できます。</p>
+        </div>
+      ) : (
+        <div className="max-h-[calc(100svh-15rem)] min-h-96 overflow-y-auto">
+          <div className="grid min-w-[34rem] grid-cols-[4.5rem_1fr]">
+            <div className="sticky top-0 z-20 border-b bg-background" />
+            <div className="sticky top-0 z-20 flex h-10 items-center border-b bg-background px-3 text-xs text-muted-foreground">
+              来場予約（1枠15分）
+            </div>
+
+            <div className="relative h-[1920px]">
+              {Array.from({ length: 25 }, (_, hour) => (
+                <span
+                  key={hour}
+                  className="absolute right-3 -translate-y-1/2 text-xs tabular-nums text-muted-foreground"
+                  style={{ top: hour * HOUR_HEIGHT }}
+                >
+                  {String(hour).padStart(2, "0")}:00
+                </span>
+              ))}
+            </div>
+
+            <div className="relative h-[1920px] border-l bg-[linear-gradient(to_bottom,transparent_calc(100%_-_1px),var(--border)_calc(100%_-_1px))] bg-[length:100%_80px]">
+              {Array.from({ length: 24 }, (_, hour) =>
+                [1, 2, 3].map((quarter) => (
+                  <div
+                    key={`${hour}-${quarter}`}
+                    className="absolute inset-x-0 border-t border-dashed border-border/60"
+                    style={{ top: hour * HOUR_HEIGHT + quarter * (HOUR_HEIGHT / 4) }}
+                  />
+                )),
+              )}
+
+              {schedule.map(({ reservation, visitAt }) => {
+                const minutes = visitAt.getHours() * 60 + visitAt.getMinutes();
+                const top = (minutes / 60) * HOUR_HEIGHT;
+                const height = (RESERVATION_MINUTES / 60) * HOUR_HEIGHT;
+                const attendeeCount = reservation.attendees?.length ?? 0;
+
+                return (
+                  <Link
+                    key={reservation.id}
+                    to={`/reservations/${reservation.id}`}
+                    className="absolute inset-x-2 z-10 flex items-center gap-2 overflow-hidden rounded-md border border-primary/20 bg-primary/10 px-2 text-sm transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inset-x-3"
+                    style={{ top: `${top}px`, height: `${height}px` }}
+                    aria-label={`${formatTime(visitAt)}、予約 #${reservation.id}、${reservation.issuer}`}
+                  >
+                    <time className="shrink-0 font-medium tabular-nums">{formatTime(visitAt)}</time>
+                    <span className="truncate">予約 #{reservation.id}</span>
+                    <span className="truncate text-muted-foreground">{reservation.issuer}</span>
+                    <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                      <UsersIcon className="size-3" />
+                      {attendeeCount}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 
 export function ReservationsPage() {
   const { data, isPending, isError, error } = useReservations();
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">予約一覧</h1>
-          <p className="text-sm text-muted-foreground">
-            OCFの予約を確認・管理します
-          </p>
+          <h1 className="text-xl font-semibold">本日の予約</h1>
+          <p className="text-sm text-muted-foreground">OCFの今日一日の予定を確認・管理します</p>
         </div>
-        <Button render={<Link to="/reservations/new" />}>
+        <Button className="shrink-0" render={<Link to="/reservations/new" />}>
           <PlusIcon className="size-4" />
           新規予約
         </Button>
       </div>
 
-      <div className="rounded-xl border bg-background shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>ID</TableHead>
-              <TableHead>来場日時</TableHead>
-              <TableHead>発行者</TableHead>
-              <TableHead>発行日時</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isPending ? (
-              Array.from({ length: 5 }, (_, i) => (
-                <TableRow key={i}>
-                  <TableCell colSpan={4}>
-                    <Skeleton className="h-6 w-full" />
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : isError ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-destructive">
-                  {error.message}
-                </TableCell>
-              </TableRow>
-            ) : data.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-muted-foreground">
-                  予約はまだありません。
-                </TableCell>
-              </TableRow>
-            ) : (
-              data.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>
-                    <Link
-                      to={`/reservations/${r.id}`}
-                      className="font-medium hover:underline"
-                    >
-                      {r.id}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{formatDateTime(r.visit_at)}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {r.issuer}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatDateTime(r.issued_at)}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      {isPending ? (
+        <div className="space-y-3 rounded-xl border bg-background p-5 shadow-sm">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-96 w-full" />
+        </div>
+      ) : isError ? (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-destructive">
+          {error.message}
+        </div>
+      ) : (
+        <DaySchedule reservations={data} />
+      )}
+
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Clock3Icon className="size-3.5" />
+        予約1件につき15分の枠で表示しています。
+      </p>
     </div>
   );
 }
