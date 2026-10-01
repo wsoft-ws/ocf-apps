@@ -14,7 +14,6 @@ resources:
   # --- mcc ---
   - mcc/service.yaml
   - mcc/deployment.yaml
-  - mcc/configmap.yaml
 
   # --- cr.wsnet.jp イメージ pull 認証 ---
   - registry-credentials.yaml

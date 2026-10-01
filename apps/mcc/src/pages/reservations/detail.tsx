@@ -1,0 +1,168 @@
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router";
+
+import {
+  useAddAttendee,
+  useDeleteAttendee,
+  useDeleteReservation,
+  useReservation,
+  useUpdateReservation,
+} from "@/api/hooks";
+import { type Reservation } from "@/api/types";
+import { ConfirmActionButton } from "@/components/confirm-action-button";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+function toLocalInputValue(iso: string) {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function ReservationDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const reservationId = Number(id);
+
+  const { data, isPending, isError, error } = useReservation(reservationId);
+
+  if (isPending) return <Skeleton className="h-40 w-full max-w-md" />;
+  if (isError) return <p className="text-destructive">{error.message}</p>;
+
+  // dataが確定してから初めてマウントするので、key=idでフォームの初期値を
+  // useStateのlazy initializerから直接取れる(useEffectでの同期が不要)。
+  return <ReservationDetailForm key={data.id} reservation={data} />;
+}
+
+function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
+  const reservationId = reservation.id;
+  const navigate = useNavigate();
+
+  const [visitAt, setVisitAt] = useState(() =>
+    toLocalInputValue(reservation.visit_at),
+  );
+  const [issuer, setIssuer] = useState(reservation.issuer);
+
+  const updateMutation = useUpdateReservation(reservationId);
+  const deleteMutation = useDeleteReservation();
+  const addAttendeeMutation = useAddAttendee(reservationId);
+  const deleteAttendeeMutation = useDeleteAttendee(reservationId);
+
+  return (
+    <div className="max-w-2xl space-y-8">
+      <div className="max-w-md space-y-4">
+        <h1 className="text-xl font-semibold">予約 #{reservationId}</h1>
+
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            updateMutation.mutate({
+              visit_at: new Date(visitAt).toISOString(),
+              issuer,
+            });
+          }}
+        >
+          <Field>
+            <FieldLabel htmlFor="visit-at">来場日時</FieldLabel>
+            <Input
+              id="visit-at"
+              type="datetime-local"
+              required
+              value={visitAt}
+              onChange={(e) => setVisitAt(e.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="issuer">発行者</FieldLabel>
+            <Input
+              id="issuer"
+              type="text"
+              required
+              value={issuer}
+              onChange={(e) => setIssuer(e.target.value)}
+            />
+          </Field>
+          <div className="flex gap-2">
+            <Button type="submit" disabled={updateMutation.isPending}>
+              更新
+            </Button>
+            <ConfirmActionButton
+              triggerLabel="予約を削除"
+              triggerVariant="destructive"
+              title="この予約を削除しますか?"
+              description="予約者の情報も合わせて削除されます。この操作は取り消せません。"
+              actionLabel="削除する"
+              pending={deleteMutation.isPending}
+              onConfirm={() =>
+                deleteMutation.mutate(reservationId, {
+                  onSuccess: () => navigate("/"),
+                })
+              }
+            />
+          </div>
+        </form>
+      </div>
+
+      <div className="space-y-4">
+        <h2 className="text-lg font-semibold">
+          予約者 ({reservation.attendees?.length ?? 0}名)
+        </h2>
+
+        <div className="rounded-xl border bg-background shadow-sm">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>ID</TableHead>
+                <TableHead className="w-0" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {reservation.attendees?.length ? (
+                reservation.attendees.map((a) => (
+                  <TableRow key={a.id}>
+                    <TableCell>{a.id}</TableCell>
+                    <TableCell className="text-right">
+                      <ConfirmActionButton
+                        triggerLabel="削除"
+                        triggerVariant="outline"
+                        title="この予約者を削除しますか?"
+                        description="この操作は取り消せません。"
+                        actionLabel="削除する"
+                        pending={deleteAttendeeMutation.isPending}
+                        onConfirm={() => deleteAttendeeMutation.mutate(a.id)}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={2} className="text-muted-foreground">
+                    予約者はまだいません。
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        <Button
+          variant="outline"
+          disabled={addAttendeeMutation.isPending}
+          onClick={() => addAttendeeMutation.mutate()}
+        >
+          予約者を追加
+        </Button>
+      </div>
+    </div>
+  );
+}
