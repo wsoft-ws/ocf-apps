@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.0.2](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.1...v0.0.2) - 2026-10-01
+
+- mantle: 絶対パスの/tmpにもemptyDirをマウント by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/7
+- mantle: fsGroupを追加してPVC/emptyDirをUID 1000で書き込み可能にする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/9
+- mantle: RailsアプリをGo製REST APIサーバーに置き換え by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/10
+- mantle: TerraformでPostgreSQLロール/DBをプロビジョニング by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/11
+
 ## [v0.0.1](https://github.com/wsoft-ws/ocf-apps/commits/v0.0.1) - 2026-10-01
 
 - mantleのデプロイ用k8sマニフェストとtagprベースのリリースフローを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/3
