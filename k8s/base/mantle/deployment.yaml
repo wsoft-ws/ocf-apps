@@ -23,6 +23,10 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
+        # PVC/emptyDirはデフォルトでroot所有で作られ、UID 1000では書き込めない
+        # (mini_magickが/tmpを要求して落ちた原因)。fsGroupでGID 1000に
+        # chownさせて書き込み可能にする。
+        fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       containers:
