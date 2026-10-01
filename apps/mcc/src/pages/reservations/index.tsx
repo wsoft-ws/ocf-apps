@@ -1,4 +1,5 @@
 import { CalendarDaysIcon, Clock3Icon, PlusIcon, UsersIcon } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { useReservations } from "@/api/hooks";
@@ -25,8 +26,13 @@ function formatTime(date: Date) {
   });
 }
 
+function toLocalInputValue(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function DaySchedule({ reservations }: { reservations: Reservation[] }) {
-  const today = new Date();
+  const [today] = useState(() => new Date());
   const schedule = reservations
     .map((reservation) => ({ reservation, visitAt: new Date(reservation.visit_at) }))
     .filter(({ visitAt }) => !Number.isNaN(visitAt.getTime()) && isToday(visitAt, today))
@@ -47,14 +53,7 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
         <span className="text-sm text-muted-foreground">{schedule.length}件</span>
       </div>
 
-      {schedule.length === 0 ? (
-        <div className="flex min-h-64 flex-col items-center justify-center gap-2 px-4 text-center">
-          <CalendarDaysIcon className="size-8 text-muted-foreground/60" />
-          <p className="font-medium">本日の予約はありません</p>
-          <p className="text-sm text-muted-foreground">新規予約から予定を追加できます。</p>
-        </div>
-      ) : (
-        <div className="max-h-[calc(100svh-15rem)] min-h-96 overflow-y-auto">
+      <div className="max-h-[calc(100svh-15rem)] min-h-96 overflow-y-auto">
           <div className="grid min-w-[34rem] grid-cols-[4.5rem_1fr]">
             <div className="sticky top-0 z-20 border-b bg-background" />
             <div className="sticky top-0 z-20 flex h-10 items-center border-b bg-background px-3 text-xs text-muted-foreground">
@@ -84,6 +83,31 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
                 )),
               )}
 
+              {Array.from({ length: 96 }, (_, slot) => {
+                const start = slot * RESERVATION_MINUTES;
+                const isReserved = schedule.some(({ visitAt }) => {
+                  const reservationStart = visitAt.getHours() * 60 + visitAt.getMinutes();
+                  return start < reservationStart + RESERVATION_MINUTES && start + RESERVATION_MINUTES > reservationStart;
+                });
+                const slotDate = new Date(today);
+                slotDate.setHours(0, start, 0, 0);
+
+                if (isReserved) return null;
+
+                return (
+                  <Link
+                    key={slot}
+                    to={`/reservations/new?visit_at=${encodeURIComponent(toLocalInputValue(slotDate))}`}
+                    className="absolute inset-x-0 z-0 cursor-pointer transition-colors hover:bg-primary/5 focus-visible:z-20 focus-visible:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    style={{
+                      top: `${(start / 60) * HOUR_HEIGHT}px`,
+                      height: `${(RESERVATION_MINUTES / 60) * HOUR_HEIGHT}px`,
+                    }}
+                    aria-label={`${formatTime(slotDate)}から新規予約を作成`}
+                  />
+                );
+              })}
+
               {schedule.map(({ reservation, visitAt }) => {
                 const minutes = visitAt.getHours() * 60 + visitAt.getMinutes();
                 const top = (minutes / 60) * HOUR_HEIGHT;
@@ -111,6 +135,11 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
             </div>
           </div>
         </div>
+
+      {schedule.length === 0 && (
+        <p className="border-t px-4 py-3 text-center text-sm text-muted-foreground">
+          空いている枠をクリックして、新規予約を作成できます。
+        </p>
       )}
     </section>
   );

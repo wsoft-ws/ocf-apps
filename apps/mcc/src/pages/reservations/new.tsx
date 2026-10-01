@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import { useCreateReservation } from "@/api/hooks";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,8 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 export function NewReservationPage() {
-  const [visitAt, setVisitAt] = useState("");
+  const [searchParams] = useSearchParams();
+  const [visitAt, setVisitAt] = useState(() => searchParams.get("visit_at") ?? "");
   const [issuer, setIssuer] = useState("");
   const navigate = useNavigate();
 
