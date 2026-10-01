@@ -60,7 +60,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
   return (
     <div className="max-w-2xl space-y-8">
       <div className="max-w-md space-y-4">
-        <h1 className="text-xl font-semibold">予約 #{reservationId}</h1>
+        <h1 className="text-xl font-semibold">MISSION#{reservationId}</h1>
 
         <form
           className="space-y-4"
@@ -100,7 +100,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
               triggerLabel="予約を削除"
               triggerVariant="destructive"
               title="この予約を削除しますか?"
-              description="予約者の情報も合わせて削除されます。この操作は取り消せません。"
+              description="クルーの情報も合わせて削除されます。この操作は取り消せません。"
               actionLabel="削除する"
               pending={deleteMutation.isPending}
               onConfirm={() =>
@@ -115,7 +115,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
 
       <div className="space-y-4">
         <h2 className="text-lg font-semibold">
-          予約者 ({reservation.attendees?.length ?? 0}名)
+          クルー ({reservation.attendees?.length ?? 0}名)
         </h2>
 
         <div className="rounded-xl border bg-background shadow-sm">
@@ -135,7 +135,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                       <ConfirmActionButton
                         triggerLabel="削除"
                         triggerVariant="outline"
-                        title="この予約者を削除しますか?"
+                        title="このクルーを削除しますか?"
                         description="この操作は取り消せません。"
                         actionLabel="削除する"
                         pending={deleteAttendeeMutation.isPending}
@@ -147,7 +147,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
               ) : (
                 <TableRow>
                   <TableCell colSpan={2} className="text-muted-foreground">
-                    予約者はまだいません。
+                    クルーはまだいません。
                   </TableCell>
                 </TableRow>
               )}
@@ -160,7 +160,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
           disabled={addAttendeeMutation.isPending}
           onClick={() => addAttendeeMutation.mutate()}
         >
-          予約者を追加
+          クルーを追加
         </Button>
       </div>
     </div>

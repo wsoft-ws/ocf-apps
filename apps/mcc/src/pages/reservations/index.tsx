@@ -120,10 +120,10 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
                     to={`/reservations/${reservation.id}`}
                     className="absolute inset-x-2 z-10 flex items-center gap-2 overflow-hidden rounded-md border border-primary/20 bg-primary/10 px-2 text-sm transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inset-x-3"
                     style={{ top: `${top}px`, height: `${height}px` }}
-                    aria-label={`${formatTime(visitAt)}、予約 #${reservation.id}、${reservation.issuer}`}
+                    aria-label={`${formatTime(visitAt)}、MISSION#${reservation.id}、${reservation.issuer}`}
                   >
                     <time className="shrink-0 font-medium tabular-nums">{formatTime(visitAt)}</time>
-                    <span className="truncate">予約 #{reservation.id}</span>
+                    <span className="truncate">MISSION#{reservation.id}</span>
                     <span className="truncate text-muted-foreground">{reservation.issuer}</span>
                     <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                       <UsersIcon className="size-3" />

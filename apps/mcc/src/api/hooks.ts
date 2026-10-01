@@ -97,7 +97,7 @@ export function useAddAttendee(reservationId: number) {
         method: "POST",
       }),
     invalidateKey: ["reservations", reservationId],
-    successMessage: "予約者を追加しました。",
+    successMessage: "クルーを追加しました。",
   });
 }
 
@@ -106,6 +106,6 @@ export function useDeleteAttendee(reservationId: number) {
     mutationFn: (attendeeId: number) =>
       apiFetch<void>(`/api/attendees/${attendeeId}`, { method: "DELETE" }),
     invalidateKey: ["reservations", reservationId],
-    successMessage: "予約者を削除しました。",
+    successMessage: "クルーを削除しました。",
   });
 }
