@@ -1,0 +1,77 @@
+name: tagpr checklist notify
+
+# tagpr(.github/workflows/tagpr.yml)が作るリリースPRへのコメントとして、
+# .github/tagpr_release_template.md のステージング環境/本番環境チェックリストが
+# 全部チェックされた瞬間にそのPRのassigneeをメンションする。
+# これでポーリングせずに次のステップに進めるタイミングがわかる。
+on:
+  pull_request:
+    types: [edited]
+
+concurrency:
+  group: tagpr-checklist-notify-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: contains(github.event.pull_request.labels.*.name, 'tagpr') && github.event.changes.body.from != null
+    runs-on: wsoft-ws-arc
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Notify assignees when a checklist just became fully checked
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CURRENT_BODY: ${{ github.event.pull_request.body }}
+          PREVIOUS_BODY: ${{ github.event.changes.body.from }}
+          ASSIGNEES_JSON: ${{ toJson(github.event.pull_request.assignees) }}
+        run: |
+          set -euo pipefail
+
+          MENTIONS=$(jq -r '.[].login | "@" + .' <<<"$ASSIGNEES_JSON" | paste -sd ' ' -)
+          if [ -z "$MENTIONS" ]; then
+            echo "No assignees on this PR, skipping notification."
+            exit 0
+          fi
+
+          section() {
+            # $1: body, $2: marker name (e.g. tagpr-checklist-stg)
+            printf '%s\n' "$1" | sed -n "/<!-- $2:start -->/,/<!-- $2:end -->/p"
+          }
+
+          all_checked() {
+            # true when the section has at least one checkbox and none unchecked
+            local total unchecked
+            total=$(printf '%s\n' "$1" | grep -c '^- \[.\]' || true)
+            unchecked=$(printf '%s\n' "$1" | grep -c '^- \[ \]' || true)
+            [ "$total" -gt 0 ] && [ "$unchecked" -eq 0 ]
+          }
+
+          already_posted() {
+            # GitHub can redeliver the same "edited" event, so re-check the
+            # PR's own comments before posting to stay idempotent.
+            gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json comments \
+              --jq --arg body "$1" '[.comments[] | select(.body == $body)] | length > 0'
+          }
+
+          notify_if_just_completed() {
+            local marker="$1" label="$2" message
+            local curr prev
+            curr=$(section "$CURRENT_BODY" "$marker")
+            prev=$(section "$PREVIOUS_BODY" "$marker")
+            if all_checked "$curr" && ! all_checked "$prev"; then
+              message="${label}のチェックが全員完了しました ${MENTIONS}"
+              if [ "$(already_posted "$message")" = "true" ]; then
+                echo "Already notified for ${label}, skipping."
+                return
+              fi
+              gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "$message"
+            fi
+          }
+
+          notify_if_just_completed "tagpr-checklist-stg" "ステージング環境"
+          notify_if_just_completed "tagpr-checklist-prod" "本番環境"

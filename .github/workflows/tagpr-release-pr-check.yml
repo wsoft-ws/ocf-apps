@@ -1,0 +1,31 @@
+name: tagpr release PR check
+
+# tagpr が作るリリースPR(tagpr-from-* ブランチ)は apps/mantle/** を触らないことが
+# 多く、ci-mantle.yml のパスフィルタに引っかからないため、別ワークフローとして
+# 「タグが既に存在する古いリリースPRではないか」だけを検証する。他のPRでは即終了。
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: startsWith(github.head_ref, 'tagpr-from-')
+    runs-on: wsoft-ws-arc
+    steps:
+      - uses: actions/checkout@v6
+      - name: Reject a release PR whose tag already exists
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PR_TITLE" =~ ^Release\ v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release PR title must contain a semantic version"
+            exit 1
+          fi
+          version="${PR_TITLE#Release }"
+          if git ls-remote --exit-code --tags origin "refs/tags/${version}" >/dev/null; then
+            echo "::error::Tag ${version} already exists; close this stale release PR"
+            exit 1
+          fi

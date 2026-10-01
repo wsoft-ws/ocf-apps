@@ -1,0 +1,127 @@
+name: tagpr
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tagpr:
+    permissions:
+      contents: read
+    runs-on: wsoft-ws-arc
+    steps:
+      # 既定の GITHUB_TOKEN で作成した release は `release: published` イベントを
+      # 他のワークフローに発火させない(GitHub の再帰防止ルール)ため、deploy.yml
+      # が動かなくなる。wsoftbot App のインストールトークンを使い、その bot 名義で
+      # release を作ることで、下流のワークフローが正常にトリガーされるようにする。
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ secrets.WSOFTBOT_APP_ID }}
+          private-key: ${{ secrets.WSOFTBOT_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Verify the latest release is in main history
+        run: |
+          set -euo pipefail
+          latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          if [ -n "$latest" ] && ! git merge-base --is-ancestor "$latest" HEAD; then
+            echo "::error::Release tag ${latest} is outside main history. Reconcile the histories before running tagpr."
+            exit 1
+          fi
+
+      - id: tagpr
+        uses: Songmu/tagpr@d1b8138b7a31075141b6cd64103de9485ced7ac9 # v1.20.1
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+      # .github/tagpr_release_template.md は {{.Changelog}} を展開しないので、
+      # GitHub のリリースノート生成器が出す "* Title by @user in <PR URL>" 形式の
+      # 一覧を(.github/release.yml のカテゴリ設定を反映して)自前で組み立て、
+      # それぞれをチェックボックス("#PR @author")に変換する。これでリリースに
+      # 含まれる各PRを個別にチェックしてからマージできるようにする。
+      #
+      # このステップでは .github/tagpr_release_template.md の
+      # <!-- release-pr-url --> マーカーもリリースPRの自分自身のURLに置き換える。
+      # tagpr はPR作成前にテンプレートを展開するため、PR自身のURLを渡す変数を
+      # 持っておらず、作成後に初めてURLがわかるため。
+      - name: Turn each merged PR into a release checklist item
+        if: steps.tagpr.outputs.tag == '' && steps.tagpr.outputs.pull_request != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PULL_REQUEST_JSON: ${{ steps.tagpr.outputs.pull_request }}
+          BASE_TAG: ${{ steps.tagpr.outputs.base_tag }}
+        run: |
+          set -euo pipefail
+
+          PR_NUMBER=$(jq -r '.number' <<<"$PULL_REQUEST_JSON")
+          PR_URL=$(jq -r '.html_url' <<<"$PULL_REQUEST_JSON")
+          jq -r '.body' <<<"$PULL_REQUEST_JSON" > /tmp/pr_body.md
+          NEXT_VERSION=$(jq -r '.title' <<<"$PULL_REQUEST_JSON" | sed -E 's/^Release //')
+
+          NOTES_ARGS=(-f "tag_name=${NEXT_VERSION}" -f "target_commitish=${{ github.ref_name }}")
+          if [ -n "$BASE_TAG" ]; then
+            NOTES_ARGS+=(-f "previous_tag_name=${BASE_TAG}")
+          fi
+          gh api "repos/${{ github.repository }}/releases/generate-notes" "${NOTES_ARGS[@]}" \
+            --jq '.body' > /tmp/notes.md
+
+          # リリースノートは "by @author with @coauthor" のように書かれることが
+          # あるため、URL周りの文言を解析せず各PRの作者をGitHubから取得する。
+          while IFS= read -r line; do
+            [[ "$line" == \*\ * ]] || continue
+            if [[ ! "$line" =~ /pull/([0-9]+)$ ]]; then
+              echo "::error::Could not find a PR number in release note: $line" >&2
+              exit 1
+            fi
+            number="${BASH_REMATCH[1]}"
+            author=$(gh api "repos/${{ github.repository }}/pulls/${number}" --jq '.user.login')
+            printf -- '- [ ] #%s @%s\n' "$number" "$author"
+          done < /tmp/notes.md > /tmp/checklist.md
+
+          # 同じチェックリストを2箇所に挿入する: ステージング確認用と本番確認用
+          # (.github/tagpr_release_template.md 参照)。
+          awk -v pr_url="$PR_URL" '
+            /<!-- release-pr-url -->/ {
+              gsub(/<!-- release-pr-url -->/, pr_url)
+              print
+              next
+            }
+            /<!-- tagpr-checklist-stg:start -->/ {
+              print
+              while ((getline line < "/tmp/checklist.md") > 0) print line
+              close("/tmp/checklist.md")
+              skip = 1
+              next
+            }
+            /<!-- tagpr-checklist-stg:end -->/ { skip = 0 }
+            /<!-- tagpr-checklist-prod:start -->/ {
+              print
+              while ((getline line < "/tmp/checklist.md") > 0) print line
+              close("/tmp/checklist.md")
+              skip = 1
+              next
+            }
+            /<!-- tagpr-checklist-prod:end -->/ { skip = 0 }
+            skip { next }
+            { print }
+          ' /tmp/pr_body.md > /tmp/pr_body_new.md
+
+          gh pr edit "$PR_NUMBER" --repo "${{ github.repository }}" --body-file /tmp/pr_body_new.md
+
+          if [ -n "$BASE_TAG" ] &&
+            [ -n "$(git diff --name-only "$BASE_TAG" HEAD -- 'apps/mantle/db/migrate/*.rb')" ]; then
+            gh pr edit "$PR_NUMBER" --repo "${{ github.repository }}" --add-label 'マイグレーション'
+          fi

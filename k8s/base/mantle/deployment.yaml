@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mantle
+  namespace: ocf
+spec:
+  replicas: 1
+  # SQLite(storage/)はReadWriteOnce PVC上の単一ファイル群。ローリング中に新旧
+  # Podが同時にPVCをマウントしようとするとスタックするため、先に旧Podを消す。
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mantle
+  template:
+    metadata:
+      labels:
+        app: mantle
+    spec:
+      imagePullSecrets:
+        - name: registry-credentials
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mantle
+          # overlays override the tag via the images: section / `kustomize edit set image`
+          image: cr.wsnet.jp/ocf-apps/mantle:latest
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            # 単一サーバー構成なので、Solid QueueのSupervisorをPuma内で動かす
+            # (config/deploy.yml の Kamal 設定と同じ方針)。
+            - name: SOLID_QUEUE_IN_PUMA
+              value: "true"
+            - name: RAILS_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mantle-secret
+                  key: RAILS_MASTER_KEY
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /up
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /up
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: storage
+              mountPath: /rails/storage
+            - name: tmp
+              mountPath: /rails/tmp
+      volumes:
+        - name: storage
+          persistentVolumeClaim:
+            claimName: mantle-storage
+        - name: tmp
+          emptyDir: {}

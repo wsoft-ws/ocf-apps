@@ -1,0 +1,12 @@
+# tagpr config
+# https://github.com/Songmu/tagpr
+
+[tagpr]
+  releaseBranch = "main"
+  # このリポジトリはタグのみでバージョンを管理しており、バージョンを書き込む
+  # 特定のファイルを持たないため "-" を指定してファイル書き換えをスキップする。
+  versionFile = "-"
+  vPrefix = true
+  changelog = true
+  release = true
+  template = ".github/tagpr_release_template.md"
