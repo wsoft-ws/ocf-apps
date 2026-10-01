@@ -1,0 +1,255 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type server struct {
+	db *pgxpool.Pool
+}
+
+type Reservation struct {
+	ID        int64      `json:"id"`
+	VisitAt   time.Time  `json:"visit_at"`
+	IssuedAt  time.Time  `json:"issued_at"`
+	Issuer    string     `json:"issuer"`
+	Attendees []Attendee `json:"attendees,omitempty"`
+}
+
+type Attendee struct {
+	ID            int64 `json:"id"`
+	ReservationID int64 `json:"reservation_id"`
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid "+name)
+		return 0, false
+	}
+	return id, true
+}
+
+func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
+	if err := s.db.Ping(r.Context()); err != nil {
+		writeError(w, http.StatusServiceUnavailable, "database unavailable")
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		VisitAt time.Time `json:"visit_at"`
+		Issuer  string    `json:"issuer"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if in.VisitAt.IsZero() || in.Issuer == "" {
+		writeError(w, http.StatusBadRequest, "visit_at and issuer are required")
+		return
+	}
+
+	row := s.db.QueryRow(r.Context(),
+		`INSERT INTO reservations (visit_at, issuer) VALUES ($1, $2)
+		 RETURNING id, visit_at, issued_at, issuer`,
+		in.VisitAt, in.Issuer)
+
+	var out Reservation
+	if err := row.Scan(&out.ID, &out.VisitAt, &out.IssuedAt, &out.Issuer); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to create reservation")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.db.Query(r.Context(),
+		`SELECT id, visit_at, issued_at, issuer FROM reservations ORDER BY id`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to list reservations")
+		return
+	}
+	defer rows.Close()
+
+	reservations := []Reservation{}
+	for rows.Next() {
+		var res Reservation
+		if err := rows.Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to list reservations")
+			return
+		}
+		reservations = append(reservations, res)
+	}
+
+	writeJSON(w, http.StatusOK, reservations)
+}
+
+func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var res Reservation
+	err := s.db.QueryRow(r.Context(),
+		`SELECT id, visit_at, issued_at, issuer FROM reservations WHERE id = $1`, id).
+		Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "reservation not found")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get reservation")
+		return
+	}
+
+	rows, err := s.db.Query(r.Context(),
+		`SELECT id, reservation_id FROM attendees WHERE reservation_id = $1 ORDER BY id`, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get attendees")
+		return
+	}
+	defer rows.Close()
+
+	res.Attendees = []Attendee{}
+	for rows.Next() {
+		var a Attendee
+		if err := rows.Scan(&a.ID, &a.ReservationID); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to get attendees")
+			return
+		}
+		res.Attendees = append(res.Attendees, a)
+	}
+
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var in struct {
+		VisitAt *time.Time `json:"visit_at"`
+		Issuer  *string    `json:"issuer"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	var res Reservation
+	err := s.db.QueryRow(r.Context(),
+		`UPDATE reservations SET
+		   visit_at = COALESCE($1, visit_at),
+		   issuer = COALESCE($2, issuer)
+		 WHERE id = $3
+		 RETURNING id, visit_at, issued_at, issuer`,
+		in.VisitAt, in.Issuer, id).
+		Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "reservation not found")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to update reservation")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *server) deleteReservation(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	tag, err := s.db.Exec(r.Context(), `DELETE FROM reservations WHERE id = $1`, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to delete reservation")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "reservation not found")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
+	reservationID, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var a Attendee
+	err := s.db.QueryRow(r.Context(),
+		`INSERT INTO attendees (reservation_id) VALUES ($1) RETURNING id, reservation_id`,
+		reservationID).
+		Scan(&a.ID, &a.ReservationID)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
+		writeError(w, http.StatusNotFound, "reservation not found")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to add attendee")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, a)
+}
+
+func (s *server) deleteAttendee(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	tag, err := s.db.Exec(r.Context(), `DELETE FROM attendees WHERE id = $1`, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to delete attendee")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "attendee not found")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) routes() *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.HandleFunc("POST /reservations", s.createReservation)
+	mux.HandleFunc("GET /reservations", s.listReservations)
+	mux.HandleFunc("GET /reservations/{id}", s.getReservation)
+	mux.HandleFunc("PATCH /reservations/{id}", s.updateReservation)
+	mux.HandleFunc("DELETE /reservations/{id}", s.deleteReservation)
+	mux.HandleFunc("POST /reservations/{id}/attendees", s.addAttendee)
+	mux.HandleFunc("DELETE /attendees/{id}", s.deleteAttendee)
+	return mux
+}

@@ -1,0 +1,155 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+)
+
+func testServer(t *testing.T) *server {
+	t.Helper()
+
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		databaseURL = os.Getenv("DATABASE_URL")
+	}
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL or DATABASE_URL must be set to run this test")
+	}
+
+	ctx := context.Background()
+	db, err := connectDB(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("connect to database: %v", err)
+	}
+	t.Cleanup(db.Close)
+
+	if _, err := db.Exec(ctx, `TRUNCATE reservations, attendees RESTART IDENTITY CASCADE`); err != nil {
+		t.Fatalf("reset schema: %v", err)
+	}
+
+	return &server{db: db}
+}
+
+func doJSON(t *testing.T, mux http.Handler, method, path string, body any) *httptest.ResponseRecorder {
+	t.Helper()
+
+	var reqBody *bytes.Buffer
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("marshal request body: %v", err)
+		}
+		reqBody = bytes.NewBuffer(b)
+	} else {
+		reqBody = bytes.NewBuffer(nil)
+	}
+
+	req := httptest.NewRequest(method, path, reqBody)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestReservationCRUD(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	visitAt := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
+
+	// Create
+	rec := doJSON(t, mux, http.MethodPost, "/reservations", map[string]any{
+		"visit_at": visitAt,
+		"issuer":   "staff-a",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var created Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode create response: %v", err)
+	}
+	if created.Issuer != "staff-a" || !created.VisitAt.Equal(visitAt) {
+		t.Fatalf("unexpected created reservation: %+v", created)
+	}
+
+	// Get
+	rec = doJSON(t, mux, http.MethodGet, "/reservations/1", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// List
+	rec = doJSON(t, mux, http.MethodGet, "/reservations", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var list []Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("decode list response: %v", err)
+	}
+	if len(list) != 1 {
+		t.Fatalf("expected 1 reservation, got %d", len(list))
+	}
+
+	// Update
+	rec = doJSON(t, mux, http.MethodPatch, "/reservations/1", map[string]any{
+		"issuer": "staff-b",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var updated Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("decode update response: %v", err)
+	}
+	if updated.Issuer != "staff-b" || !updated.VisitAt.Equal(visitAt) {
+		t.Fatalf("unexpected updated reservation: %+v", updated)
+	}
+
+	// Add attendee
+	rec = doJSON(t, mux, http.MethodPost, "/reservations/1/attendees", nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("add attendee: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var attendee Attendee
+	if err := json.Unmarshal(rec.Body.Bytes(), &attendee); err != nil {
+		t.Fatalf("decode attendee response: %v", err)
+	}
+	if attendee.ReservationID != 1 {
+		t.Fatalf("unexpected attendee: %+v", attendee)
+	}
+
+	// Get again, expect attendee embedded
+	rec = doJSON(t, mux, http.MethodGet, "/reservations/1", nil)
+	var withAttendee Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &withAttendee); err != nil {
+		t.Fatalf("decode get response: %v", err)
+	}
+	if len(withAttendee.Attendees) != 1 {
+		t.Fatalf("expected 1 attendee, got %d", len(withAttendee.Attendees))
+	}
+
+	// Delete attendee
+	rec = doJSON(t, mux, http.MethodDelete, "/attendees/1", nil)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("delete attendee: expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Delete reservation
+	rec = doJSON(t, mux, http.MethodDelete, "/reservations/1", nil)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("delete reservation: expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Get after delete, expect 404
+	rec = doJSON(t, mux, http.MethodGet, "/reservations/1", nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("get after delete: expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+}

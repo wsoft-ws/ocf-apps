@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS reservations (
+    id BIGSERIAL PRIMARY KEY,
+    visit_at TIMESTAMPTZ NOT NULL,
+    issued_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    issuer TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS attendees (
+    id BIGSERIAL PRIMARY KEY,
+    reservation_id BIGINT NOT NULL REFERENCES reservations(id) ON DELETE CASCADE
+);
