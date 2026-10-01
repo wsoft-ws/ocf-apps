@@ -8,6 +8,9 @@ on:
       - "apps/**"
       - ".github/workflows/build-and-push.yml"
 
+permissions:
+  contents: read
+
 jobs:
   detect:
     runs-on: arc
@@ -78,3 +81,59 @@ jobs:
           tags: |
             cr.wsnet.jp/ocf-apps/${{ matrix.app }}:latest
             cr.wsnet.jp/ocf-apps/${{ matrix.app }}:${{ github.sha }}
+
+  update-stg-manifest:
+    needs: [detect, build-push]
+    runs-on: arc
+    permissions:
+      contents: read
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ secrets.WSOFTBOT_APP_ID }}
+          private-key: ${{ secrets.WSOFTBOT_APP_PRIVATE_KEY }}
+          repositories: ocf-release
+
+      - name: Checkout ocf-release repository
+        uses: actions/checkout@v6
+        with:
+          repository: wsoft-ws/ocf-release
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
+
+      - name: Update stg image tags
+        env:
+          APPS_JSON: ${{ needs.detect.outputs.apps }}
+          TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cd k8s/overlays/stg
+          mapfile -t IMAGES < <(jq -r --arg tag "$TAG" '.[] | "cr.wsnet.jp/ocf-apps/" + . + ":" + $tag' <<<"$APPS_JSON")
+          kustomize edit set image "${IMAGES[@]}"
+
+      - name: Create Pull Request
+        id: cpr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          commit-message: "chore: update stg image tags to ${{ github.sha }}"
+          branch: "update-stg-tag-${{ github.sha }}"
+          title: "chore: update stg image tags to ${{ github.sha }}"
+          body: |
+            ## Summary
+            - Update image tag to `${{ github.sha }}` in `k8s/overlays/stg/kustomization.yaml`
+            - This PR opened because [Build Flow](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
+          assignees: taiseiue
+          delete-branch: true
+
+      - name: Auto-merge stg PR
+        if: steps.cpr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          gh pr merge "${{ steps.cpr.outputs.pull-request-number }}" \
+            --repo wsoft-ws/ocf-release \
+            --squash \
+            --delete-branch
