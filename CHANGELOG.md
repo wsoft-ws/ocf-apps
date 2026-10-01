@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.5](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.4...v0.0.5) - 2026-10-01
+
+- mcc: account/apps/mccと同じ構成で作り直し、mantleを内部API化 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/16
+
 ## [v0.0.4](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.3...v0.0.4) - 2026-10-01
 
 - mcc: Dockerビルドをoffline npmキャッシュ + glibcベースに修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/14
