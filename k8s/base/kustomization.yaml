@@ -9,7 +9,7 @@ resources:
   # --- Mantle ---
   - mantle/service.yaml
   - mantle/deployment.yaml
-  - mantle/externalsecret.yaml
+  - mantle/configmap.yaml
 
   # --- cr.wsnet.jp イメージ pull 認証 ---
   - registry-credentials.yaml

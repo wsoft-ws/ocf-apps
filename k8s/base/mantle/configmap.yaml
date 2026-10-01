@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mantle-config
+  namespace: ocf
+data:
+  # 物理Postgresの役割/DBはterraform/mantle/db/{prod,stg}でプロビジョニングされる。
+  DB_USER: mantle
+  DB_NAME: mantle
+  DB_HOST: CHANGE-ME.invalid

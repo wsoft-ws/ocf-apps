@@ -28,12 +28,19 @@ spec:
           ports:
             - name: http
               containerPort: 80
+          envFrom:
+            - configMapRef:
+                name: mantle-config
+          # mantle-db-secretはocf-releaseのoverlayで定義される(terraform/mantle/db/{prod,stg}
+          # がプロビジョニングした物理Postgresロールのパスワードを保持するため)。
           env:
-            - name: DATABASE_URL
+            - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: mantle-secret
-                  key: DATABASE_URL
+                  name: mantle-db-secret
+                  key: DB_PASSWORD
+            - name: DATABASE_URL
+              value: "postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):5432/$(DB_NAME)?sslmode=require"
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
