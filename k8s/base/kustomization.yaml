@@ -11,10 +11,17 @@ resources:
   - mantle/deployment.yaml
   - mantle/configmap.yaml
 
+  # --- mcc ---
+  - mcc/service.yaml
+  - mcc/deployment.yaml
+  - mcc/configmap.yaml
+
   # --- cr.wsnet.jp イメージ pull 認証 ---
   - registry-credentials.yaml
 
 # overlays でリリース済みの不変タグへ上書きする際は、ここの name を参照すること
 images:
   - name: cr.wsnet.jp/ocf-apps/mantle
+    newTag: latest
+  - name: cr.wsnet.jp/ocf-apps/mcc
     newTag: latest
