@@ -55,6 +55,16 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+          # docker-entrypointが起動ごとに`db:prepare`(マイグレーション含む)を
+          # 実行してからHTTPサーバーが上がる。初回や大きめのマイグレーションは
+          # livenessProbeの猶予(10s+15s*2=40s)を超えうるため、startupProbeで
+          # 十分な時間(最大5分)を与えてからlivenessに切り替える。
+          startupProbe:
+            httpGet:
+              path: /up
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /up
