@@ -8,7 +8,7 @@ on:
 
 jobs:
   action:
-    runs-on: wsoft-ws-arc
+    runs-on: arc
     permissions:
       contents: write
       issues: write

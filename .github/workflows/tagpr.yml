@@ -16,7 +16,7 @@ jobs:
   tagpr:
     permissions:
       contents: read
-    runs-on: wsoft-ws-arc
+    runs-on: arc
     steps:
       # 既定の GITHUB_TOKEN で作成した release は `release: published` イベントを
       # 他のワークフローに発火させない(GitHub の再帰防止ルール)ため、deploy.yml

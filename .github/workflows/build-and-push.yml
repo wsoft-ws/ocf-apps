@@ -10,7 +10,7 @@ on:
 
 jobs:
   detect:
-    runs-on: wsoft-ws-arc
+    runs-on: arc
     outputs:
       apps: ${{ steps.detect.outputs.apps }}
     steps:
@@ -38,7 +38,7 @@ jobs:
   build-push:
     needs: detect
     if: needs.detect.outputs.apps != '[]'
-    runs-on: wsoft-ws-arc-docker
+    runs-on: arc
     strategy:
       matrix:
         app: ${{ fromJson(needs.detect.outputs.apps) }}
