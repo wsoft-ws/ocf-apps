@@ -1,6 +1,6 @@
 data "vault_kv_secret_v2" "mantle-stg" {
   mount = "secret"
-  name  = "ocf/mantle/stg/config"
+  name  = "ocf/stg/mantle/config"
 }
 
 resource "postgresql_role" "mantle-stg" {
