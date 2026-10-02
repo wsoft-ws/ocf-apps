@@ -86,7 +86,7 @@ jobs:
         run: npm ci --cache .npm
 
       - name: Build and push ${{ matrix.app }} image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: apps/${{ matrix.app }}
           push: true
