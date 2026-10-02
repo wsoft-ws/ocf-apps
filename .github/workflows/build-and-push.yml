@@ -101,7 +101,6 @@ jobs:
         with:
           repository: wsoft-ws/ocf-release
           token: ${{ steps.app-token.outputs.token }}
-          persist-credentials: false
 
       - name: Update stg image tags
         env:
@@ -113,27 +112,11 @@ jobs:
           mapfile -t IMAGES < <(jq -r --arg tag "$TAG" '.[] | "cr.wsnet.jp/ocf-apps/" + . + ":" + $tag' <<<"$APPS_JSON")
           kustomize edit set image "${IMAGES[@]}"
 
-      - name: Create Pull Request
-        id: cpr
-        uses: peter-evans/create-pull-request@v7
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          commit-message: "chore: update stg image tags to ${{ github.sha }}"
-          branch: "update-stg-tag-${{ github.sha }}"
-          title: "chore: update stg image tags to ${{ github.sha }}"
-          body: |
-            ## Summary
-            - Update image tag to `${{ github.sha }}` in `k8s/overlays/stg/kustomization.yaml`
-            - This PR opened because [Build Flow](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
-          assignees: taiseiue
-          delete-branch: true
-
-      - name: Auto-merge stg PR
-        if: steps.cpr.outputs.pull-request-number != ''
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+      - name: Commit and push stg manifest update
         run: |
-          gh pr merge "${{ steps.cpr.outputs.pull-request-number }}" \
-            --repo wsoft-ws/ocf-release \
-            --squash \
-            --delete-branch
+          set -euo pipefail
+          git config user.name "wsoftbot[bot]"
+          git config user.email "wsoftbot[bot]@users.noreply.github.com"
+          git add k8s/overlays/stg/kustomization.yaml
+          git commit -m "chore: update stg image tags to ${{ github.sha }}"
+          git push origin HEAD:main
