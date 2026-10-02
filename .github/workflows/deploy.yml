@@ -74,15 +74,18 @@ jobs:
       # ArcランナーのDockerビルド環境はnpmレジストリに出られないため、node系アプリは
       # ここでpnpmのcontent-addressable store/メタデータキャッシュを温めて
       # Dockerfile側で`pnpm install --offline`させる(questrecordと同じ対応)。
-      - name: Set up pnpm (if node app)
-        if: hashFiles(format('apps/{0}/package.json', matrix.app)) != ''
-        uses: pnpm/action-setup@v4
-
+      # ArcランナーにはNode.jsが事前インストールされていないため、
+      # pnpm/action-setupの自己インストーラ(内部でnodeを呼ぶ)が動く前に
+      # Node.jsをセットアップしておく必要がある。
       - name: Set up Node (if node app)
         if: hashFiles(format('apps/{0}/package.json', matrix.app)) != ''
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+
+      - name: Set up pnpm (if node app)
+        if: hashFiles(format('apps/{0}/package.json', matrix.app)) != ''
+        uses: pnpm/action-setup@v4
 
       - name: Warm pnpm store for offline Docker build
         if: hashFiles(format('apps/{0}/package.json', matrix.app)) != ''
