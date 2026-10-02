@@ -17,6 +17,11 @@ spec:
         - name: registry-credentials
       securityContext:
         runAsNonRoot: true
+        # ベースイメージ(node:*-bookworm-slim)のnodeユーザーは名前指定のため、
+        # kubeletがrunAsNonRootを検証できずCreateContainerConfigErrorになる。
+        # 数値UID/GIDを明示する(mantleと同じ対応、nodeユーザーの実際のuid/gidは1000)。
+        runAsUser: 1000
+        runAsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       containers:
