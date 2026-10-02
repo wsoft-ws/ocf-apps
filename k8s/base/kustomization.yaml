@@ -15,6 +15,10 @@ resources:
   - mcc/service.yaml
   - mcc/deployment.yaml
 
+  # --- geofront ---
+  - geofront/service.yaml
+  - geofront/deployment.yaml
+
   # --- cr.wsnet.jp イメージ pull 認証 ---
   - registry-credentials.yaml
 
@@ -23,4 +27,6 @@ images:
   - name: cr.wsnet.jp/ocf-apps/mantle
     newTag: latest
   - name: cr.wsnet.jp/ocf-apps/mcc
+    newTag: latest
+  - name: cr.wsnet.jp/ocf-apps/geofront
     newTag: latest

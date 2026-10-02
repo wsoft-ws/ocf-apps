@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: geofront
+  namespace: ocf
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: geofront
+  template:
+    metadata:
+      labels:
+        app: geofront
+    spec:
+      imagePullSecrets:
+        - name: registry-credentials
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: geofront
+          # overlays override the tag via the images: section / `kustomize edit set image`
+          image: cr.wsnet.jp/ocf-apps/geofront:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 20m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          # 専用の/healthzは用意していない(server.jsはNitro/Vinxiなしの裸のFetchハンドラで、
+          # SSRルート以外のエンドポイントを追加するにはサーバールートの実装が必要なため)。
+          # SSRされる"/"自体をプローブする。
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
