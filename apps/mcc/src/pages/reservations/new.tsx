@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import { toast } from "sonner";
 
+import { apiFetch } from "@/api/client";
 import { useCreateReservation } from "@/api/hooks";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -10,6 +12,7 @@ import { getStoredIssuer } from "@/lib/issuer";
 export function NewReservationPage() {
   const [searchParams] = useSearchParams();
   const [visitAt, setVisitAt] = useState(() => searchParams.get("visit_at") ?? "");
+  const [crewCount, setCrewCount] = useState(0);
   const navigate = useNavigate();
 
   const mutation = useCreateReservation();
@@ -25,8 +28,24 @@ export function NewReservationPage() {
           mutation.mutate(
             { visit_at: new Date(visitAt).toISOString(), issuer: getStoredIssuer() },
             {
-              onSuccess: (reservation) =>
-                navigate(`/reservations/${reservation.id}`),
+              onSuccess: async (reservation) => {
+                try {
+                  await Promise.all(
+                    Array.from({ length: crewCount }, () =>
+                      apiFetch(`/api/reservations/${reservation.id}/attendees`, {
+                        method: "POST",
+                      }),
+                    ),
+                  );
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error
+                      ? error.message
+                      : "クルーの追加に失敗しました。",
+                  );
+                }
+                navigate(`/reservations/${reservation.id}`);
+              },
             },
           );
         }}
@@ -40,6 +59,36 @@ export function NewReservationPage() {
             value={visitAt}
             onChange={(e) => setVisitAt(e.target.value)}
           />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="crew-count">クルー人数</FieldLabel>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={crewCount <= 0}
+              onClick={() => setCrewCount((c) => c - 1)}
+            >
+              -
+            </Button>
+            <Input
+              id="crew-count"
+              type="number"
+              min={0}
+              className="w-20 text-center"
+              value={crewCount}
+              onChange={(e) => setCrewCount(Math.max(0, Number(e.target.value) || 0))}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => setCrewCount((c) => c + 1)}
+            >
+              +
+            </Button>
+          </div>
         </Field>
         <Button type="submit" disabled={mutation.isPending}>
           作成
