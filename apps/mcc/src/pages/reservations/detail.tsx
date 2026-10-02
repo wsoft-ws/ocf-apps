@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatDateTime } from "@/lib/format";
 import {
   Table,
   TableBody,
@@ -63,6 +64,9 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
     <div className="max-w-2xl space-y-8">
       <div className="max-w-md space-y-4">
         <h1 className="text-xl font-semibold">MISSION#{reservationId}</h1>
+        <p className="text-sm text-muted-foreground">
+          作成日時: {formatDateTime(reservation.issued_at)}
+        </p>
 
         <form
           className="space-y-4"
