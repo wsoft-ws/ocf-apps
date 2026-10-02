@@ -76,7 +76,7 @@ jobs:
       # (questrecordと同じ対応)。
       - name: Set up Node (if npm app)
         if: hashFiles(format('apps/{0}/package-lock.json', matrix.app)) != ''
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: apps/${{ matrix.app }}/.nvmrc
 
