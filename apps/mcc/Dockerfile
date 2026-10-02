@@ -13,7 +13,7 @@ RUN npm ci --cache ./.npm --prefer-offline --offline && rm -rf .npm
 COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30.5-trixie@sha256:53c6bbc86cfc6e097c520aa2009b4eec8bf51457ca5410e742f90fb03168fe4a
+FROM nginxinc/nginx-unprivileged:1.30.5-trixie@sha256:9eab4f9ed1097bbe09f9571877ece6c212b06d92a31edd88ee0a2cb70039738b
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080
