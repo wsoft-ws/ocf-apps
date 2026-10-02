@@ -1,5 +1,29 @@
 # Changelog
 
+## [v0.0.6](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.5...v0.0.6) - 2026-10-02
+
+- ci: mainへのpush毎にstg環境へ自動デプロイする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/18
+- feat(mcc): 本日の予約をデイカレンダーで表示 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/20
+- feat(mcc): 空き枠から予約を作成 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/21
+- mcc: rename reservation labels by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/22
+- feat(mcc): クルー採用通知を発行 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/23
+- Configure Renovate by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/1
+- feat(mcc): 発行者をブラウザに保存して自動入力する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/27
+- chore(ci): stgマニフェスト更新をPR+automergeから直接pushに変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/30
+- 新規予約フォームでクルー人数を指定して事前追加できるようにする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/31
+- 予約詳細画面に作成日時を表示する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/32
+- feat(geofront): TanStack Startで新規アプリgeofrontを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/35
+- fix(geofront): CreateContainerConfigErrorを修正(runAsUser/runAsGroup明示) by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/38
+- fix(geofront): readOnlyRootFilesystem環境でのvite preview起動失敗を修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/41
+- chore(deps): update nginxinc/nginx-unprivileged:1.30.5-trixie docker digest to 9eab4f9 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/24
+- chore(deps): update actions/setup-go action to v7 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/37
+- chore(deps): update actions/setup-node action to v7 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/39
+- chore(deps): update songmu/tagpr action to v1.21.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/33
+- chore(deps): update actions/checkout action to v7 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/36
+- chore(deps): update nginxinc/nginx-unprivileged docker tag to v1.31.6 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/29
+- chore(deps): update terraform vault to v5.12.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/34
+- chore(deps): update golang docker tag to v1.27 - autoclosed by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/28
+
 ## [v0.0.5](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.4...v0.0.5) - 2026-10-01
 
 - mcc: account/apps/mccと同じ構成で作り直し、mantleを内部API化 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/16
