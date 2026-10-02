@@ -2,6 +2,7 @@ import { CalendarCheckIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import { cn } from "cn";
 
+import { IssuerButton } from "@/components/issuer-button";
 import { Toaster } from "@/components/ui/sonner";
 
 const navItems = [
@@ -39,8 +40,11 @@ export function AppLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center border-b bg-background px-4">
+        <header className="flex h-14 items-center justify-between border-b bg-background px-4">
           <p className="text-sm font-medium sm:hidden">OCF予約管理</p>
+          <div className="ml-auto">
+            <IssuerButton />
+          </div>
         </header>
         <main className="flex-1 p-4 sm:p-6">
           <Outlet />

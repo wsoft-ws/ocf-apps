@@ -5,11 +5,11 @@ import { useCreateReservation } from "@/api/hooks";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { getStoredIssuer } from "@/lib/issuer";
 
 export function NewReservationPage() {
   const [searchParams] = useSearchParams();
   const [visitAt, setVisitAt] = useState(() => searchParams.get("visit_at") ?? "");
-  const [issuer, setIssuer] = useState("");
   const navigate = useNavigate();
 
   const mutation = useCreateReservation();
@@ -23,7 +23,7 @@ export function NewReservationPage() {
         onSubmit={(e) => {
           e.preventDefault();
           mutation.mutate(
-            { visit_at: new Date(visitAt).toISOString(), issuer },
+            { visit_at: new Date(visitAt).toISOString(), issuer: getStoredIssuer() },
             {
               onSuccess: (reservation) =>
                 navigate(`/reservations/${reservation.id}`),
@@ -39,16 +39,6 @@ export function NewReservationPage() {
             required
             value={visitAt}
             onChange={(e) => setVisitAt(e.target.value)}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="issuer">発行者</FieldLabel>
-          <Input
-            id="issuer"
-            type="text"
-            required
-            value={issuer}
-            onChange={(e) => setIssuer(e.target.value)}
           />
         </Field>
         <Button type="submit" disabled={mutation.isPending}>
