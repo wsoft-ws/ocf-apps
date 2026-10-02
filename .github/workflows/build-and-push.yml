@@ -18,7 +18,7 @@ jobs:
       apps: ${{ steps.detect.outputs.apps }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -47,7 +47,7 @@ jobs:
         app: ${{ fromJson(needs.detect.outputs.apps) }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -97,7 +97,7 @@ jobs:
           repositories: ocf-release
 
       - name: Checkout ocf-release repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: wsoft-ws/ocf-release
           token: ${{ steps.app-token.outputs.token }}
