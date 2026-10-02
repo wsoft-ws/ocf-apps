@@ -96,7 +96,7 @@ $node_apps")
       # ため、ビルドコンテキストをリポジトリルートにする。それ以外(mantleなど)
       # は従来通りアプリディレクトリ単体をコンテキストにする。
       - name: Build and push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ hashFiles(format('apps/{0}/package.json', matrix.app)) != '' && '.' || format('apps/{0}', matrix.app) }}
           file: ${{ hashFiles(format('apps/{0}/package.json', matrix.app)) != '' && format('apps/{0}/Dockerfile', matrix.app) || 'Dockerfile' }}
