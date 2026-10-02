@@ -62,6 +62,14 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            # `vite preview`はvite.config.tsをバンドルする際、node_modules/.vite-tempに
+            # 一時ファイルを書き込む(Node ESMローダーがディスク上の実ファイルを要求する
+            # ための仕組み)。readOnlyRootFilesystem: trueだとEROFSで起動に失敗するため
+            # ここだけ書き込み可能にする(ローカルのdocker --read-onlyで再現・検証済み)。
+            - name: vite-temp
+              mountPath: /app/node_modules/.vite-temp
       volumes:
         - name: tmp
+          emptyDir: {}
+        - name: vite-temp
           emptyDir: {}
