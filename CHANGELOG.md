@@ -1,5 +1,22 @@
 # Changelog
 
+## [v0.0.7](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.6...v0.0.7) - 2026-10-05
+
+- feat(workspace): geofront/mccをpnpm workspaceに移行 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/42
+- chore(deps): update docker/login-action action to v4 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/44
+- chore(deps): update docker/build-push-action action to v7 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/43
+- feat(ci): geofront/mccにKnipを導入しoxlintとあわせてreviewdogで出力する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/54
+- chore(deps): update pnpm/action-setup action to v6 - autoclosed by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/53
+- chore(deps): update peter-evans/create-pull-request action to v8 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/52
+- chore(deps): update docker/setup-buildx-action action to v4 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/51
+- chore(deps): update pnpm to v12.9.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/50
+- chore(deps): update dependency baseline-browser-mapping to v2.11.27 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/25
+- chore(deps): update nginxinc/nginx-unprivileged:1.31.6-trixie docker digest to ce13173 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/55
+- chore(deps): update dependency @types/node to v24.19.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/46
+- chore(deps): update dependency typescript to v7 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/40
+- chore(deps): update dependency vite to v8.3.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/47
+- chore(deps): update dependency @tanstack/react-query to v5.104.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/48
+
 ## [v0.0.6](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.5...v0.0.6) - 2026-10-02
 
 - ci: mainへのpush毎にstg環境へ自動デプロイする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/18
