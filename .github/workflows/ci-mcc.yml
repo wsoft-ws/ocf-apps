@@ -7,6 +7,10 @@ on:
     branches: [main]
     paths: ["apps/mcc/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".github/workflows/ci-mcc.yml"]
 
+permissions:
+  contents: read
+  checks: write
+
 jobs:
   ci:
     runs-on: arc
@@ -28,8 +32,22 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm --filter mcc run lint
+      - name: Set up reviewdog
+        uses: reviewdog/action-setup@v1
+
+      - name: Lint (oxlint)
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pnpm --filter mcc run lint -f checkstyle \
+            | reviewdog -f=checkstyle -name=oxlint -reporter=github-check -filter-mode=nofilter -fail-level=error
+
+      - name: Check unused code (knip)
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pnpm --filter mcc run knip --reporter sarif \
+            | reviewdog -f=sarif -name=knip -reporter=github-check -filter-mode=nofilter -fail-level=error
 
       - name: Build
         run: pnpm --filter mcc run build

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const attendeeSchema = z.object({
+const attendeeSchema = z.object({
   id: z.number(),
   reservation_id: z.number(),
 });
