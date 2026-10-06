@@ -39,8 +39,7 @@ jobs:
           # 変更扱いにしてリビルド漏れを防ぐ。
           if grep -qx 'pnpm-lock.yaml' <<<"$changed_files"; then
             node_apps=$(for d in apps/*/; do [ -f "${d}package.json" ] && basename "$d"; done)
-            changed_apps=$(sort -u <<<"$changed_apps
-$node_apps")
+            changed_apps=$(printf '%s\n%s\n' "$changed_apps" "$node_apps" | sort -u)
           fi
 
           apps=$(for app in $changed_apps; do
