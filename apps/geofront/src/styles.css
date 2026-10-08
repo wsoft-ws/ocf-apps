@@ -41,6 +41,11 @@ body {
   background: #12162a;
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.8s;
+}
+
+body:has(.stage[data-side="ground"]) {
+  background: var(--ground-bg);
 }
 
 button,
