@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.9](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.8...v0.0.9) - 2026-10-08
+
+- fix: resolve Dockerfile path from repo root in deploy workflows by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/70
+
 ## [v0.0.8](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.7...v0.0.8) - 2026-10-08
 
 - fix(ci): build-and-pushのYAML構文エラーを修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/62
