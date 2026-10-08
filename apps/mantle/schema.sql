@@ -7,5 +7,8 @@ CREATE TABLE IF NOT EXISTS reservations (
 
 CREATE TABLE IF NOT EXISTS attendees (
     id BIGSERIAL PRIMARY KEY,
-    reservation_id BIGINT NOT NULL REFERENCES reservations(id) ON DELETE CASCADE
+    reservation_id BIGINT NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+    nickname TEXT
 );
+
+ALTER TABLE attendees ADD COLUMN IF NOT EXISTS nickname TEXT;

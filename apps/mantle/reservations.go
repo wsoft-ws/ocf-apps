@@ -25,8 +25,9 @@ type Reservation struct {
 }
 
 type Attendee struct {
-	ID            int64 `json:"id"`
-	ReservationID int64 `json:"reservation_id"`
+	ID            int64   `json:"id"`
+	ReservationID int64   `json:"reservation_id"`
+	Nickname      *string `json:"nickname,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -125,7 +126,7 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := s.db.Query(r.Context(),
-		`SELECT id, reservation_id FROM attendees WHERE reservation_id = $1 ORDER BY id`, id)
+		`SELECT id, reservation_id, nickname FROM attendees WHERE reservation_id = $1 ORDER BY id`, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get attendees")
 		return
@@ -135,7 +136,7 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 	res.Attendees = []Attendee{}
 	for rows.Next() {
 		var a Attendee
-		if err := rows.Scan(&a.ID, &a.ReservationID); err != nil {
+		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to get attendees")
 			return
 		}
@@ -205,11 +206,18 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var in struct {
+		Nickname *string `json:"nickname"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&in)
+	}
+
 	var a Attendee
 	err := s.db.QueryRow(r.Context(),
-		`INSERT INTO attendees (reservation_id) VALUES ($1) RETURNING id, reservation_id`,
-		reservationID).
-		Scan(&a.ID, &a.ReservationID)
+		`INSERT INTO attendees (reservation_id, nickname) VALUES ($1, $2) RETURNING id, reservation_id, nickname`,
+		reservationID, in.Nickname).
+		Scan(&a.ID, &a.ReservationID, &a.Nickname)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
 		writeError(w, http.StatusNotFound, "reservation not found")
