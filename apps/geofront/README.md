@@ -1,6 +1,8 @@
 # geofront
 
-TanStack Start(React 19 + Vite, Nitro/Vinxiなしのネイティブ構成)で作るSSRアプリ。中身はまだ雛形で、`/`に最低限のページが1つあるだけ。
+TanStack Start(React 19 + Vite, Nitro/Vinxiなしのネイティブ構成)で作るSSRアプリ。
+
+`/`はPod設定ホーム(軌道・シューティング側) ⇄ 降下演出 ⇄ 在庫管理端末ホーム(地上・謎解き側)の通し画面。デザインの基準はDesignキャンバス「OCF アプリ統一デザイン」の「B×C 試作｜通し」(BC-Flow)。スタイルは`src/styles.css`に集約していて、風景やPodの位置は390px幅基準の座標に`--u`(=画面幅/390)を掛けて合わせている。
 
 ## 開発
 
