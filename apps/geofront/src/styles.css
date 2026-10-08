@@ -249,6 +249,10 @@ input {
   cursor: pointer;
 }
 
+.travel-button:focus-visible {
+  outline-color: currentColor;
+}
+
 .side-head__title {
   margin: 6px 0 0;
   font-family: var(--font-display);
