@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.0.8](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.7...v0.0.8) - 2026-10-08
+
+- fix(ci): build-and-pushのYAML構文エラーを修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/62
+- feat(geofront): B×C通しデザインのホーム画面と降下演出を実装 by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/67
+- fix(geofront): vite previewのEROFSエラーを修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/68
+- fix(geofront): 遷移ボタンのフォーカスリングを配色に合わせる by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/69
+- chore(deps): update songmu/tagpr action to v1.21.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/64
+
 ## [v0.0.7](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.6...v0.0.7) - 2026-10-05
 
 - feat(workspace): geofront/mccをpnpm workspaceに移行 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/42
