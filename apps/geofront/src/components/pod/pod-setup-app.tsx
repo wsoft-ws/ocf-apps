@@ -16,11 +16,10 @@ export function PodSetupApp() {
   const nameId = useId();
   const [ranked, setRanked] = useState(true);
   const [warheadId, setWarheadId] = useState<WarheadId>("heavy");
-  const selected = WARHEADS.find((w) => w.id === warheadId) ?? WARHEADS[0];
 
   return (
     <>
-      <AppWindow title="Pod設定.app" code="A-0137">
+      <AppWindow title="Pod設定.app">
         <div className="pod-profile">
           <label htmlFor={nameId} className="pod-name">
             <span className="field-label">なまえ</span>
@@ -61,10 +60,6 @@ export function PodSetupApp() {
             </button>
           ))}
         </div>
-
-        <button type="button" className="primary-button">
-          {selected.name} を装填する
-        </button>
       </AppWindow>
       <AppTabs label="Pod設定" tabs={["設定", "ミッション", "コレクション"]} />
     </>
