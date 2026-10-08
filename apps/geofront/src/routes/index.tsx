@@ -1,13 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/")({
-  component: Home,
-});
+import { OcfFlow } from "../components/flow/ocf-flow";
 
-function Home() {
-  return (
-    <main>
-      <h1>GeoFront</h1>
-    </main>
-  );
-}
+export const Route = createFileRoute("/")({
+  component: OcfFlow,
+});
