@@ -50,6 +50,12 @@ export function OcfFlow() {
     }
   });
 
+  useEffect(() => {
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", side === "orbit" ? "#161C31" : "#8A7B75");
+  }, [side]);
+
   function travel() {
     if (phase !== "rest") return;
     const down = side === "orbit";
