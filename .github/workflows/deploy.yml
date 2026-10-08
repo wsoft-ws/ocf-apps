@@ -100,7 +100,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: ${{ hashFiles(format('apps/{0}/package.json', matrix.app)) != '' && '.' || format('apps/{0}', matrix.app) }}
-          file: ${{ hashFiles(format('apps/{0}/package.json', matrix.app)) != '' && format('apps/{0}/Dockerfile', matrix.app) || 'Dockerfile' }}
+          file: apps/${{ matrix.app }}/Dockerfile
           push: true
           tags: |
             cr.wsnet.jp/ocf-apps/${{ matrix.app }}:latest
