@@ -39,4 +39,8 @@ COPY --from=build --chown=node:node /app /app
 WORKDIR /app/apps/geofront
 USER node
 EXPOSE 8080
-CMD ["node_modules/.bin/vite", "preview", "--port", "8080", "--host", "0.0.0.0"]
+# 本番コンテナはread-onlyファイルシステムで動くため、デフォルトの
+# `--configLoader bundle`(esbuildでconfigをバンドルしてnode_modules/.vite-temp/
+# に書き出す)はEROFSで失敗する。`runner`はその場でconfigを評価し一時ファイルを
+# 書かないため、read-only環境でも動く。
+CMD ["node_modules/.bin/vite", "preview", "--port", "8080", "--host", "0.0.0.0", "--configLoader", "runner"]
