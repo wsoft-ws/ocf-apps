@@ -1,0 +1,51 @@
+import { useSyncExternalStore } from "react";
+
+export type WarheadId = "heavy" | "spread" | "linear" | "magnetic";
+
+type PodSettings = { name: string; ranked: boolean; warhead: WarheadId };
+
+// TODO: 予約システム側に保存するAPIができたら差し替える。今はこの端末のlocalStorageに置くだけ。
+const STORAGE_KEY = "ocf.pod-settings";
+const DEFAULTS: PodSettings = { name: "", ranked: true, warhead: "heavy" };
+
+let current = DEFAULTS;
+let loaded = false;
+const listeners = new Set<() => void>();
+
+function load() {
+  if (loaded) return;
+  loaded = true;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) current = { ...DEFAULTS, ...(JSON.parse(saved) as Partial<PodSettings>) };
+  } catch {
+    // プライベートブラウズなどで読めないときは既定値のまま
+  }
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function getSnapshot() {
+  load();
+  return current;
+}
+
+/** Pod設定(なまえ・ランキング掲載・特殊弾頭)。タブを移動しても消えないよう画面の外に持つ */
+export function usePodSettings() {
+  const settings = useSyncExternalStore(subscribe, getSnapshot, () => DEFAULTS);
+
+  function update(patch: Partial<PodSettings>) {
+    current = { ...current, ...patch };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+    } catch {
+      // 保存できなくても画面上の値は変わる
+    }
+    listeners.forEach((l) => l());
+  }
+
+  return [settings, update] as const;
+}

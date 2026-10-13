@@ -10,43 +10,186 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ScreenRouteImport } from './routes/$screen'
+import { Route as StageRouteImport } from './routes/_stage'
+import { Route as StageBlastRouteRouteImport } from './routes/_stage/blast/route'
+import { Route as StageMisteryRouteRouteImport } from './routes/_stage/mistery/route'
+import { Route as StageBlastIndexRouteImport } from './routes/_stage/blast/index'
+import { Route as StageBlastCollectionRouteImport } from './routes/_stage/blast/collection'
+import { Route as StageBlastMissionRouteImport } from './routes/_stage/blast/mission'
+import { Route as StageBlastWelcomeRouteImport } from './routes/_stage/blast/welcome'
+import { Route as StageMisteryIndexRouteImport } from './routes/_stage/mistery/index'
+import { Route as StageMisteryHiveRouteImport } from './routes/_stage/mistery/hive'
+import { Route as StageMisteryMapRouteImport } from './routes/_stage/mistery/map'
+import { Route as StageMisteryShiftRouteImport } from './routes/_stage/mistery/shift'
+import { Route as StageMisteryLedgerIndexRouteImport } from './routes/_stage/mistery/ledger/index'
+import { Route as StageMisteryLedgerItemNoRouteImport } from './routes/_stage/mistery/ledger/$itemNo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ScreenRoute = ScreenRouteImport.update({
-  id: '/$screen',
-  path: '/$screen',
+const StageRoute = StageRouteImport.update({
+  id: '/_stage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StageBlastRouteRoute = StageBlastRouteRouteImport.update({
+  id: '/blast',
+  path: '/blast',
+  getParentRoute: () => StageRoute,
+} as any)
+const StageMisteryRouteRoute = StageMisteryRouteRouteImport.update({
+  id: '/mistery',
+  path: '/mistery',
+  getParentRoute: () => StageRoute,
+} as any)
+const StageBlastIndexRoute = StageBlastIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => StageBlastRouteRoute,
+} as any)
+const StageBlastCollectionRoute = StageBlastCollectionRouteImport.update({
+  id: '/collection',
+  path: '/collection',
+  getParentRoute: () => StageBlastRouteRoute,
+} as any)
+const StageBlastMissionRoute = StageBlastMissionRouteImport.update({
+  id: '/mission',
+  path: '/mission',
+  getParentRoute: () => StageBlastRouteRoute,
+} as any)
+const StageBlastWelcomeRoute = StageBlastWelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => StageBlastRouteRoute,
+} as any)
+const StageMisteryIndexRoute = StageMisteryIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => StageMisteryRouteRoute,
+} as any)
+const StageMisteryHiveRoute = StageMisteryHiveRouteImport.update({
+  id: '/hive',
+  path: '/hive',
+  getParentRoute: () => StageMisteryRouteRoute,
+} as any)
+const StageMisteryMapRoute = StageMisteryMapRouteImport.update({
+  id: '/map',
+  path: '/map',
+  getParentRoute: () => StageMisteryRouteRoute,
+} as any)
+const StageMisteryShiftRoute = StageMisteryShiftRouteImport.update({
+  id: '/shift',
+  path: '/shift',
+  getParentRoute: () => StageMisteryRouteRoute,
+} as any)
+const StageMisteryLedgerIndexRoute = StageMisteryLedgerIndexRouteImport.update({
+  id: '/ledger/',
+  path: '/ledger/',
+  getParentRoute: () => StageMisteryRouteRoute,
+} as any)
+const StageMisteryLedgerItemNoRoute =
+  StageMisteryLedgerItemNoRouteImport.update({
+    id: '/ledger/$itemNo',
+    path: '/ledger/$itemNo',
+    getParentRoute: () => StageMisteryRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/$screen': typeof ScreenRoute
+  '/blast': typeof StageBlastRouteRouteWithChildren
+  '/mistery': typeof StageMisteryRouteRouteWithChildren
+  '/blast/collection': typeof StageBlastCollectionRoute
+  '/blast/mission': typeof StageBlastMissionRoute
+  '/blast/welcome': typeof StageBlastWelcomeRoute
+  '/mistery/hive': typeof StageMisteryHiveRoute
+  '/mistery/map': typeof StageMisteryMapRoute
+  '/mistery/shift': typeof StageMisteryShiftRoute
+  '/blast/': typeof StageBlastIndexRoute
+  '/mistery/': typeof StageMisteryIndexRoute
+  '/mistery/ledger/$itemNo': typeof StageMisteryLedgerItemNoRoute
+  '/mistery/ledger/': typeof StageMisteryLedgerIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/$screen': typeof ScreenRoute
+  '/blast/collection': typeof StageBlastCollectionRoute
+  '/blast/mission': typeof StageBlastMissionRoute
+  '/blast/welcome': typeof StageBlastWelcomeRoute
+  '/mistery/hive': typeof StageMisteryHiveRoute
+  '/mistery/map': typeof StageMisteryMapRoute
+  '/mistery/shift': typeof StageMisteryShiftRoute
+  '/blast': typeof StageBlastIndexRoute
+  '/mistery': typeof StageMisteryIndexRoute
+  '/mistery/ledger/$itemNo': typeof StageMisteryLedgerItemNoRoute
+  '/mistery/ledger': typeof StageMisteryLedgerIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/$screen': typeof ScreenRoute
+  '/_stage': typeof StageRouteWithChildren
+  '/_stage/blast': typeof StageBlastRouteRouteWithChildren
+  '/_stage/mistery': typeof StageMisteryRouteRouteWithChildren
+  '/_stage/blast/collection': typeof StageBlastCollectionRoute
+  '/_stage/blast/mission': typeof StageBlastMissionRoute
+  '/_stage/blast/welcome': typeof StageBlastWelcomeRoute
+  '/_stage/mistery/hive': typeof StageMisteryHiveRoute
+  '/_stage/mistery/map': typeof StageMisteryMapRoute
+  '/_stage/mistery/shift': typeof StageMisteryShiftRoute
+  '/_stage/blast/': typeof StageBlastIndexRoute
+  '/_stage/mistery/': typeof StageMisteryIndexRoute
+  '/_stage/mistery/ledger/$itemNo': typeof StageMisteryLedgerItemNoRoute
+  '/_stage/mistery/ledger/': typeof StageMisteryLedgerIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/$screen'
+  fullPaths:
+    | '/'
+    | '/blast'
+    | '/mistery'
+    | '/blast/collection'
+    | '/blast/mission'
+    | '/blast/welcome'
+    | '/mistery/hive'
+    | '/mistery/map'
+    | '/mistery/shift'
+    | '/blast/'
+    | '/mistery/'
+    | '/mistery/ledger/$itemNo'
+    | '/mistery/ledger/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/$screen'
-  id: '__root__' | '/' | '/$screen'
+  to:
+    | '/'
+    | '/blast/collection'
+    | '/blast/mission'
+    | '/blast/welcome'
+    | '/mistery/hive'
+    | '/mistery/map'
+    | '/mistery/shift'
+    | '/blast'
+    | '/mistery'
+    | '/mistery/ledger/$itemNo'
+    | '/mistery/ledger'
+  id:
+    | '__root__'
+    | '/'
+    | '/_stage'
+    | '/_stage/blast'
+    | '/_stage/mistery'
+    | '/_stage/blast/collection'
+    | '/_stage/blast/mission'
+    | '/_stage/blast/welcome'
+    | '/_stage/mistery/hive'
+    | '/_stage/mistery/map'
+    | '/_stage/mistery/shift'
+    | '/_stage/blast/'
+    | '/_stage/mistery/'
+    | '/_stage/mistery/ledger/$itemNo'
+    | '/_stage/mistery/ledger/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ScreenRoute: typeof ScreenRoute
+  StageRoute: typeof StageRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -58,19 +201,154 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/$screen': {
-      id: '/$screen'
-      path: '/$screen'
-      fullPath: '/$screen'
-      preLoaderRoute: typeof ScreenRouteImport
+    '/_stage': {
+      id: '/_stage'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof StageRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_stage/blast': {
+      id: '/_stage/blast'
+      path: '/blast'
+      fullPath: '/blast'
+      preLoaderRoute: typeof StageBlastRouteRouteImport
+      parentRoute: typeof StageRoute
+    }
+    '/_stage/mistery': {
+      id: '/_stage/mistery'
+      path: '/mistery'
+      fullPath: '/mistery'
+      preLoaderRoute: typeof StageMisteryRouteRouteImport
+      parentRoute: typeof StageRoute
+    }
+    '/_stage/blast/': {
+      id: '/_stage/blast/'
+      path: '/'
+      fullPath: '/blast/'
+      preLoaderRoute: typeof StageBlastIndexRouteImport
+      parentRoute: typeof StageBlastRouteRoute
+    }
+    '/_stage/blast/collection': {
+      id: '/_stage/blast/collection'
+      path: '/collection'
+      fullPath: '/blast/collection'
+      preLoaderRoute: typeof StageBlastCollectionRouteImport
+      parentRoute: typeof StageBlastRouteRoute
+    }
+    '/_stage/blast/mission': {
+      id: '/_stage/blast/mission'
+      path: '/mission'
+      fullPath: '/blast/mission'
+      preLoaderRoute: typeof StageBlastMissionRouteImport
+      parentRoute: typeof StageBlastRouteRoute
+    }
+    '/_stage/blast/welcome': {
+      id: '/_stage/blast/welcome'
+      path: '/welcome'
+      fullPath: '/blast/welcome'
+      preLoaderRoute: typeof StageBlastWelcomeRouteImport
+      parentRoute: typeof StageBlastRouteRoute
+    }
+    '/_stage/mistery/': {
+      id: '/_stage/mistery/'
+      path: '/'
+      fullPath: '/mistery/'
+      preLoaderRoute: typeof StageMisteryIndexRouteImport
+      parentRoute: typeof StageMisteryRouteRoute
+    }
+    '/_stage/mistery/hive': {
+      id: '/_stage/mistery/hive'
+      path: '/hive'
+      fullPath: '/mistery/hive'
+      preLoaderRoute: typeof StageMisteryHiveRouteImport
+      parentRoute: typeof StageMisteryRouteRoute
+    }
+    '/_stage/mistery/map': {
+      id: '/_stage/mistery/map'
+      path: '/map'
+      fullPath: '/mistery/map'
+      preLoaderRoute: typeof StageMisteryMapRouteImport
+      parentRoute: typeof StageMisteryRouteRoute
+    }
+    '/_stage/mistery/shift': {
+      id: '/_stage/mistery/shift'
+      path: '/shift'
+      fullPath: '/mistery/shift'
+      preLoaderRoute: typeof StageMisteryShiftRouteImport
+      parentRoute: typeof StageMisteryRouteRoute
+    }
+    '/_stage/mistery/ledger/': {
+      id: '/_stage/mistery/ledger/'
+      path: '/ledger'
+      fullPath: '/mistery/ledger/'
+      preLoaderRoute: typeof StageMisteryLedgerIndexRouteImport
+      parentRoute: typeof StageMisteryRouteRoute
+    }
+    '/_stage/mistery/ledger/$itemNo': {
+      id: '/_stage/mistery/ledger/$itemNo'
+      path: '/ledger/$itemNo'
+      fullPath: '/mistery/ledger/$itemNo'
+      preLoaderRoute: typeof StageMisteryLedgerItemNoRouteImport
+      parentRoute: typeof StageMisteryRouteRoute
     }
   }
 }
 
+interface StageBlastRouteRouteChildren {
+  StageBlastCollectionRoute: typeof StageBlastCollectionRoute
+  StageBlastMissionRoute: typeof StageBlastMissionRoute
+  StageBlastWelcomeRoute: typeof StageBlastWelcomeRoute
+  StageBlastIndexRoute: typeof StageBlastIndexRoute
+}
+
+const StageBlastRouteRouteChildren: StageBlastRouteRouteChildren = {
+  StageBlastCollectionRoute: StageBlastCollectionRoute,
+  StageBlastMissionRoute: StageBlastMissionRoute,
+  StageBlastWelcomeRoute: StageBlastWelcomeRoute,
+  StageBlastIndexRoute: StageBlastIndexRoute,
+}
+
+const StageBlastRouteRouteWithChildren = StageBlastRouteRoute._addFileChildren(
+  StageBlastRouteRouteChildren,
+)
+
+interface StageMisteryRouteRouteChildren {
+  StageMisteryHiveRoute: typeof StageMisteryHiveRoute
+  StageMisteryMapRoute: typeof StageMisteryMapRoute
+  StageMisteryShiftRoute: typeof StageMisteryShiftRoute
+  StageMisteryIndexRoute: typeof StageMisteryIndexRoute
+  StageMisteryLedgerItemNoRoute: typeof StageMisteryLedgerItemNoRoute
+  StageMisteryLedgerIndexRoute: typeof StageMisteryLedgerIndexRoute
+}
+
+const StageMisteryRouteRouteChildren: StageMisteryRouteRouteChildren = {
+  StageMisteryHiveRoute: StageMisteryHiveRoute,
+  StageMisteryMapRoute: StageMisteryMapRoute,
+  StageMisteryShiftRoute: StageMisteryShiftRoute,
+  StageMisteryIndexRoute: StageMisteryIndexRoute,
+  StageMisteryLedgerItemNoRoute: StageMisteryLedgerItemNoRoute,
+  StageMisteryLedgerIndexRoute: StageMisteryLedgerIndexRoute,
+}
+
+const StageMisteryRouteRouteWithChildren =
+  StageMisteryRouteRoute._addFileChildren(StageMisteryRouteRouteChildren)
+
+interface StageRouteChildren {
+  StageBlastRouteRoute: typeof StageBlastRouteRouteWithChildren
+  StageMisteryRouteRoute: typeof StageMisteryRouteRouteWithChildren
+}
+
+const StageRouteChildren: StageRouteChildren = {
+  StageBlastRouteRoute: StageBlastRouteRouteWithChildren,
+  StageMisteryRouteRoute: StageMisteryRouteRouteWithChildren,
+}
+
+const StageRouteWithChildren = StageRoute._addFileChildren(StageRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ScreenRoute: ScreenRoute,
+  StageRoute: StageRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
