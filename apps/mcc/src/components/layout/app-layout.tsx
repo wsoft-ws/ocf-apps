@@ -43,6 +43,26 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between border-b bg-background px-4">
           <p className="text-sm font-medium sm:hidden">OCF予約管理</p>
+          <nav className="flex items-center gap-1 sm:hidden">
+            {navItems.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                aria-label={label}
+                className={({ isActive }) =>
+                  cn(
+                    "flex items-center justify-center rounded-md p-2 transition-colors",
+                    isActive
+                      ? "bg-accent text-accent-foreground"
+                      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                  )
+                }
+              >
+                <Icon className="size-4" />
+              </NavLink>
+            ))}
+          </nav>
           <div className="ml-auto">
             <IssuerButton />
           </div>

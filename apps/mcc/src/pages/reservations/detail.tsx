@@ -141,16 +141,20 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                   <TableRow key={a.id}>
                     <TableCell>{a.id}</TableCell>
                     <TableCell>
-                      {a.user ? (
-                        `${a.user.nickname} (#${a.user.id}, ${a.user.high_score})`
-                      ) : (
+                      <div className="flex flex-col items-start gap-1">
+                        {a.user && (
+                          <span>
+                            {a.user.nickname} (#{a.user.id}, {a.user.high_score})
+                          </span>
+                        )}
                         <AssignUserForm
+                          assigned={!!a.user}
                           pending={assignUserMutation.isPending}
                           onAssign={(userId) =>
                             assignUserMutation.mutate({ attendeeId: a.id, userId })
                           }
                         />
-                      )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
@@ -205,9 +209,11 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
 }
 
 function AssignUserForm({
+  assigned,
   pending,
   onAssign,
 }: {
+  assigned: boolean;
   pending: boolean;
   onAssign: (userId: number) => void;
 }) {
@@ -230,7 +236,7 @@ function AssignUserForm({
         onChange={(e) => setUserId(e.target.value)}
       />
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
-        割り当て
+        {assigned ? "変更" : "割り当て"}
       </Button>
     </form>
   );

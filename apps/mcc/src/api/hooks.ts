@@ -183,6 +183,9 @@ function useUserMutation<TData, TVariables>({
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: invalidateKey });
       void queryClient.invalidateQueries({ queryKey: ["users"] });
+      // 予約詳細はクルーに割り当てられたユーザー情報を埋め込んで表示するため、
+      // ユーザー更新時はキャッシュされた予約も合わせて無効化する。
+      void queryClient.invalidateQueries({ queryKey: ["reservations"] });
     },
   });
 }

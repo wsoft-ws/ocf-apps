@@ -99,6 +99,10 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if in.Nickname != nil && *in.Nickname == "" {
+		writeError(w, http.StatusBadRequest, "nickname must not be empty")
+		return
+	}
 
 	var u User
 	err := s.db.QueryRow(r.Context(),
