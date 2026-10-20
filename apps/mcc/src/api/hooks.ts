@@ -10,8 +10,11 @@ import { apiFetch } from "@/api/client";
 import {
   type Attendee,
   type Reservation,
+  type User,
   reservationSchema,
   reservationsListSchema,
+  userSchema,
+  usersListSchema,
 } from "@/api/types";
 import { recruitmentNoticeText } from "@/lib/recruitment-notice";
 
@@ -111,6 +114,18 @@ export function useDeleteAttendee(reservationId: number) {
   });
 }
 
+export function useAssignAttendeeUser(reservationId: number) {
+  return useReservationMutation({
+    mutationFn: ({ attendeeId, userId }: { attendeeId: number; userId: number }) =>
+      apiFetch<Attendee>(`/api/attendees/${attendeeId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ user_id: userId }),
+      }),
+    invalidateKey: ["reservations", reservationId],
+    successMessage: "ユーザーを割り当てました。",
+  });
+}
+
 export function useIssueRecruitmentNotice() {
   return useMutation({
     mutationFn: async ({
@@ -132,5 +147,66 @@ export function useIssueRecruitmentNotice() {
     },
     onSuccess: () => toast.success("採用通知を発行しました。"),
     onError: (error) => toast.error(error.message),
+  });
+}
+
+export function useUsers() {
+  return useQuery({
+    queryKey: ["users"],
+    queryFn: async () => usersListSchema.parse(await apiFetch<unknown>("/api/users")),
+  });
+}
+
+export function useUser(id: number) {
+  return useQuery({
+    queryKey: ["users", id],
+    queryFn: async () => userSchema.parse(await apiFetch<unknown>(`/api/users/${id}`)),
+  });
+}
+
+// useUserMutation wraps useMutation with the shared success-toast /
+// error-toast / cache-invalidation behavior of the user actions.
+function useUserMutation<TData, TVariables>({
+  mutationFn,
+  invalidateKey,
+  successMessage,
+}: {
+  mutationFn: (variables: TVariables) => Promise<TData>;
+  invalidateKey: QueryKey;
+  successMessage: string;
+}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => toast.success(successMessage),
+    onError: (error) => toast.error(error.message),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: invalidateKey });
+      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      // 予約詳細はクルーに割り当てられたユーザー情報を埋め込んで表示するため、
+      // ユーザー更新時はキャッシュされた予約も合わせて無効化する。
+      void queryClient.invalidateQueries({ queryKey: ["reservations"] });
+    },
+  });
+}
+
+export function useCreateUser() {
+  return useUserMutation({
+    mutationFn: (input: { nickname: string; high_score?: string }) =>
+      apiFetch<User>("/api/users", { method: "POST", body: JSON.stringify(input) }),
+    invalidateKey: ["users"],
+    successMessage: "ユーザーを作成しました。",
+  });
+}
+
+export function useUpdateUser(id: number) {
+  return useUserMutation({
+    mutationFn: (input: { nickname?: string; high_score?: string }) =>
+      apiFetch<User>(`/api/users/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    invalidateKey: ["users", id],
+    successMessage: "ユーザーを更新しました。",
   });
 }

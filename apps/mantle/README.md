@@ -1,6 +1,6 @@
 # mantle
 
-OCF(アトラクション)の予約を管理する Go 製 REST API サーバー。外部 PostgreSQL に予約(`reservations`)と予約者(`attendees`)を保存する。
+OCF(アトラクション)の予約を管理する Go 製 REST API サーバー。外部 PostgreSQL に予約(`reservations`)、予約者(`attendees`)、ユーザー(`users`)を保存する。
 
 外部に公開しない内部APIで、[apps/mcc](../mcc)のnginxが`/api`配下をこのサービスにreverse proxyする。
 
@@ -35,6 +35,13 @@ TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=
 | PATCH  | `/api/reservations/{id}`           | 予約更新 `{visit_at?, issuer?}`    |
 | DELETE | `/api/reservations/{id}`           | 予約削除(予約者も連動削除)        |
 | POST   | `/api/reservations/{id}/attendees` | 予約者を1件追加                    |
+| PATCH  | `/api/attendees/{id}`              | 予約者にユーザーを割り当て `{user_id}` |
 | DELETE | `/api/attendees/{id}`              | 予約者を1件削除                    |
+| POST   | `/api/users`                       | ユーザー作成 `{nickname, high_score?}` |
+| GET    | `/api/users`                       | ユーザー一覧                       |
+| GET    | `/api/users/{id}`                  | ユーザー詳細                       |
+| PATCH  | `/api/users/{id}`                  | ユーザー更新 `{nickname?, high_score?}` |
 
-`visit_at` / `issued_at` は RFC3339 形式(例: `2026-11-01T10:00:00Z`)。
+`visit_at` / `issued_at` は RFC3339 形式(例: `2026-11-01T10:00:00Z`)。`high_score` は bigint を精度保持するため文字列で送受信する(例: `"123456789012"`)。
+
+ユーザーは複数のチーム(予約)のクルーに割り当てられるが、同じチーム内で同じユーザーを複数のクルーに割り当てることはできない(`attendees (reservation_id, user_id)` のユニーク制約)。

@@ -28,6 +28,8 @@ type Attendee struct {
 	ID            int64   `json:"id"`
 	ReservationID int64   `json:"reservation_id"`
 	Nickname      *string `json:"nickname,omitempty"`
+	UserID        *int64  `json:"user_id,omitempty"`
+	User          *User   `json:"user,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -126,7 +128,11 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := s.db.Query(r.Context(),
-		`SELECT id, reservation_id, nickname FROM attendees WHERE reservation_id = $1 ORDER BY id`, id)
+		`SELECT a.id, a.reservation_id, a.nickname, a.user_id, u.id, u.nickname, u.high_score
+		 FROM attendees a
+		 LEFT JOIN users u ON u.id = a.user_id
+		 WHERE a.reservation_id = $1
+		 ORDER BY a.id`, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get attendees")
 		return
@@ -136,9 +142,15 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 	res.Attendees = []Attendee{}
 	for rows.Next() {
 		var a Attendee
-		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname); err != nil {
+		var userID *int64
+		var userNickname *string
+		var userHighScore *int64
+		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &userID, &userNickname, &userHighScore); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to get attendees")
 			return
+		}
+		if userID != nil {
+			a.User = &User{ID: *userID, Nickname: *userNickname, HighScore: *userHighScore}
 		}
 		res.Attendees = append(res.Attendees, a)
 	}
@@ -242,6 +254,48 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, a)
 }
 
+func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var in struct {
+		UserID int64 `json:"user_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if in.UserID == 0 {
+		writeError(w, http.StatusBadRequest, "user_id is required")
+		return
+	}
+
+	var a Attendee
+	err := s.db.QueryRow(r.Context(),
+		`UPDATE attendees SET user_id = $1 WHERE id = $2
+		 RETURNING id, reservation_id, nickname, user_id`,
+		in.UserID, id).
+		Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
+		writeError(w, http.StatusNotFound, "user not found")
+		return
+	} else if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
+		writeError(w, http.StatusConflict, "user is already assigned to this team")
+		return
+	} else if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "attendee not found")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to assign user")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, a)
+}
+
 func (s *server) deleteAttendee(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -273,6 +327,11 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("PATCH /api/reservations/{id}", s.updateReservation)
 	mux.HandleFunc("DELETE /api/reservations/{id}", s.deleteReservation)
 	mux.HandleFunc("POST /api/reservations/{id}/attendees", s.addAttendee)
+	mux.HandleFunc("PATCH /api/attendees/{id}", s.updateAttendee)
 	mux.HandleFunc("DELETE /api/attendees/{id}", s.deleteAttendee)
+	mux.HandleFunc("POST /api/users", s.createUser)
+	mux.HandleFunc("GET /api/users", s.listUsers)
+	mux.HandleFunc("GET /api/users/{id}", s.getUser)
+	mux.HandleFunc("PATCH /api/users/{id}", s.updateUser)
 	return mux
 }
