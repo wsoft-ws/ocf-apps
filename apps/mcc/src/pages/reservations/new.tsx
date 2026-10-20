@@ -9,6 +9,8 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { getStoredIssuer } from "@/lib/issuer";
 
+const MAX_CREW_COUNT = 3;
+
 export function NewReservationPage() {
   const [searchParams] = useSearchParams();
   const [visitAt, setVisitAt] = useState(() => searchParams.get("visit_at") ?? "");
@@ -76,15 +78,19 @@ export function NewReservationPage() {
               id="crew-count"
               type="number"
               min={0}
+              max={MAX_CREW_COUNT}
               className="w-20 text-center"
               value={crewCount}
-              onChange={(e) => setCrewCount(Math.max(0, Number(e.target.value) || 0))}
+              onChange={(e) =>
+                setCrewCount(Math.min(MAX_CREW_COUNT, Math.max(0, Number(e.target.value) || 0)))
+              }
             />
             <Button
               type="button"
               variant="outline"
               size="icon"
-              onClick={() => setCrewCount((c) => c + 1)}
+              disabled={crewCount >= MAX_CREW_COUNT}
+              onClick={() => setCrewCount((c) => Math.min(MAX_CREW_COUNT, c + 1))}
             >
               +
             </Button>

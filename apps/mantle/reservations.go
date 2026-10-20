@@ -215,12 +215,17 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 
 	var a Attendee
 	err := s.db.QueryRow(r.Context(),
-		`INSERT INTO attendees (reservation_id, nickname) VALUES ($1, $2) RETURNING id, reservation_id, nickname`,
+		`INSERT INTO attendees (reservation_id, nickname)
+		 SELECT $1, $2 WHERE (SELECT COUNT(*) FROM attendees WHERE reservation_id = $1) < 3
+		 RETURNING id, reservation_id, nickname`,
 		reservationID, in.Nickname).
 		Scan(&a.ID, &a.ReservationID, &a.Nickname)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
 		writeError(w, http.StatusNotFound, "reservation not found")
+		return
+	} else if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusUnprocessableEntity, "attendee limit reached")
 		return
 	} else if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to add attendee")

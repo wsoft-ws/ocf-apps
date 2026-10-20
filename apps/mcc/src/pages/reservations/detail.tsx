@@ -177,7 +177,9 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
 
         <Button
           variant="outline"
-          disabled={addAttendeeMutation.isPending}
+          disabled={
+            addAttendeeMutation.isPending || (reservation.attendees?.length ?? 0) >= 3
+          }
           onClick={() => addAttendeeMutation.mutate()}
         >
           クルーを追加
