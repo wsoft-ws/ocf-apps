@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 
 import {
   useAddAttendee,
+  useAssignAttendeeUser,
   useDeleteAttendee,
   useDeleteReservation,
   useIssueRecruitmentNotice,
@@ -58,6 +59,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
   const deleteMutation = useDeleteReservation();
   const addAttendeeMutation = useAddAttendee(reservationId);
   const deleteAttendeeMutation = useDeleteAttendee(reservationId);
+  const assignUserMutation = useAssignAttendeeUser(reservationId);
   const issueRecruitmentNoticeMutation = useIssueRecruitmentNotice();
 
   return (
@@ -129,6 +131,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
               <TableHeader>
               <TableRow>
                 <TableHead>ID</TableHead>
+                <TableHead>ユーザー</TableHead>
                 <TableHead className="w-0" />
               </TableRow>
             </TableHeader>
@@ -137,6 +140,18 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                 reservation.attendees.map((a) => (
                   <TableRow key={a.id}>
                     <TableCell>{a.id}</TableCell>
+                    <TableCell>
+                      {a.user ? (
+                        `${a.user.nickname} (#${a.user.id}, ${a.user.high_score})`
+                      ) : (
+                        <AssignUserForm
+                          pending={assignUserMutation.isPending}
+                          onAssign={(userId) =>
+                            assignUserMutation.mutate({ attendeeId: a.id, userId })
+                          }
+                        />
+                      )}
+                    </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
                         <Button
@@ -166,7 +181,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={2} className="text-muted-foreground">
+                  <TableCell colSpan={3} className="text-muted-foreground">
                     クルーはまだいません。
                   </TableCell>
                 </TableRow>
@@ -186,5 +201,37 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+function AssignUserForm({
+  pending,
+  onAssign,
+}: {
+  pending: boolean;
+  onAssign: (userId: number) => void;
+}) {
+  const [userId, setUserId] = useState("");
+
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (userId) onAssign(Number(userId));
+      }}
+    >
+      <Input
+        type="number"
+        placeholder="ユーザーID"
+        className="h-8 w-28"
+        required
+        value={userId}
+        onChange={(e) => setUserId(e.target.value)}
+      />
+      <Button type="submit" variant="outline" size="sm" disabled={pending}>
+        割り当て
+      </Button>
+    </form>
   );
 }

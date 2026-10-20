@@ -1,4 +1,4 @@
-import { CalendarCheckIcon } from "lucide-react";
+import { CalendarCheckIcon, UsersIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import { cn } from "cn";
 
@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 
 const navItems = [
   { to: "/", label: "予約一覧", icon: CalendarCheckIcon, end: true },
+  { to: "/users", label: "ユーザー管理", icon: UsersIcon, end: false },
 ];
 
 export function AppLayout() {

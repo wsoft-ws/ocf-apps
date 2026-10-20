@@ -13,3 +13,17 @@ CREATE TABLE IF NOT EXISTS attendees (
 
 ALTER TABLE attendees ADD COLUMN IF NOT EXISTS nickname TEXT;
 ALTER TABLE attendees ALTER COLUMN id DROP DEFAULT;
+
+CREATE TABLE IF NOT EXISTS users (
+    id BIGSERIAL PRIMARY KEY,
+    nickname TEXT NOT NULL,
+    high_score BIGINT NOT NULL DEFAULT 0
+);
+
+ALTER TABLE attendees ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(id);
+
+-- チーム(予約)内では同じユーザーを複数のクルーに割り当てられない。NULLは
+-- 複数行存在できる(ユニーク制約上NULLは互いに区別される)ので、未割り当ての
+-- クルーが複数あっても問題ない。
+CREATE UNIQUE INDEX IF NOT EXISTS attendees_reservation_id_user_id_key
+    ON attendees (reservation_id, user_id);

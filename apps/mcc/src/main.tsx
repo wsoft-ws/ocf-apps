@@ -8,6 +8,9 @@ import { AppLayout } from "@/components/layout/app-layout";
 import { NewReservationPage } from "@/pages/reservations/new";
 import { ReservationDetailPage } from "@/pages/reservations/detail";
 import { ReservationsPage } from "@/pages/reservations/index";
+import { NewUserPage } from "@/pages/users/new";
+import { UserDetailPage } from "@/pages/users/detail";
+import { UsersPage } from "@/pages/users/index";
 import "@/index.css";
 
 const queryClient = new QueryClient({
@@ -27,6 +30,9 @@ const router = createBrowserRouter([
       { path: "/", element: <ReservationsPage /> },
       { path: "/reservations/new", element: <NewReservationPage /> },
       { path: "/reservations/:id", element: <ReservationDetailPage /> },
+      { path: "/users", element: <UsersPage /> },
+      { path: "/users/new", element: <NewUserPage /> },
+      { path: "/users/:id", element: <UserDetailPage /> },
     ],
   },
 ]);
