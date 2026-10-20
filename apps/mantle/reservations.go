@@ -215,8 +215,15 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 
 	var a Attendee
 	err := s.db.QueryRow(r.Context(),
-		`INSERT INTO attendees (reservation_id, nickname)
-		 SELECT $1, $2 WHERE (SELECT COUNT(*) FROM attendees WHERE reservation_id = $1) < 3
+		// idはチームID(reservation_id)*10+チーム内連番。チームは最大3名なので連番は1~3で足りる。
+		`INSERT INTO attendees (id, reservation_id, nickname)
+		 SELECT $1 * 10 + available.d, $1, $2
+		 FROM (
+		     SELECT d FROM unnest(ARRAY[1, 2, 3]) AS d
+		     WHERE d NOT IN (SELECT (id % 10)::int FROM attendees WHERE reservation_id = $1)
+		     ORDER BY d LIMIT 1
+		 ) AS available
+		 WHERE (SELECT COUNT(*) FROM attendees WHERE reservation_id = $1) < 3
 		 RETURNING id, reservation_id, nickname`,
 		reservationID, in.Nickname).
 		Scan(&a.ID, &a.ReservationID, &a.Nickname)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -136,7 +137,7 @@ func TestReservationCRUD(t *testing.T) {
 	}
 
 	// Delete attendee
-	rec = doJSON(t, mux, http.MethodDelete, "/api/attendees/1", nil)
+	rec = doJSON(t, mux, http.MethodDelete, fmt.Sprintf("/api/attendees/%d", attendee.ID), nil)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("delete attendee: expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
