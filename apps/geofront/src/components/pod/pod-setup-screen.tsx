@@ -1,8 +1,9 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 
+import { usePodSettings, type WarheadId } from "../../data/pod-settings";
 import { AppTabs, AppWindow } from "../app-window";
-
-type WarheadId = "heavy" | "spread" | "linear" | "magnetic";
+import { POD_TABS } from "../tabs";
+import { DeptChip, Screen, ScreenBar } from "../screen";
 
 const WARHEADS: { id: WarheadId; name: string; effect: string }[] = [
   { id: "heavy", name: "Heavy", effect: "高ダメージ" },
@@ -11,19 +12,35 @@ const WARHEADS: { id: WarheadId; name: string; effect: string }[] = [
   { id: "magnetic", name: "Magnetic", effect: "回転停止" },
 ];
 
-/** シューティング側(人事部)のPod設定.app ホーム */
-export function PodSetupApp() {
+/** シューティング側(人事部)のホーム。Pod設定.app */
+export function PodSetupScreen() {
   const nameId = useId();
-  const [ranked, setRanked] = useState(true);
-  const [warheadId, setWarheadId] = useState<WarheadId>("heavy");
+  const [settings, update] = usePodSettings();
 
   return (
-    <>
+    <Screen
+      headHeight={290}
+      overlap={64}
+      head={
+        <>
+          <ScreenBar />
+          <h1 className="screen-title">Pod No.16</h1>
+          <DeptChip />
+        </>
+      }
+    >
       <AppWindow title="Pod設定.app">
         <div className="pod-profile">
           <label htmlFor={nameId} className="pod-name">
             <span className="field-label">なまえ</span>
-            <input id={nameId} type="text" className="pod-name__input" placeholder="あなたの名前" />
+            <input
+              id={nameId}
+              type="text"
+              className="pod-name__input"
+              placeholder="あなたの名前"
+              value={settings.name}
+              onChange={(e) => update({ name: e.target.value })}
+            />
           </label>
           <div className="pod-rank">
             <span className="field-label" aria-hidden="true">
@@ -33,9 +50,9 @@ export function PodSetupApp() {
               type="button"
               role="switch"
               className="switch"
-              aria-checked={ranked}
+              aria-checked={settings.ranked}
               aria-label="ランキングに掲載する"
-              onClick={() => setRanked((v) => !v)}
+              onClick={() => update({ ranked: !settings.ranked })}
             >
               <span className="switch__knob" />
             </button>
@@ -49,8 +66,8 @@ export function PodSetupApp() {
               key={w.id}
               type="button"
               className="warhead"
-              aria-pressed={w.id === warheadId}
-              onClick={() => setWarheadId(w.id)}
+              aria-pressed={w.id === settings.warhead}
+              onClick={() => update({ warhead: w.id })}
             >
               <span className="warhead__badge">
                 <WarheadIcon id={w.id} />
@@ -61,8 +78,8 @@ export function PodSetupApp() {
           ))}
         </div>
       </AppWindow>
-      <AppTabs label="Pod設定" tabs={["設定", "ミッション", "コレクション"]} />
-    </>
+      <AppTabs label="Pod設定" tabs={POD_TABS} />
+    </Screen>
   );
 }
 
