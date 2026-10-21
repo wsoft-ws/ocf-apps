@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { InventoryHomeApp } from "../inventory/inventory-home-app";
@@ -22,9 +23,11 @@ function easeInOutQuad(t: number) {
 /**
  * Pod設定ホーム(軌道) ⇄ 降下演出 ⇄ 在庫管理端末ホーム(地上) の通し画面。
  * 見た目の切り替えはほぼstyles.cssが.stageのdata属性を見て行い、ここでは状態と高度の数字だけ持つ。
+ * URL(/blast, /mistery)は移動が完了したタイミングでのみ同期する(演出中に差し替えるとルート遷移で演出が巻き戻るため)。
  */
-export function OcfFlow() {
-  const [side, setSide] = useState<Side>("orbit");
+export function OcfFlow({ initialSide }: { initialSide: Side }) {
+  const navigate = useNavigate();
+  const [side, setSide] = useState<Side>(initialSide);
   const [phase, setPhase] = useState<Phase>("rest");
   const [descending, setDescending] = useState(true);
   const [altitude, setAltitude] = useState(ORBIT_ALTITUDE_KM);
@@ -60,10 +63,12 @@ export function OcfFlow() {
     if (phase !== "rest") return;
     const down = side === "orbit";
     const target: Side = down ? "ground" : "orbit";
+    const targetPath = target === "ground" ? "/mistery" : "/blast";
     pendingFocus.current = target;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setSide(target);
+      void navigate({ to: targetPath, replace: true });
       return;
     }
 
@@ -84,7 +89,10 @@ export function OcfFlow() {
         };
         frame.current = requestAnimationFrame(tick);
       }, LEAVE_MS),
-      window.setTimeout(() => setPhase("rest"), LEAVE_MS + MOVE_MS + 100),
+      window.setTimeout(() => {
+        setPhase("rest");
+        void navigate({ to: targetPath, replace: true });
+      }, LEAVE_MS + MOVE_MS + 100),
     ];
   }
 

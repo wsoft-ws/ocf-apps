@@ -10,33 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BlastRouteImport } from './routes/blast'
+import { Route as MisteryRouteImport } from './routes/mistery'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlastRoute = BlastRouteImport.update({
+  id: '/blast',
+  path: '/blast',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MisteryRoute = MisteryRouteImport.update({
+  id: '/mistery',
+  path: '/mistery',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/blast': typeof BlastRoute
+  '/mistery': typeof MisteryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/blast': typeof BlastRoute
+  '/mistery': typeof MisteryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/blast': typeof BlastRoute
+  '/mistery': typeof MisteryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/blast' | '/mistery'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/blast' | '/mistery'
+  id: '__root__' | '/' | '/blast' | '/mistery'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BlastRoute: typeof BlastRoute
+  MisteryRoute: typeof MisteryRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +68,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blast': {
+      id: '/blast'
+      path: '/blast'
+      fullPath: '/blast'
+      preLoaderRoute: typeof BlastRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mistery': {
+      id: '/mistery'
+      path: '/mistery'
+      fullPath: '/mistery'
+      preLoaderRoute: typeof MisteryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BlastRoute: BlastRoute,
+  MisteryRoute: MisteryRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
