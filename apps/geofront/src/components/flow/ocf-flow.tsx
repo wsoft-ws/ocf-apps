@@ -11,6 +11,10 @@ import { Scenery } from "./scenery";
 type Side = "orbit" | "ground";
 /** rest = アプリ操作中 / leave = 風景を全画面に広げる / move = 降下・上昇中 */
 type Phase = "rest" | "leave" | "move";
+type Screen = "mistery" | "blast";
+
+const SCREEN_TO_SIDE: Record<Screen, Side> = { mistery: "ground", blast: "orbit" };
+const SIDE_TO_SCREEN: Record<Side, Screen> = { ground: "mistery", orbit: "blast" };
 
 const ORBIT_ALTITUDE_KM = 412;
 const LEAVE_MS = 700;
@@ -23,12 +27,15 @@ function easeInOutQuad(t: number) {
 /**
  * Pod設定ホーム(軌道) ⇄ 降下演出 ⇄ 在庫管理端末ホーム(地上) の通し画面。
  * 見た目の切り替えはほぼstyles.cssが.stageのdata属性を見て行い、ここでは状態と高度の数字だけ持つ。
- * URL(/blast, /mistery)は移動が完了したタイミングでのみ同期する(演出中に差し替えるとルート遷移で演出が巻き戻るため)。
+ * /mistery と /blast は同じ $screen ルートが parseParams で受け持つため、往復してもこのコンポーネントは
+ * 再マウントされない(フォーム入力やフォーカス管理の状態が保たれる)。
  */
-export function OcfFlow({ initialSide }: { initialSide: Side }) {
+export function OcfFlow({ screen }: { screen: Screen }) {
   const navigate = useNavigate();
-  const [side, setSide] = useState<Side>(initialSide);
+  // rest時はURL(screen)が真実。演出中(leave/move)だけtransitionSideが見た目を先行させる
+  const [transitionSide, setTransitionSide] = useState<Side | null>(null);
   const [phase, setPhase] = useState<Phase>("rest");
+  const side = phase === "rest" ? SCREEN_TO_SIDE[screen] : transitionSide ?? SCREEN_TO_SIDE[screen];
   const [descending, setDescending] = useState(true);
   const [altitude, setAltitude] = useState(ORBIT_ALTITUDE_KM);
   const timers = useRef<number[]>([]);
@@ -53,22 +60,19 @@ export function OcfFlow({ initialSide }: { initialSide: Side }) {
     }
   });
 
-  useEffect(() => {
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", side === "orbit" ? "#161C31" : "#8A7B75");
-  }, [side]);
-
   function travel() {
     if (phase !== "rest") return;
     const down = side === "orbit";
     const target: Side = down ? "ground" : "orbit";
-    const targetPath = target === "ground" ? "/mistery" : "/blast";
     pendingFocus.current = target;
 
+    const arrive = () => {
+      setTransitionSide(target);
+      void navigate({ to: "/$screen", params: { screen: SIDE_TO_SCREEN[target] }, replace: true });
+    };
+
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setSide(target);
-      void navigate({ to: targetPath, replace: true });
+      arrive();
       return;
     }
 
@@ -80,7 +84,7 @@ export function OcfFlow({ initialSide }: { initialSide: Side }) {
     timers.current = [
       window.setTimeout(() => {
         setPhase("move");
-        setSide(target);
+        arrive();
         const start = performance.now();
         const tick = (now: number) => {
           const t = Math.min(1, (now - start) / MOVE_MS);
@@ -91,7 +95,7 @@ export function OcfFlow({ initialSide }: { initialSide: Side }) {
       }, LEAVE_MS),
       window.setTimeout(() => {
         setPhase("rest");
-        void navigate({ to: targetPath, replace: true });
+        setTransitionSide(null);
       }, LEAVE_MS + MOVE_MS + 100),
     ];
   }

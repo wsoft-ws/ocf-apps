@@ -10,53 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as BlastRouteImport } from './routes/blast'
-import { Route as MisteryRouteImport } from './routes/mistery'
+import { Route as ScreenRouteImport } from './routes/$screen'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BlastRoute = BlastRouteImport.update({
-  id: '/blast',
-  path: '/blast',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MisteryRoute = MisteryRouteImport.update({
-  id: '/mistery',
-  path: '/mistery',
+const ScreenRoute = ScreenRouteImport.update({
+  id: '/$screen',
+  path: '/$screen',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/blast': typeof BlastRoute
-  '/mistery': typeof MisteryRoute
+  '/$screen': typeof ScreenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/blast': typeof BlastRoute
-  '/mistery': typeof MisteryRoute
+  '/$screen': typeof ScreenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/blast': typeof BlastRoute
-  '/mistery': typeof MisteryRoute
+  '/$screen': typeof ScreenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/blast' | '/mistery'
+  fullPaths: '/' | '/$screen'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/blast' | '/mistery'
-  id: '__root__' | '/' | '/blast' | '/mistery'
+  to: '/' | '/$screen'
+  id: '__root__' | '/' | '/$screen'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  BlastRoute: typeof BlastRoute
-  MisteryRoute: typeof MisteryRoute
+  ScreenRoute: typeof ScreenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -68,18 +58,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/blast': {
-      id: '/blast'
-      path: '/blast'
-      fullPath: '/blast'
-      preLoaderRoute: typeof BlastRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/mistery': {
-      id: '/mistery'
-      path: '/mistery'
-      fullPath: '/mistery'
-      preLoaderRoute: typeof MisteryRouteImport
+    '/$screen': {
+      id: '/$screen'
+      path: '/$screen'
+      fullPath: '/$screen'
+      preLoaderRoute: typeof ScreenRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -87,8 +70,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  BlastRoute: BlastRoute,
-  MisteryRoute: MisteryRoute,
+  ScreenRoute: ScreenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
