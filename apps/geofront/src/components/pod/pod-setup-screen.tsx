@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 
+import { usePodSettings, type WarheadId } from "../../data/pod-settings";
 import { ensureUser, rememberUser, updateNickname } from "../../lib/current-user";
 import { AppTabs, AppWindow } from "../app-window";
-
-type WarheadId = "heavy" | "spread" | "linear" | "magnetic";
-type RegistrationStatus = "loading" | "failed" | "ready";
+import { POD_TABS } from "../tabs";
+import { DeptChip, Screen, ScreenBar } from "../screen";
 
 const WARHEADS: { id: WarheadId; name: string; effect: string }[] = [
   { id: "heavy", name: "Heavy", effect: "高ダメージ" },
@@ -13,25 +13,23 @@ const WARHEADS: { id: WarheadId; name: string; effect: string }[] = [
   { id: "magnetic", name: "Magnetic", effect: "回転停止" },
 ];
 
-/** シューティング側(人事部)のPod設定.app ホーム */
-export function PodSetupApp() {
+type RegistrationStatus = "loading" | "failed" | "ready";
+
+/** シューティング側(人事部)のホーム。Pod設定.app */
+export function PodSetupScreen() {
   const nameId = useId();
-  const [ranked, setRanked] = useState(true);
-  const [warheadId, setWarheadId] = useState<WarheadId>("heavy");
+  const [settings, update] = usePodSettings();
   const [userId, setUserId] = useState<number | null>(null);
   const [savedNickname, setSavedNickname] = useState("");
-  const [nickname, setNickname] = useState("");
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("loading");
   const [nicknameError, setNicknameError] = useState(false);
   const nicknameRequest = useRef(0);
   const nicknameUpdateQueue = useRef(Promise.resolve());
 
-  // ここ(Pod設定.app)はシューティング/謎解きどちらの画面でも常にマウントされているため、
-  // geofrontを初めて開いたタイミングのユーザー登録もここで済ませる。
   function applyUser(user: Awaited<ReturnType<typeof ensureUser>>) {
     setUserId(user.id);
     setSavedNickname(user.nickname);
-    setNickname(user.nickname);
+    update({ name: user.nickname });
     setRegistrationStatus("ready");
   }
 
@@ -45,37 +43,45 @@ export function PodSetupApp() {
   }, []);
 
   function commitNickname() {
-    const trimmed = nickname.trim();
+    const trimmed = settings.name.trim();
     if (userId === null || trimmed === "" || trimmed === savedNickname) {
-      setNickname(savedNickname);
+      update({ name: savedNickname });
       return;
     }
     const request = ++nicknameRequest.current;
     setNicknameError(false);
-    const update = async () => {
+    const save = async () => {
       try {
         const user = await updateNickname(userId, trimmed);
         if (request !== nicknameRequest.current) return;
         rememberUser(user);
         setSavedNickname(user.nickname);
-        setNickname(user.nickname);
+        update({ name: user.nickname });
       } catch {
         if (request === nicknameRequest.current) setNicknameError(true);
       }
     };
-    // PATCHを送る順番も保ち、サーバー側の最終値が古い編集に戻らないようにする。
-    nicknameUpdateQueue.current = nicknameUpdateQueue.current.then(update, update);
+    nicknameUpdateQueue.current = nicknameUpdateQueue.current.then(save, save);
   }
 
-  function changeNickname(value: string) {
-    // 入力中に先行するPATCHの応答が届いても、その値で上書きさせない。
+  function changeNickname(name: string) {
     nicknameRequest.current += 1;
     setNicknameError(false);
-    setNickname(value);
+    update({ name });
   }
 
   return (
-    <>
+    <Screen
+      headHeight={290}
+      overlap={64}
+      head={
+        <>
+          <ScreenBar />
+          <h1 className="screen-title">Pod No.16</h1>
+          <DeptChip />
+        </>
+      }
+    >
       <AppWindow title="Pod設定.app">
         <div className="pod-profile">
           <div className="pod-name">
@@ -87,7 +93,7 @@ export function PodSetupApp() {
               type="text"
               className="pod-name__input"
               placeholder="あなたの名前"
-              value={nickname}
+              value={settings.name}
               disabled={registrationStatus !== "ready"}
               onChange={(e) => changeNickname(e.target.value)}
               onBlur={commitNickname}
@@ -108,9 +114,9 @@ export function PodSetupApp() {
               type="button"
               role="switch"
               className="switch"
-              aria-checked={ranked}
+              aria-checked={settings.ranked}
               aria-label="ランキングに掲載する"
-              onClick={() => setRanked((v) => !v)}
+              onClick={() => update({ ranked: !settings.ranked })}
             >
               <span className="switch__knob" />
             </button>
@@ -124,8 +130,8 @@ export function PodSetupApp() {
               key={w.id}
               type="button"
               className="warhead"
-              aria-pressed={w.id === warheadId}
-              onClick={() => setWarheadId(w.id)}
+              aria-pressed={w.id === settings.warhead}
+              onClick={() => update({ warhead: w.id })}
             >
               <span className="warhead__badge">
                 <WarheadIcon id={w.id} />
@@ -136,8 +142,8 @@ export function PodSetupApp() {
           ))}
         </div>
       </AppWindow>
-      <AppTabs label="Pod設定" tabs={["設定", "ミッション", "コレクション"]} />
-    </>
+      <AppTabs label="Pod設定" tabs={POD_TABS} />
+    </Screen>
   );
 }
 

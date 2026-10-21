@@ -2,7 +2,24 @@
 
 TanStack Start(React 19 + Vite, Nitro/Vinxiなしのネイティブ構成)で作るSSRアプリ。
 
-`/`はPod設定ホーム(軌道・シューティング側) ⇄ 降下演出 ⇄ 在庫管理端末ホーム(地上・謎解き側)の通し画面。デザインの基準はDesignキャンバス「OCF アプリ統一デザイン」の「B×C 試作｜通し」(BC-Flow)。スタイルは`src/styles.css`に集約していて、風景やPodの位置は390px幅基準の座標に`--u`(=画面幅/390)を掛けて合わせている。
+シューティング(軌道・人事部)と謎解き(地上・在庫管理部)の2つのアプリ。デザインの基準はDesignキャンバス「OCF アプリ統一デザイン」の「全体像」ページ。
+
+| パス | 画面 |
+| --- | --- |
+| `/blast/welcome` | 採用通知(求人票のQRから開く予約確認) |
+| `/blast` | Pod設定(シューティング側のホーム) |
+| `/blast/mission` | ミッション |
+| `/blast/collection` | コレクション |
+| `/mistery/shift` | 本日の勤務予定(謎解き冊子のQRから開く予約確認) |
+| `/mistery` | 在庫管理端末(謎解き側のホーム) |
+| `/mistery/hive` | Hive(同僚の証言チャット) |
+| `/mistery/ledger` | 台帳(`?filter=missing`で現物なしに絞る) |
+| `/mistery/ledger/$itemNo` | 台帳詳細 |
+| `/mistery/map` | 見取り図 |
+
+`/`は`/blast`へリダイレクトする。全画面は`src/routes/_stage.tsx`のレイアウト(`components/flow/stage.tsx`)の中に入り、右上の移動ボタンで降下・上昇演出つきで反対側のホームへ移る。軌道側か地上側かはURL(`/mistery`配下かどうか)で決まる。
+
+各画面は`components/screen.tsx`の`Screen`で、ヘッダーの高さ・絵・本文の重なりを指定して組む。スタイルは`src/styles.css`に集約していて、風景やPodの位置は390px幅基準の座標に`--u`(=画面幅/390)を掛けて合わせている。画面に出す文言や数値は`src/data/`にあり、予約・在庫・プレイ結果はまだAPIにつないでいない(デザインの値を仮置き)。
 
 ## 開発
 

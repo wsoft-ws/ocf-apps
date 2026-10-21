@@ -1,17 +1,32 @@
+import { Link } from "@tanstack/react-router";
+
+import { CHECKED_TODAY, HIVE_MESSAGES, MISSING_COUNT, NOTICE, TODAY } from "../../data/inventory";
 import { AppTabs, AppWindow } from "../app-window";
+import { INVENTORY_TABS } from "../tabs";
+import { DeptChip, Screen, ScreenBar } from "../screen";
+import { HiveAvatar } from "./hive-avatar";
 
-// TODO: 在庫データのAPIができたら差し替える。今はデザインの値をそのまま置いている。
-const MISSING_COUNT = 7;
-const CHECKED_TODAY = 128;
+// TODO: 既読管理ができたら数える。今はデザインの値
 const HIVE_UNREAD = 3;
+const HIVE_PREVIEW = HIVE_MESSAGES[1];
 
-/** 謎解き側(在庫管理部)の在庫管理端末.app ホーム */
-export function InventoryHomeApp() {
+/** 謎解き側(在庫管理部)のホーム。在庫管理端末.app */
+export function InventoryHomeScreen() {
   return (
-    <>
+    <Screen
+      headHeight={290}
+      overlap={64}
+      head={
+        <>
+          <ScreenBar />
+          <h1 className="screen-title">{TODAY}</h1>
+          <DeptChip />
+        </>
+      }
+    >
       <AppWindow title="在庫管理端末.app">
         <div className="stats">
-          <div className="card stat">
+          <Link to="/mistery/ledger" search={{ filter: "missing" }} className="card stat">
             <span className="icon-tile" data-tone="warm">
               <ShelfIcon />
             </span>
@@ -21,7 +36,7 @@ export function InventoryHomeApp() {
                 {MISSING_COUNT}
               </span>
             </span>
-          </div>
+          </Link>
           <div className="card stat">
             <span className="icon-tile">
               <ClipboardIcon />
@@ -39,34 +54,36 @@ export function InventoryHomeApp() {
               <MailIcon />
             </span>
             <span className="stack">
-              <h3 className="notice__title">本日の業務連絡</h3>
-              <span className="notice__meta">No.2150-1101 · 在庫管理部</span>
+              <h3 className="notice__title">{NOTICE.title}</h3>
+              <span className="notice__meta">{NOTICE.no} · 在庫管理部</span>
             </span>
           </div>
-          <p className="notice__body">
-            いつもの棚卸し、今日もよろしくお願いします。保管庫の現物不一致が今月も複数件。通常業務と並行して、回収品の捜索にもご協力ください。
-          </p>
+          <p className="notice__body">{NOTICE.body}</p>
           <button type="button" className="text-button" aria-disabled="true" title="準備中">
             ぜんぶ読む
           </button>
         </article>
 
-        <button type="button" className="card hive-link" aria-disabled="true" title="準備中">
-          <span className="hive-link__avatars" aria-hidden="true">
-            <HiveAvatars />
+        <Link to="/mistery/hive" className="card hive-link">
+          <span className="hive-link__avatars">
+            <HiveAvatar member="ogawa" size={32} />
+            <HiveAvatar member="saeki" size={32} />
+            <HiveAvatar member="navis" size={32} />
           </span>
           <span className="hive-link__text">
             <span className="hive-link__title">Hive · コーヒー仲間</span>
-            <span className="hive-link__preview">オガワ：円盤系だけ、きっちり全部…</span>
+            <span className="hive-link__preview">
+              {HIVE_PREVIEW.short}：{HIVE_PREVIEW.text}
+            </span>
           </span>
           <span className="hive-link__count">
             <span className="visually-hidden">未読</span>
             {HIVE_UNREAD}
           </span>
-        </button>
+        </Link>
       </AppWindow>
-      <AppTabs label="在庫管理端末" tabs={["ホーム", "Hive", "台帳", "地図"]} />
-    </>
+      <AppTabs label="在庫管理端末" tabs={INVENTORY_TABS} />
+    </Screen>
   );
 }
 
@@ -102,31 +119,5 @@ function MailIcon() {
       <path d="M6 15 L24 28 L42 15 V12 H6 Z" fill="#8A7B75" />
       <circle cx="38" cy="12" r="5" fill="#E8742A" />
     </svg>
-  );
-}
-
-function HiveAvatars() {
-  return (
-    <>
-      <svg width="32" height="32" viewBox="0 0 40 40">
-        <circle cx="20" cy="20" r="20" fill="#D2B6A8" />
-        <rect x="8" y="26" width="24" height="16" rx="10" fill="#8A7B75" />
-        <circle cx="20" cy="18" r="8" fill="#F4E6D8" />
-        <path d="M11 15 a9 7 0 0 1 18 0 z" fill="#3E3836" />
-        <rect x="28" y="13" width="6" height="2" fill="#3E3836" />
-      </svg>
-      <svg width="32" height="32" viewBox="0 0 40 40">
-        <circle cx="20" cy="20" r="20" fill="#E3D0C2" />
-        <rect x="8" y="26" width="24" height="16" rx="10" fill="#9C8C85" />
-        <circle cx="20" cy="18" r="8" fill="#F4E6D8" />
-        <path d="M10 16 L20 7 L30 16 Z" fill="#E8742A" />
-      </svg>
-      <svg width="32" height="32" viewBox="0 0 40 40">
-        <circle cx="20" cy="20" r="20" fill="#4A4547" />
-        <rect x="10" y="12" width="20" height="16" rx="5" fill="#8A7B75" />
-        <rect x="14" y="18" width="4" height="4" fill="#F2C89B" />
-        <rect x="22" y="18" width="4" height="4" fill="#F2C89B" />
-      </svg>
-    </>
   );
 }
