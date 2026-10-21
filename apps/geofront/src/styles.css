@@ -477,6 +477,26 @@ input {
   font-size: 15px;
 }
 
+.pod-name__input:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.pod-name__status,
+.pod-name__retry {
+  font-size: 11px;
+}
+
+.pod-name__retry {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--orbit-warm);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .pod-rank {
   display: flex;
   flex-direction: column;

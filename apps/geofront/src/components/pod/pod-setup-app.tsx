@@ -1,9 +1,10 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { ensureUser, updateNickname } from "../../lib/current-user";
+import { ensureUser, rememberUser, updateNickname } from "../../lib/current-user";
 import { AppTabs, AppWindow } from "../app-window";
 
 type WarheadId = "heavy" | "spread" | "linear" | "magnetic";
+type RegistrationStatus = "loading" | "failed" | "ready";
 
 const WARHEADS: { id: WarheadId; name: string; effect: string }[] = [
   { id: "heavy", name: "Heavy", effect: "高ダメージ" },
@@ -20,15 +21,27 @@ export function PodSetupApp() {
   const [userId, setUserId] = useState<number | null>(null);
   const [savedNickname, setSavedNickname] = useState("");
   const [nickname, setNickname] = useState("");
+  const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("loading");
+  const [nicknameError, setNicknameError] = useState(false);
+  const nicknameRequest = useRef(0);
+  const nicknameUpdateQueue = useRef(Promise.resolve());
 
   // ここ(Pod設定.app)はシューティング/謎解きどちらの画面でも常にマウントされているため、
   // geofrontを初めて開いたタイミングのユーザー登録もここで済ませる。
+  function applyUser(user: Awaited<ReturnType<typeof ensureUser>>) {
+    setUserId(user.id);
+    setSavedNickname(user.nickname);
+    setNickname(user.nickname);
+    setRegistrationStatus("ready");
+  }
+
+  function retryUser() {
+    setRegistrationStatus("loading");
+    void ensureUser().then(applyUser, () => setRegistrationStatus("failed"));
+  }
+
   useEffect(() => {
-    void ensureUser().then((user) => {
-      setUserId(user.id);
-      setSavedNickname(user.nickname);
-      setNickname(user.nickname);
-    });
+    void ensureUser().then(applyUser, () => setRegistrationStatus("failed"));
   }, []);
 
   function commitNickname() {
@@ -37,28 +50,56 @@ export function PodSetupApp() {
       setNickname(savedNickname);
       return;
     }
-    void updateNickname(userId, trimmed).then((user) => {
-      setSavedNickname(user.nickname);
-      setNickname(user.nickname);
-    });
+    const request = ++nicknameRequest.current;
+    setNicknameError(false);
+    const update = async () => {
+      try {
+        const user = await updateNickname(userId, trimmed);
+        if (request !== nicknameRequest.current) return;
+        rememberUser(user);
+        setSavedNickname(user.nickname);
+        setNickname(user.nickname);
+      } catch {
+        if (request === nicknameRequest.current) setNicknameError(true);
+      }
+    };
+    // PATCHを送る順番も保ち、サーバー側の最終値が古い編集に戻らないようにする。
+    nicknameUpdateQueue.current = nicknameUpdateQueue.current.then(update, update);
+  }
+
+  function changeNickname(value: string) {
+    // 入力中に先行するPATCHの応答が届いても、その値で上書きさせない。
+    nicknameRequest.current += 1;
+    setNicknameError(false);
+    setNickname(value);
   }
 
   return (
     <>
       <AppWindow title="Pod設定.app">
         <div className="pod-profile">
-          <label htmlFor={nameId} className="pod-name">
-            <span className="field-label">なまえ</span>
+          <div className="pod-name">
+            <label htmlFor={nameId} className="field-label">
+              なまえ
+            </label>
             <input
               id={nameId}
               type="text"
               className="pod-name__input"
               placeholder="あなたの名前"
               value={nickname}
-              onChange={(e) => setNickname(e.target.value)}
+              disabled={registrationStatus !== "ready"}
+              onChange={(e) => changeNickname(e.target.value)}
               onBlur={commitNickname}
             />
-          </label>
+            {registrationStatus === "loading" && <span className="pod-name__status">準備中…</span>}
+            {registrationStatus === "failed" && (
+              <button type="button" className="pod-name__retry" onClick={retryUser}>
+                登録に失敗しました。再試行
+              </button>
+            )}
+            {nicknameError && <span className="pod-name__status">保存に失敗しました。もう一度お試しください。</span>}
+          </div>
           <div className="pod-rank">
             <span className="field-label" aria-hidden="true">
               ランキング
