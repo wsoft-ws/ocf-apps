@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-
-import { OcfFlow } from "../components/flow/ocf-flow";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
-  component: OcfFlow,
+  beforeLoad: () => {
+    throw redirect({ to: "/$screen", params: { screen: "blast" } });
+  },
 });
