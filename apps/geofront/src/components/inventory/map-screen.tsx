@@ -1,28 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 
-import { ROOM_NAMES, ROOM_SCENE, WINDOWLESS_ROOMS, roomNumber } from "../../data/inventory";
+import { FLOOR_ORDER, FLOOR_PLANS, floorLabel, type FloorKey, type Room } from "../../data/floor-map";
+import { ROOM_SCENE } from "../../data/inventory";
 import { AppTabs, AppWindow } from "../app-window";
-import { INVENTORY_TABS } from "../tabs";
 import { Screen, ScreenBar } from "../screen";
+import { INVENTORY_TABS } from "../tabs";
+import { FloorDrawing } from "./floor-drawing";
 import { BuildingArt } from "./ground-art";
 
-const FLOORS = [1, 2, 3, 4];
 const WALK_MS = 2200;
+/** 図面がこれより広い階は、横スクロールできることを案内する */
+const SCROLL_HINT_WIDTH = 309;
 
-type Room = { no: string; name: string; window: boolean };
-
-/** 1〜4Fの見取り図。部屋を選んで「この部屋へ」で移動演出と情景描写を出す */
+/** SITE-24の見取り図(B1〜5F)。部屋を選んで「この部屋へ」で移動演出と情景描写を出す */
 export function MapScreen() {
-  const [floor, setFloor] = useState(1);
+  const [floor, setFloor] = useState<FloorKey>("1");
   const [selected, setSelected] = useState<string | null>(null);
   const [visit, setVisit] = useState<"none" | "walking" | "arrived">("none");
 
-  const rooms: Room[] = ROOM_NAMES.map((name, i) => ({
-    no: roomNumber(floor, i),
-    name,
-    window: !WINDOWLESS_ROOMS[floor].includes(i),
-  }));
-  const room = rooms.find((r) => r.no === selected);
+  const plan = FLOOR_PLANS[floor];
+  const room = plan.rooms.find((r) => r.no === selected);
 
   useEffect(() => {
     if (visit !== "walking") return;
@@ -31,14 +28,14 @@ export function MapScreen() {
     return () => window.clearTimeout(timer);
   }, [visit]);
 
-  function pickFloor(n: number) {
-    setFloor(n);
+  function pickFloor(key: FloorKey) {
+    setFloor(key);
     setSelected(null);
   }
 
   return (
     <Screen
-      headHeight={210}
+      headHeight={250}
       overlap={30}
       art={<BuildingArt floor={floor} />}
       overlay={
@@ -48,53 +45,53 @@ export function MapScreen() {
       head={
         <>
           <ScreenBar solid />
-          <h1 className="screen-heading">見取り図</h1>
-          <span className="screen-count screen-count--sub">{floor}F</span>
+          <span className="map-title">
+            <h1 className="screen-heading">見取り図</h1>
+            <span className="site-tag">SITE-24</span>
+          </span>
+          <span className="screen-count screen-count--sub">{floorLabel(floor)}</span>
         </>
       }
     >
       <AppWindow title="見取り図.app">
         <div className="floor-tabs" role="group" aria-label="階をえらぶ">
-          {FLOORS.map((n) => (
+          {FLOOR_ORDER.map((key) => (
             <button
-              key={n}
+              key={key}
               type="button"
               className="floor-tab"
-              aria-label={`${n}階`}
-              aria-pressed={n === floor}
-              onClick={() => pickFloor(n)}
+              aria-label={`${key === "B1" ? "地下1" : key}階`}
+              aria-pressed={key === floor}
+              onClick={() => pickFloor(key)}
             >
-              {n}F
+              {key === "B1" ? "B1" : `${key}F`}
             </button>
           ))}
         </div>
 
         <div className="floor-plan">
-          <RoomRow rooms={rooms.slice(0, 5)} side="top" selected={selected} onPick={setSelected} />
-          <div className="floor-plan__hall">廊下</div>
-          <RoomRow rooms={rooms.slice(5)} side="bottom" selected={selected} onPick={setSelected} />
-          <div className="floor-plan__legend">
-            <span>
-              <span className="legend-window" />窓
-            </span>
-            <span>
-              <span className="legend-selected" />
-              選んだ部屋
-            </span>
+          <div className="floor-plan__scroll">
+            <div className="floor-plan__canvas" style={{ width: plan.w, height: plan.h }}>
+              <FloorDrawing floor={floor} />
+              {plan.rooms.map((r) => (
+                <RoomButton key={r.no} room={r} selected={r.no === selected} onPick={setSelected} />
+              ))}
+            </div>
+          </div>
+          {plan.w > SCROLL_HINT_WIDTH && <p className="floor-plan__hint">← 左右にスワイプして図面を動かせます →</p>}
+          {plan.note && <p className="floor-plan__note">{plan.note}</p>}
+          <div className="floor-plan__footer">
+            <span>OCF EARTH BASE · SITE-24 “SAGITTARIUS”</span>
+            <span>{floorLabel(floor)} · V1.0.0</span>
           </div>
         </div>
 
         <div className="room-picker">
           <span className="room-picker__text">
             <span className="room-picker__no">{room?.no ?? "—"}</span>
-            <span className="room-picker__name">{room?.name ?? "部屋をタップして選ぶ"}</span>
+            <span className="room-picker__name">{room ? room.name || "名称なし" : "部屋をタップして選ぶ"}</span>
           </span>
-          <button
-            type="button"
-            className="go-button"
-            disabled={!room}
-            onClick={() => setVisit("walking")}
-          >
+          <button type="button" className="go-button" disabled={!room} onClick={() => setVisit("walking")}>
             この部屋へ
           </button>
         </div>
@@ -104,34 +101,28 @@ export function MapScreen() {
   );
 }
 
-function RoomRow({
-  rooms,
-  side,
-  selected,
-  onPick,
-}: {
-  rooms: Room[];
-  side: "top" | "bottom";
-  selected: string | null;
-  onPick: (no: string) => void;
-}) {
+/** 図面の上に重ねる部屋のボタン。狭い部屋では名前や番号の頭を省く */
+function RoomButton({ room, selected, onPick }: { room: Room; selected: boolean; onPick: (no: string) => void }) {
+  const charsPerLine = Math.max(1, Math.floor((room.w - 4) / 8.5));
+  const maxLines = Math.max(1, Math.floor((room.h - 14) / 10));
+  const showName =
+    room.name !== "" &&
+    room.h >= 26 &&
+    Math.ceil(room.name.length / charsPerLine) <= maxLines &&
+    !(room.name.endsWith("ポート") && room.w < 45);
+
   return (
-    <div className="room-row">
-      {rooms.map((r) => (
-        <button
-          key={r.no}
-          type="button"
-          className="room"
-          data-window={r.window ? side : undefined}
-          aria-pressed={r.no === selected}
-          aria-label={`${r.no} ${r.name}${r.window ? "（窓あり）" : ""}`}
-          onClick={() => onPick(r.no)}
-        >
-          <span className="room__no">{r.no}</span>
-          <span className="room__name">{r.name}</span>
-        </button>
-      ))}
-    </div>
+    <button
+      type="button"
+      className="floor-room"
+      style={{ left: room.x, top: room.y, width: room.w, height: room.h }}
+      aria-pressed={selected}
+      aria-label={`${room.no} ${room.name || "名称なし"}`}
+      onClick={() => onPick(room.no)}
+    >
+      <span className="floor-room__no">{room.w < 22 ? room.no.slice(1) : room.no}</span>
+      {showName && <span className="floor-room__name">{room.name}</span>}
+    </button>
   );
 }
 
@@ -171,7 +162,7 @@ function RoomVisit({
         <div className="room-visit__head">
           <span className="room-visit__status">部屋へ向かっています</span>
           <span className="room-visit__no">{room.no}</span>
-          <span className="room-visit__name">{room.name}</span>
+          <span className="room-visit__name">{room.name || "名称なし"}</span>
         </div>
       </div>
       <section className="room-visit__card" aria-label="記録">
