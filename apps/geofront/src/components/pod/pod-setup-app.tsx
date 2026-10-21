@@ -1,5 +1,6 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
+import { ensureUser, updateNickname } from "../../lib/current-user";
 import { AppTabs, AppWindow } from "../app-window";
 
 type WarheadId = "heavy" | "spread" | "linear" | "magnetic";
@@ -16,6 +17,31 @@ export function PodSetupApp() {
   const nameId = useId();
   const [ranked, setRanked] = useState(true);
   const [warheadId, setWarheadId] = useState<WarheadId>("heavy");
+  const [userId, setUserId] = useState<number | null>(null);
+  const [savedNickname, setSavedNickname] = useState("");
+  const [nickname, setNickname] = useState("");
+
+  // ここ(Pod設定.app)はシューティング/謎解きどちらの画面でも常にマウントされているため、
+  // geofrontを初めて開いたタイミングのユーザー登録もここで済ませる。
+  useEffect(() => {
+    void ensureUser().then((user) => {
+      setUserId(user.id);
+      setSavedNickname(user.nickname);
+      setNickname(user.nickname);
+    });
+  }, []);
+
+  function commitNickname() {
+    const trimmed = nickname.trim();
+    if (userId === null || trimmed === "" || trimmed === savedNickname) {
+      setNickname(savedNickname);
+      return;
+    }
+    void updateNickname(userId, trimmed).then((user) => {
+      setSavedNickname(user.nickname);
+      setNickname(user.nickname);
+    });
+  }
 
   return (
     <>
@@ -23,7 +49,15 @@ export function PodSetupApp() {
         <div className="pod-profile">
           <label htmlFor={nameId} className="pod-name">
             <span className="field-label">なまえ</span>
-            <input id={nameId} type="text" className="pod-name__input" placeholder="あなたの名前" />
+            <input
+              id={nameId}
+              type="text"
+              className="pod-name__input"
+              placeholder="あなたの名前"
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              onBlur={commitNickname}
+            />
           </label>
           <div className="pod-rank">
             <span className="field-label" aria-hidden="true">

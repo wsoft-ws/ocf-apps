@@ -15,6 +15,8 @@ pnpm --filter geofront dev
 
 ルート定義は`src/routes/`以下のファイルを置くと自動で`src/routeTree.gen.ts`に反映される(`dev`実行中は自動生成、手動で生成したい場合は`pnpm --filter geofront generate-routes`)。`routeTree.gen.ts`はコミット対象。
 
+初回アクセス時のユーザー登録(`src/lib/current-user.ts`)やPod設定.appのなまえ変更は[mantle](../mantle)の`/api/users`を叩く。mantleは外部公開しない内部APIなので、mccと同じく`/api`をvite(dev/preview)でプロキシする(`vite.config.ts`)。ローカル開発時は`http://localhost:8081`(mantleをローカルで起動した場合のデフォルトポート)にプロキシする。別ポートで動かす場合は`GEOFRONT_API_PROXY`環境変数で上書きできる。
+
 ## デプロイ
 
 TanStack StartのVite-nativeビルドは`dist/server/server.js`を裸のFetch APIハンドラとして出力するだけで、自力でHTTPリスナーを立てない。そのため本番でも`vite preview`で起動する(`@tanstack/start-plugin-core`が`configurePreviewServer`プラグインでそのハンドラをsrvx経由のNode HTTPサーバーとしてラップしてくれる、questboard/apps/webと同じ構成)。これにより実行時もvite本体とプラグイン群(devDependencies含む)をnode_modulesに残す必要がある。pnpm workspace全体をruntimeイメージにそのままコピーしているのはこのため(`pnpm deploy`は.gitignore対象の`dist/`を落としてしまうため使っていない)。

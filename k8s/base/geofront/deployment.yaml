@@ -31,6 +31,11 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          env:
+            # mantleは外部公開しない内部APIなので、同じnamespace内のServiceへ
+            # vite preview自身の/apiプロキシ(vite.config.ts)を向ける(mccのnginxと同じ役割)。
+            - name: GEOFRONT_API_PROXY
+              value: http://mantle
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
