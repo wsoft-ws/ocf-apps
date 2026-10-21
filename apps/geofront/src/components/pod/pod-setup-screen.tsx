@@ -1,6 +1,7 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { usePodSettings, type WarheadId } from "../../data/pod-settings";
+import { ensureUser, rememberUser, updateNickname } from "../../lib/current-user";
 import { AppTabs, AppWindow } from "../app-window";
 import { POD_TABS } from "../tabs";
 import { DeptChip, Screen, ScreenBar } from "../screen";
@@ -12,10 +13,62 @@ const WARHEADS: { id: WarheadId; name: string; effect: string }[] = [
   { id: "magnetic", name: "Magnetic", effect: "回転停止" },
 ];
 
+type RegistrationStatus = "loading" | "failed" | "ready";
+
 /** シューティング側(人事部)のホーム。Pod設定.app */
 export function PodSetupScreen() {
   const nameId = useId();
   const [settings, update] = usePodSettings();
+  const [userId, setUserId] = useState<number | null>(null);
+  const [savedNickname, setSavedNickname] = useState("");
+  const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("loading");
+  const [nicknameError, setNicknameError] = useState(false);
+  const nicknameRequest = useRef(0);
+  const nicknameUpdateQueue = useRef(Promise.resolve());
+
+  function applyUser(user: Awaited<ReturnType<typeof ensureUser>>) {
+    setUserId(user.id);
+    setSavedNickname(user.nickname);
+    update({ name: user.nickname });
+    setRegistrationStatus("ready");
+  }
+
+  function retryUser() {
+    setRegistrationStatus("loading");
+    void ensureUser().then(applyUser, () => setRegistrationStatus("failed"));
+  }
+
+  useEffect(() => {
+    void ensureUser().then(applyUser, () => setRegistrationStatus("failed"));
+  }, []);
+
+  function commitNickname() {
+    const trimmed = settings.name.trim();
+    if (userId === null || trimmed === "" || trimmed === savedNickname) {
+      update({ name: savedNickname });
+      return;
+    }
+    const request = ++nicknameRequest.current;
+    setNicknameError(false);
+    const save = async () => {
+      try {
+        const user = await updateNickname(userId, trimmed);
+        if (request !== nicknameRequest.current) return;
+        rememberUser(user);
+        setSavedNickname(user.nickname);
+        update({ name: user.nickname });
+      } catch {
+        if (request === nicknameRequest.current) setNicknameError(true);
+      }
+    };
+    nicknameUpdateQueue.current = nicknameUpdateQueue.current.then(save, save);
+  }
+
+  function changeNickname(name: string) {
+    nicknameRequest.current += 1;
+    setNicknameError(false);
+    update({ name });
+  }
 
   return (
     <Screen
@@ -31,17 +84,28 @@ export function PodSetupScreen() {
     >
       <AppWindow title="Pod設定.app">
         <div className="pod-profile">
-          <label htmlFor={nameId} className="pod-name">
-            <span className="field-label">なまえ</span>
+          <div className="pod-name">
+            <label htmlFor={nameId} className="field-label">
+              なまえ
+            </label>
             <input
               id={nameId}
               type="text"
               className="pod-name__input"
               placeholder="あなたの名前"
               value={settings.name}
-              onChange={(e) => update({ name: e.target.value })}
+              disabled={registrationStatus !== "ready"}
+              onChange={(e) => changeNickname(e.target.value)}
+              onBlur={commitNickname}
             />
-          </label>
+            {registrationStatus === "loading" && <span className="pod-name__status">準備中…</span>}
+            {registrationStatus === "failed" && (
+              <button type="button" className="pod-name__retry" onClick={retryUser}>
+                登録に失敗しました。再試行
+              </button>
+            )}
+            {nicknameError && <span className="pod-name__status">保存に失敗しました。もう一度お試しください。</span>}
+          </div>
           <div className="pod-rank">
             <span className="field-label" aria-hidden="true">
               ランキング

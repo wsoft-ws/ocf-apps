@@ -1,0 +1,145 @@
+const STORAGE_KEY = "ocf.user";
+const REGISTRATION_LOCK_NAME = "ocf.user.registration";
+const REGISTRATION_LOCK_KEY = "ocf.user.registration-lock";
+const REGISTRATION_LOCK_TTL_MS = 30_000;
+
+export type CurrentUser = { id: number; nickname: string };
+
+const ADJECTIVES = ["しずかな", "げんきな", "すばやい", "ねむたい", "いさましい", "ひそやかな"];
+const NOUNS = ["パイロット", "オペレーター", "たんけんか", "クルー", "きかんし", "レンジャー"];
+
+function randomNickname(): string {
+  const a = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
+  const n = NOUNS[Math.floor(Math.random() * NOUNS.length)];
+  return `${a}${n}${Math.floor(Math.random() * 1000)}`;
+}
+
+function getStoredUser(): CurrentUser | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as CurrentUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+function setStoredUser(user: CurrentUser) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+  } catch {
+    // ponytail: localStorageが使えない(プライベートモード等)場合は毎回登録し直すだけで諦める
+  }
+}
+
+/** 成功した更新結果を現在のブラウザーのユーザーとして保存する。 */
+export function rememberUser(user: CurrentUser) {
+  setStoredUser(user);
+}
+
+function createLockOwner(): string {
+  return typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+type RegistrationLock = { owner: string; expiresAt: number };
+
+function getRegistrationLock(): RegistrationLock | null {
+  try {
+    const raw = localStorage.getItem(REGISTRATION_LOCK_KEY);
+    if (!raw) return null;
+    const lock = JSON.parse(raw) as RegistrationLock;
+    return typeof lock.owner === "string" && typeof lock.expiresAt === "number" ? lock : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Web Locks APIが使えないブラウザー向けの、localStorageを使ったタブ間排他。 */
+async function withStorageRegistrationLock(operation: () => Promise<CurrentUser>): Promise<CurrentUser> {
+  const owner = createLockOwner();
+
+  for (;;) {
+    const lock = getRegistrationLock();
+    if (!lock || lock.expiresAt <= Date.now()) {
+      try {
+        localStorage.setItem(
+          REGISTRATION_LOCK_KEY,
+          JSON.stringify({ owner, expiresAt: Date.now() + REGISTRATION_LOCK_TTL_MS }),
+        );
+        if (getRegistrationLock()?.owner === owner) break;
+      } catch {
+        // localStorageを使えない場合は、同一タブ内のinflight共有だけにフォールバックする。
+        return operation();
+      }
+    }
+    await wait(100);
+  }
+
+  try {
+    // ロック取得待ちの間に別タブが登録を済ませていることがある。
+    const stored = getStoredUser();
+    return stored ?? (await operation());
+  } finally {
+    try {
+      if (getRegistrationLock()?.owner === owner) localStorage.removeItem(REGISTRATION_LOCK_KEY);
+    } catch {
+      // localStorageの掃除に失敗しても、TTL経過後に別タブが引き継げる。
+    }
+  }
+}
+
+async function createUser(): Promise<CurrentUser> {
+  const res = await fetch("/api/users", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nickname: randomNickname() }),
+  });
+  if (!res.ok) throw new Error("failed to register user");
+  const user = (await res.json()) as CurrentUser;
+  setStoredUser(user);
+  return user;
+}
+
+async function registerUser(): Promise<CurrentUser> {
+  if ("locks" in navigator) {
+    return navigator.locks.request(REGISTRATION_LOCK_NAME, async () => {
+      const stored = getStoredUser();
+      return stored ?? createUser();
+    });
+  }
+  return withStorageRegistrationLock(createUser);
+}
+
+// 初回マウント時に複数のコンポーネントが同時にensureUser()を呼んでも、
+// POST /api/usersが1回だけ飛ぶようにするための進行中リクエストの共有。
+let inflight: Promise<CurrentUser> | null = null;
+
+/** 初回アクセス時にmantleへユーザー登録し、以後はlocalStorageのIDを使い回す */
+export async function ensureUser(): Promise<CurrentUser> {
+  const stored = getStoredUser();
+  if (stored) return stored;
+  if (inflight) return inflight;
+
+  inflight = registerUser();
+
+  try {
+    return await inflight;
+  } finally {
+    inflight = null;
+  }
+}
+
+export async function updateNickname(id: number, nickname: string): Promise<CurrentUser> {
+  const res = await fetch(`/api/users/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nickname }),
+  });
+  if (!res.ok) throw new Error("failed to update nickname");
+  return (await res.json()) as CurrentUser;
+}
