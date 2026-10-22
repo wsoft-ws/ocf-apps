@@ -3,7 +3,13 @@ const REGISTRATION_LOCK_NAME = "ocf.user.registration";
 const REGISTRATION_LOCK_KEY = "ocf.user.registration-lock";
 const REGISTRATION_LOCK_TTL_MS = 30_000;
 
-export type CurrentUser = { id: number; nickname: string; ranked?: boolean; warhead?: number };
+export type CurrentUser = {
+  id: number;
+  nickname: string;
+  ranked?: boolean;
+  warhead?: number;
+  high_score?: string;
+};
 
 const ADJECTIVES = ["しずかな", "げんきな", "すばやい", "ねむたい", "いさましい", "ひそやかな"];
 const NOUNS = ["パイロット", "オペレーター", "たんけんか", "クルー", "きかんし", "レンジャー"];
@@ -142,6 +148,13 @@ export async function linkAttendee(attendeeId: number, userId: number): Promise<
     body: JSON.stringify({ user_id: userId }),
   });
   if (!res.ok) throw new Error("failed to link attendee");
+}
+
+/** mantle上の最新のユーザー情報(ハイスコア等)を取得する。localStorageのキャッシュは更新しない */
+export async function fetchUser(id: number): Promise<CurrentUser> {
+  const res = await fetch(`/api/users/${id}`);
+  if (!res.ok) throw new Error("failed to fetch user");
+  return (await res.json()) as CurrentUser;
 }
 
 export async function updateNickname(id: number, nickname: string): Promise<CurrentUser> {
