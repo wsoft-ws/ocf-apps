@@ -128,7 +128,7 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := s.db.Query(r.Context(),
-		`SELECT a.id, a.reservation_id, a.nickname, a.user_id, u.id, u.nickname, u.high_score
+		`SELECT a.id, a.reservation_id, a.nickname, a.user_id, u.id, u.nickname, u.high_score, u.ranked, u.warhead
 		 FROM attendees a
 		 LEFT JOIN users u ON u.id = a.user_id
 		 WHERE a.reservation_id = $1
@@ -145,12 +145,14 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 		var userID *int64
 		var userNickname *string
 		var userHighScore *int64
-		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &userID, &userNickname, &userHighScore); err != nil {
+		var userRanked *bool
+		var userWarhead *int16
+		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &userID, &userNickname, &userHighScore, &userRanked, &userWarhead); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to get attendees")
 			return
 		}
 		if userID != nil {
-			a.User = &User{ID: *userID, Nickname: *userNickname, HighScore: *userHighScore}
+			a.User = &User{ID: *userID, Nickname: *userNickname, HighScore: *userHighScore, Ranked: *userRanked, Warhead: *userWarhead}
 		}
 		res.Attendees = append(res.Attendees, a)
 	}

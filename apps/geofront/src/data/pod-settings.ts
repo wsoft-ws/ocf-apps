@@ -4,7 +4,8 @@ export type WarheadId = "heavy" | "spread" | "linear" | "magnetic";
 
 type PodSettings = { name: string; ranked: boolean; warhead: WarheadId };
 
-// TODO: 予約システム側に保存するAPIができたら差し替える。今はこの端末のlocalStorageに置くだけ。
+// ranked/warheadはmantleのユーザーレコードにも保存される(pod-setup-screen.tsx)。
+// ここのlocalStorageは端末上の表示状態の保持用。
 const STORAGE_KEY = "ocf.pod-settings";
 const DEFAULTS: PodSettings = { name: "", ranked: true, warhead: "heavy" };
 

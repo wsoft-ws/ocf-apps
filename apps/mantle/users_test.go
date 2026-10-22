@@ -22,7 +22,7 @@ func TestUserCRUDAndAssignment(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode create response: %v", err)
 	}
-	if created.Nickname != "alice" || created.HighScore != 0 {
+	if created.Nickname != "alice" || created.HighScore != 0 || !created.Ranked || created.Warhead != 0 {
 		t.Fatalf("unexpected created user: %+v", created)
 	}
 
@@ -39,10 +39,12 @@ func TestUserCRUDAndAssignment(t *testing.T) {
 		t.Fatalf("expected 1 user, got %d", len(list))
 	}
 
-	// Update (nickname + bigint high score)
+	// Update (nickname + bigint high score + ranking opt-out + warhead)
 	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", created.ID), map[string]any{
 		"nickname":   "alice2",
 		"high_score": "9223372036854775807",
+		"ranked":     false,
+		"warhead":    3,
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("update: expected 200, got %d: %s", rec.Code, rec.Body.String())
@@ -51,8 +53,16 @@ func TestUserCRUDAndAssignment(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
 		t.Fatalf("decode update response: %v", err)
 	}
-	if updated.Nickname != "alice2" || updated.HighScore != 9223372036854775807 {
+	if updated.Nickname != "alice2" || updated.HighScore != 9223372036854775807 || updated.Ranked || updated.Warhead != 3 {
 		t.Fatalf("unexpected updated user: %+v", updated)
+	}
+
+	// Warhead must stay within 0-3
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", created.ID), map[string]any{
+		"warhead": 4,
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid warhead: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// Assign to a crew
