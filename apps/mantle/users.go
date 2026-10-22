@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -143,4 +144,77 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, u)
+}
+
+type RankingEntry struct {
+	Rank      int64  `json:"rank"`
+	ID        int64  `json:"id"`
+	Nickname  string `json:"nickname"`
+	HighScore int64  `json:"high_score,string"`
+}
+
+type Ranking struct {
+	Top    []RankingEntry `json:"top"`
+	Nearby []RankingEntry `json:"nearby"`
+}
+
+const rankingSize = 15
+
+// getRanking はranked=trueのユーザーをハイスコア降順で並べ、上位15人(top)と
+// 指定ユーザーを中心とした周囲15人(nearby、上下7人+自分)を返す。指定ユーザーが
+// 未掲載/未登録の場合、nearbyは空になる。
+func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	top, err := s.queryRanking(r.Context(),
+		`SELECT id, nickname, high_score, rank FROM (
+		   SELECT id, nickname, high_score,
+		          ROW_NUMBER() OVER (ORDER BY high_score DESC, id ASC) AS rank
+		   FROM users WHERE ranked = true
+		 ) ranked
+		 WHERE rank <= $1
+		 ORDER BY rank`, rankingSize)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get ranking")
+		return
+	}
+
+	half := int64(rankingSize / 2)
+	nearby, err := s.queryRanking(r.Context(),
+		`WITH ranked AS (
+		   SELECT id, nickname, high_score,
+		          ROW_NUMBER() OVER (ORDER BY high_score DESC, id ASC) AS rank
+		   FROM users WHERE ranked = true
+		 ), me AS (SELECT rank FROM ranked WHERE id = $1)
+		 SELECT ranked.id, ranked.nickname, ranked.high_score, ranked.rank
+		 FROM ranked, me
+		 WHERE ranked.rank BETWEEN me.rank - $2 AND me.rank + $2
+		 ORDER BY ranked.rank`, id, half)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get ranking")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, Ranking{Top: top, Nearby: nearby})
+}
+
+func (s *server) queryRanking(ctx context.Context, sql string, args ...any) ([]RankingEntry, error) {
+	rows, err := s.db.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	entries := []RankingEntry{}
+	for rows.Next() {
+		var e RankingEntry
+		if err := rows.Scan(&e.ID, &e.Nickname, &e.HighScore, &e.Rank); err != nil {
+			return nil, err
+		}
+		entries = append(entries, e)
+	}
+	return entries, rows.Err()
 }

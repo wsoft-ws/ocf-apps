@@ -335,5 +335,6 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/users", s.listUsers)
 	mux.HandleFunc("GET /api/users/{id}", s.getUser)
 	mux.HandleFunc("PATCH /api/users/{id}", s.updateUser)
+	mux.HandleFunc("GET /api/users/{id}/ranking", s.getRanking)
 	return mux
 }

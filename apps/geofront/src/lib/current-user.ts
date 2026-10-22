@@ -176,3 +176,13 @@ export async function updatePodSettings(id: number, input: { ranked?: boolean; w
   });
   if (!res.ok) throw new Error("failed to update pod settings");
 }
+
+export type RankingEntry = { rank: number; id: number; nickname: string; high_score: string };
+export type Ranking = { top: RankingEntry[]; nearby: RankingEntry[] };
+
+/** ランキング掲載ユーザーのハイスコア上位15人と、自分の周囲15人をmantleから取得する */
+export async function fetchRanking(id: number): Promise<Ranking> {
+  const res = await fetch(`/api/users/${id}/ranking`);
+  if (!res.ok) throw new Error("failed to fetch ranking");
+  return (await res.json()) as Ranking;
+}

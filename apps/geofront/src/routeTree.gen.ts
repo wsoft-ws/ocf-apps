@@ -17,6 +17,7 @@ import { Route as StageRecruitRouteImport } from './routes/_stage/recruit'
 import { Route as StageBlastIndexRouteImport } from './routes/_stage/blast/index'
 import { Route as StageBlastCollectionRouteImport } from './routes/_stage/blast/collection'
 import { Route as StageBlastMissionRouteImport } from './routes/_stage/blast/mission'
+import { Route as StageBlastRankingRouteImport } from './routes/_stage/blast/ranking'
 import { Route as StageMisteryIndexRouteImport } from './routes/_stage/mistery/index'
 import { Route as StageMisteryHiveRouteImport } from './routes/_stage/mistery/hive'
 import { Route as StageMisteryMapRouteImport } from './routes/_stage/mistery/map'
@@ -63,6 +64,11 @@ const StageBlastMissionRoute = StageBlastMissionRouteImport.update({
   path: '/mission',
   getParentRoute: () => StageBlastRouteRoute,
 } as any)
+const StageBlastRankingRoute = StageBlastRankingRouteImport.update({
+  id: '/ranking',
+  path: '/ranking',
+  getParentRoute: () => StageBlastRouteRoute,
+} as any)
 const StageMisteryIndexRoute = StageMisteryIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/recruit': typeof StageRecruitRoute
   '/blast/collection': typeof StageBlastCollectionRoute
   '/blast/mission': typeof StageBlastMissionRoute
+  '/blast/ranking': typeof StageBlastRankingRoute
   '/mistery/hive': typeof StageMisteryHiveRoute
   '/mistery/map': typeof StageMisteryMapRoute
   '/mistery/shift': typeof StageMisteryShiftRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/recruit': typeof StageRecruitRoute
   '/blast/collection': typeof StageBlastCollectionRoute
   '/blast/mission': typeof StageBlastMissionRoute
+  '/blast/ranking': typeof StageBlastRankingRoute
   '/mistery/hive': typeof StageMisteryHiveRoute
   '/mistery/map': typeof StageMisteryMapRoute
   '/mistery/shift': typeof StageMisteryShiftRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/_stage/recruit': typeof StageRecruitRoute
   '/_stage/blast/collection': typeof StageBlastCollectionRoute
   '/_stage/blast/mission': typeof StageBlastMissionRoute
+  '/_stage/blast/ranking': typeof StageBlastRankingRoute
   '/_stage/mistery/hive': typeof StageMisteryHiveRoute
   '/_stage/mistery/map': typeof StageMisteryMapRoute
   '/_stage/mistery/shift': typeof StageMisteryShiftRoute
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/recruit'
     | '/blast/collection'
     | '/blast/mission'
+    | '/blast/ranking'
     | '/mistery/hive'
     | '/mistery/map'
     | '/mistery/shift'
@@ -162,6 +172,7 @@ export interface FileRouteTypes {
     | '/recruit'
     | '/blast/collection'
     | '/blast/mission'
+    | '/blast/ranking'
     | '/mistery/hive'
     | '/mistery/map'
     | '/mistery/shift'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/_stage/recruit'
     | '/_stage/blast/collection'
     | '/_stage/blast/mission'
+    | '/_stage/blast/ranking'
     | '/_stage/mistery/hive'
     | '/_stage/mistery/map'
     | '/_stage/mistery/shift'
@@ -250,6 +262,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StageBlastMissionRouteImport
       parentRoute: typeof StageBlastRouteRoute
     }
+    '/_stage/blast/ranking': {
+      id: '/_stage/blast/ranking'
+      path: '/ranking'
+      fullPath: '/blast/ranking'
+      preLoaderRoute: typeof StageBlastRankingRouteImport
+      parentRoute: typeof StageBlastRouteRoute
+    }
     '/_stage/mistery/': {
       id: '/_stage/mistery/'
       path: '/'
@@ -298,12 +317,14 @@ declare module '@tanstack/react-router' {
 interface StageBlastRouteRouteChildren {
   StageBlastCollectionRoute: typeof StageBlastCollectionRoute
   StageBlastMissionRoute: typeof StageBlastMissionRoute
+  StageBlastRankingRoute: typeof StageBlastRankingRoute
   StageBlastIndexRoute: typeof StageBlastIndexRoute
 }
 
 const StageBlastRouteRouteChildren: StageBlastRouteRouteChildren = {
   StageBlastCollectionRoute: StageBlastCollectionRoute,
   StageBlastMissionRoute: StageBlastMissionRoute,
+  StageBlastRankingRoute: StageBlastRankingRoute,
   StageBlastIndexRoute: StageBlastIndexRoute,
 }
 
