@@ -3,7 +3,13 @@ const REGISTRATION_LOCK_NAME = "ocf.user.registration";
 const REGISTRATION_LOCK_KEY = "ocf.user.registration-lock";
 const REGISTRATION_LOCK_TTL_MS = 30_000;
 
-export type CurrentUser = { id: number; nickname: string; ranked?: boolean; warhead?: number };
+export type CurrentUser = {
+  id: number;
+  nickname: string;
+  ranked?: boolean;
+  warhead?: number;
+  high_score?: string;
+};
 
 const ADJECTIVES = ["しずかな", "げんきな", "すばやい", "ねむたい", "いさましい", "ひそやかな"];
 const NOUNS = ["パイロット", "オペレーター", "たんけんか", "クルー", "きかんし", "レンジャー"];

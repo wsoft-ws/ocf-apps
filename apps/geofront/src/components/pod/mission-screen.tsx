@@ -1,11 +1,20 @@
+import { useEffect, useState } from "react";
+
 import { MISSIONS, type MissionIcon } from "../../data/pod";
+import { ensureUser } from "../../lib/current-user";
 import { AppTabs, AppWindow } from "../app-window";
 import { POD_TABS } from "../tabs";
 import { DeptChip, Screen, ScreenBar } from "../screen";
 import { OrbitDebrisArt } from "./orbit-art";
 
-/** 本日のミッション。プレイ結果はまだ連携していないので、スコアと達成数は空欄 */
+/** 本日のミッション。達成数は未連携なので空欄、スコアはmantleのハイスコアを表示 */
 export function MissionScreen() {
+  const [highScore, setHighScore] = useState<string | null>(null);
+
+  useEffect(() => {
+    void ensureUser().then((user) => setHighScore(user.high_score ?? null), () => {});
+  }, []);
+
   return (
     <Screen
       headHeight={230}
@@ -30,7 +39,7 @@ export function MissionScreen() {
         <div className="score-grid">
           <div className="card score">
             <span className="score__label">スコア</span>
-            <span className="score__value">—</span>
+            <span className="score__value">{highScore !== null ? Number(highScore).toLocaleString() : "—"}</span>
           </div>
           <div className="card score">
             <span className="score__label">命中率</span>
