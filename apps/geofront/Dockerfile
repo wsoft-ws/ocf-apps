@@ -5,7 +5,7 @@
 # 見つからず壊れるため、CIランナーと同じglibc系(bookworm-slim)を使う。
 #
 # ビルドコンテキストはリポジトリルート(pnpm workspace全体)。
-FROM node:24.21.0-bookworm-slim AS build
+FROM node:24.22.1-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
@@ -30,7 +30,7 @@ RUN pnpm --filter geofront run build
 # node_modulesに残したまま使う。pnpm deployは.gitignore対象のdist/を落として
 # しまうため使わず、workspaceディレクトリ全体(symlinkの相対パスが崩れない形)を
 # そのままruntimeへコピーする。
-FROM node:24.21.0-bookworm-slim AS runtime
+FROM node:24.22.1-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=8080 \
