@@ -1000,6 +1000,22 @@ input {
   font-weight: 500;
 }
 
+/* ---------- ランキング.app ---------- */
+
+.ranking-row__rank {
+  flex-shrink: 0;
+  width: 28px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.ranking-row[aria-current="true"] {
+  background: var(--tile-warm);
+}
+
 /* ---------- コレクション.app ---------- */
 
 .screen-progress {
