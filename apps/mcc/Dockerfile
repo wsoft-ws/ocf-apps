@@ -5,7 +5,7 @@
 # 見つからず壊れるため、CIランナーと同じglibc系(bookworm-slim)を使う。
 #
 # ビルドコンテキストはリポジトリルート(pnpm workspace全体)。
-FROM node:24.21.0-bookworm-slim AS build
+FROM node:24.22.1-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
