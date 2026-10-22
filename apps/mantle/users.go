@@ -217,6 +217,12 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, Ranking{Top: top, Nearby: nearby, Friends: friends})
 }
 
+type acquaintanceCandidate struct {
+	ID        int64  `json:"id"`
+	Nickname  string `json:"nickname"`
+	HighScore int64  `json:"high_score,string"`
+}
+
 // addAcquaintance は名前指定で知り合いを手動追加する(追加した側から見た一方向)。
 // 同名ユーザーが複数いる場合は候補一覧を返し、クライアントはacquaintance_idを
 // 指定して再度呼び出す。
@@ -249,17 +255,9 @@ func (s *server) addAcquaintance(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "failed to search users")
 			return
 		}
-		candidates := []struct {
-			ID        int64  `json:"id"`
-			Nickname  string `json:"nickname"`
-			HighScore int64  `json:"high_score,string"`
-		}{}
+		candidates := []acquaintanceCandidate{}
 		for rows.Next() {
-			var c struct {
-				ID        int64  `json:"id"`
-				Nickname  string `json:"nickname"`
-				HighScore int64  `json:"high_score,string"`
-			}
+			var c acquaintanceCandidate
 			if err := rows.Scan(&c.ID, &c.Nickname, &c.HighScore); err != nil {
 				rows.Close()
 				writeError(w, http.StatusInternalServerError, "failed to search users")

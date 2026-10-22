@@ -324,12 +324,7 @@ func addTeamAcquaintances(ctx context.Context, tx pgx.Tx, reservationID, userID 
 		`INSERT INTO acquaintances (user_id, acquaintance_id)
 		 SELECT $1, other.user_id FROM attendees other
 		 WHERE other.reservation_id = $2 AND other.user_id IS NOT NULL AND other.user_id != $1
-		 ON CONFLICT DO NOTHING`, userID, reservationID)
-	if err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx,
-		`INSERT INTO acquaintances (user_id, acquaintance_id)
+		 UNION ALL
 		 SELECT other.user_id, $1 FROM attendees other
 		 WHERE other.reservation_id = $2 AND other.user_id IS NOT NULL AND other.user_id != $1
 		 ON CONFLICT DO NOTHING`, userID, reservationID)

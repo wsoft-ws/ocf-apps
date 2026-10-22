@@ -31,7 +31,6 @@ export function RankingScreen() {
   const [candidates, setCandidates] = useState<AcquaintanceCandidate[] | null>(null);
 
   function load() {
-    setState("loading");
     void ensureUser()
       .then((user) => {
         setMyId(user.id);
@@ -41,6 +40,11 @@ export function RankingScreen() {
         setRanking(r);
         setState("ready");
       }, () => setState("failed"));
+  }
+
+  function retry() {
+    setState("loading");
+    load();
   }
 
   useEffect(load, []);
@@ -92,7 +96,7 @@ export function RankingScreen() {
         {state === "failed" && (
           <>
             <span className="hint hint--center">読み込みに失敗しました</span>
-            <button type="button" className="pod-name__retry" onClick={load}>
+            <button type="button" className="pod-name__retry" onClick={retry}>
               再試行
             </button>
           </>
