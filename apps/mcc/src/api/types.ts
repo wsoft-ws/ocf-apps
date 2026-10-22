@@ -4,8 +4,13 @@ export const userSchema = z.object({
   id: z.number(),
   nickname: z.string(),
   high_score: z.string(),
+  ranked: z.boolean(),
+  warhead: z.number(),
 });
 export type User = z.infer<typeof userSchema>;
+
+/** 特殊弾頭の種類(0~3)の表示名 */
+export const WARHEAD_NAMES = ["Heavy", "Spread", "Linear", "Magnetic"] as const;
 
 export const usersListSchema = z.array(userSchema);
 

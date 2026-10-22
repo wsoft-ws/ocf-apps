@@ -27,3 +27,7 @@ ALTER TABLE attendees ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(i
 -- クルーが複数あっても問題ない。
 CREATE UNIQUE INDEX IF NOT EXISTS attendees_reservation_id_user_id_key
     ON attendees (reservation_id, user_id);
+
+-- ranked: ランキングに掲載するか。warhead: 特殊弾頭の種類(0~3、範囲はアプリ層で検証)。
+ALTER TABLE users ADD COLUMN IF NOT EXISTS ranked BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS warhead SMALLINT NOT NULL DEFAULT 0;

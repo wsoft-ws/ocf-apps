@@ -192,7 +192,7 @@ function useUserMutation<TData, TVariables>({
 
 export function useCreateUser() {
   return useUserMutation({
-    mutationFn: (input: { nickname: string; high_score?: string }) =>
+    mutationFn: (input: { nickname: string; high_score?: string; ranked?: boolean; warhead?: number }) =>
       apiFetch<User>("/api/users", { method: "POST", body: JSON.stringify(input) }),
     invalidateKey: ["users"],
     successMessage: "ユーザーを作成しました。",
@@ -201,7 +201,7 @@ export function useCreateUser() {
 
 export function useUpdateUser(id: number) {
   return useUserMutation({
-    mutationFn: (input: { nickname?: string; high_score?: string }) =>
+    mutationFn: (input: { nickname?: string; high_score?: string; ranked?: boolean; warhead?: number }) =>
       apiFetch<User>(`/api/users/${id}`, {
         method: "PATCH",
         body: JSON.stringify(input),

@@ -2,6 +2,7 @@ import { PlusIcon } from "lucide-react";
 import { Link } from "react-router";
 
 import { useUsers } from "@/api/hooks";
+import { WARHEAD_NAMES } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -43,6 +44,8 @@ export function UsersPage() {
                 <TableHead>ID</TableHead>
                 <TableHead>ニックネーム</TableHead>
                 <TableHead>ハイスコア</TableHead>
+                <TableHead>ランキング</TableHead>
+                <TableHead>特殊弾頭</TableHead>
                 <TableHead className="w-0" />
               </TableRow>
             </TableHeader>
@@ -53,6 +56,8 @@ export function UsersPage() {
                     <TableCell>{user.id}</TableCell>
                     <TableCell>{user.nickname}</TableCell>
                     <TableCell className="tabular-nums">{user.high_score}</TableCell>
+                    <TableCell>{user.ranked ? "掲載する" : "掲載しない"}</TableCell>
+                    <TableCell>{WARHEAD_NAMES[user.warhead] ?? user.warhead}</TableCell>
                     <TableCell className="text-right">
                       <Button
                         variant="outline"
@@ -66,7 +71,7 @@ export function UsersPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-muted-foreground">
+                  <TableCell colSpan={6} className="text-muted-foreground">
                     ユーザーはまだいません。
                   </TableCell>
                 </TableRow>

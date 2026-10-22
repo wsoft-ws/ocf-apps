@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { usePodSettings, type WarheadId } from "../../data/pod-settings";
-import { ensureUser, rememberUser, updateNickname } from "../../lib/current-user";
+import { ensureUser, rememberUser, updateNickname, updatePodSettings } from "../../lib/current-user";
 import { AppTabs, AppWindow } from "../app-window";
 import { POD_TABS } from "../tabs";
 import { DeptChip, Screen, ScreenBar } from "../screen";
@@ -29,8 +29,24 @@ export function PodSetupScreen() {
   function applyUser(user: Awaited<ReturnType<typeof ensureUser>>) {
     setUserId(user.id);
     setSavedNickname(user.nickname);
-    update({ name: user.nickname });
+    update({
+      name: user.nickname,
+      ...(user.ranked !== undefined && { ranked: user.ranked }),
+      ...(user.warhead !== undefined && { warhead: WARHEADS[user.warhead]?.id ?? "heavy" }),
+    });
     setRegistrationStatus("ready");
+  }
+
+  function changeRanked(ranked: boolean) {
+    update({ ranked });
+    if (userId !== null) void updatePodSettings(userId, { ranked }).catch(() => {});
+  }
+
+  function changeWarhead(warhead: WarheadId) {
+    update({ warhead });
+    if (userId !== null) {
+      void updatePodSettings(userId, { warhead: WARHEADS.findIndex((w) => w.id === warhead) }).catch(() => {});
+    }
   }
 
   function retryUser() {
@@ -116,7 +132,7 @@ export function PodSetupScreen() {
               className="switch"
               aria-checked={settings.ranked}
               aria-label="ランキングに掲載する"
-              onClick={() => update({ ranked: !settings.ranked })}
+              onClick={() => changeRanked(!settings.ranked)}
             >
               <span className="switch__knob" />
             </button>
@@ -131,7 +147,7 @@ export function PodSetupScreen() {
               type="button"
               className="warhead"
               aria-pressed={w.id === settings.warhead}
-              onClick={() => update({ warhead: w.id })}
+              onClick={() => changeWarhead(w.id)}
             >
               <span className="warhead__badge">
                 <WarheadIcon id={w.id} />

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router";
 
 import { useUpdateUser, useUser } from "@/api/hooks";
-import { type User } from "@/api/types";
+import { type User, WARHEAD_NAMES } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,8 @@ export function UserDetailPage() {
 function UserDetailForm({ user }: { user: User }) {
   const [nickname, setNickname] = useState(user.nickname);
   const [highScore, setHighScore] = useState(user.high_score);
+  const [ranked, setRanked] = useState(user.ranked);
+  const [warhead, setWarhead] = useState(user.warhead);
 
   const updateMutation = useUpdateUser(user.id);
 
@@ -34,7 +36,7 @@ function UserDetailForm({ user }: { user: User }) {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          updateMutation.mutate({ nickname, high_score: highScore });
+          updateMutation.mutate({ nickname, high_score: highScore, ranked, warhead });
         }}
       >
         <Field>
@@ -57,6 +59,31 @@ function UserDetailForm({ user }: { user: User }) {
             value={highScore}
             onChange={(e) => setHighScore(e.target.value)}
           />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="warhead">特殊弾頭</FieldLabel>
+          <select
+            id="warhead"
+            className="h-9 rounded-md border bg-background px-3 text-sm"
+            value={warhead}
+            onChange={(e) => setWarhead(Number(e.target.value))}
+          >
+            {WARHEAD_NAMES.map((name, index) => (
+              <option key={index} value={index}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field>
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={ranked}
+              onChange={(e) => setRanked(e.target.checked)}
+            />
+            ランキングに掲載する
+          </label>
         </Field>
         <Button type="submit" disabled={updateMutation.isPending}>
           更新

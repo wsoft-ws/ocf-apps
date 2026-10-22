@@ -3,7 +3,7 @@ const REGISTRATION_LOCK_NAME = "ocf.user.registration";
 const REGISTRATION_LOCK_KEY = "ocf.user.registration-lock";
 const REGISTRATION_LOCK_TTL_MS = 30_000;
 
-export type CurrentUser = { id: number; nickname: string };
+export type CurrentUser = { id: number; nickname: string; ranked?: boolean; warhead?: number };
 
 const ADJECTIVES = ["しずかな", "げんきな", "すばやい", "ねむたい", "いさましい", "ひそやかな"];
 const NOUNS = ["パイロット", "オペレーター", "たんけんか", "クルー", "きかんし", "レンジャー"];
@@ -142,4 +142,14 @@ export async function updateNickname(id: number, nickname: string): Promise<Curr
   });
   if (!res.ok) throw new Error("failed to update nickname");
   return (await res.json()) as CurrentUser;
+}
+
+/** ランキング掲載可否と特殊弾頭の種類(0~3)をmantleへ保存する */
+export async function updatePodSettings(id: number, input: { ranked?: boolean; warhead?: number }): Promise<void> {
+  const res = await fetch(`/api/users/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error("failed to update pod settings");
 }
