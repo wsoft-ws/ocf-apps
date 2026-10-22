@@ -184,10 +184,13 @@ export type Ranking = { top: RankingEntry[]; nearby: RankingEntry[]; friends: Ra
 export async function fetchRanking(id: number): Promise<Ranking> {
   const res = await fetch(`/api/users/${id}/ranking`);
   if (!res.ok) throw new Error("failed to fetch ranking");
-  return (await res.json()) as Ranking;
+  const r = (await res.json()) as Partial<Ranking>;
+  // ロールアウト中はgeofrontとmantleのバージョンがずれることがあり、古いmantleの
+  // レスポンスにはfriendsが含まれないため、欠けていれば空配列として扱う。
+  return { top: r.top ?? [], nearby: r.nearby ?? [], friends: r.friends ?? [] };
 }
 
-export type AcquaintanceCandidate = { id: number; nickname: string };
+export type AcquaintanceCandidate = { id: number; nickname: string; high_score: string };
 
 /** 他の人が同名で複数いる場合に候補一覧を返すエラー */
 export class AmbiguousAcquaintanceError extends Error {

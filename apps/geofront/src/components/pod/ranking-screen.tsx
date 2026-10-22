@@ -52,13 +52,14 @@ export function RankingScreen() {
 
     setAddStatus("saving");
     setCandidates(null);
-    void addAcquaintance(myId, acquaintanceId !== undefined ? { acquaintanceId } : { nickname })
-      .then(() => {
+    void addAcquaintance(myId, acquaintanceId !== undefined ? { acquaintanceId } : { nickname }).then(
+      () => {
+        // 追加自体は成功しているので、直後の一覧再取得が失敗しても失敗扱いにしない
         setAddStatus("idle");
         setFriendName("");
-        return fetchRanking(myId).then(setRanking);
-      })
-      .catch((err: unknown) => {
+        void fetchRanking(myId).then(setRanking, () => {});
+      },
+      (err: unknown) => {
         if (err instanceof AmbiguousAcquaintanceError) {
           setCandidates(err.candidates);
           setAddStatus("idle");
@@ -67,7 +68,8 @@ export function RankingScreen() {
         } else {
           setAddStatus("failed");
         }
-      });
+      },
+    );
   }
 
   return (
@@ -161,10 +163,10 @@ export function RankingScreen() {
                     <>
                       <span className="pod-name__status">同じ名前の人が複数います。選んでください</span>
                       <div className="warheads">
-                        {candidates.map((c, i) => (
+                        {candidates.map((c) => (
                           <button key={c.id} type="button" className="warhead" onClick={() => submitAddFriend(c.id)}>
                             <span className="warhead__name">{c.nickname}</span>
-                            <span className="warhead__effect">候補{i + 1}</span>
+                            <span className="warhead__effect">ハイスコア {BigInt(c.high_score).toLocaleString()}</span>
                           </button>
                         ))}
                       </div>
@@ -172,7 +174,7 @@ export function RankingScreen() {
                   )}
                 </div>
                 <RankingList entries={ranking.friends} myId={myId} />
-                {ranking.friends.length <= 1 && (
+                {!ranking.friends.some((f) => f.id !== myId) && (
                   <span className="hint">知り合いがまだいません。チームを組むか、名前を指定して追加できます</span>
                 )}
               </>

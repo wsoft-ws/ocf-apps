@@ -40,3 +40,12 @@ CREATE TABLE IF NOT EXISTS acquaintances (
     PRIMARY KEY (user_id, acquaintance_id),
     CHECK (user_id != acquaintance_id)
 );
+
+-- acquaintancesテーブル導入前にチームが組まれていた既存メンバー分を、
+-- attendeesの自己結合で埋める(ON CONFLICT DO NOTHINGなので毎起動実行しても安全)。
+INSERT INTO acquaintances (user_id, acquaintance_id)
+SELECT DISTINCT a1.user_id, a2.user_id
+FROM attendees a1
+JOIN attendees a2 ON a1.reservation_id = a2.reservation_id AND a1.user_id != a2.user_id
+WHERE a1.user_id IS NOT NULL AND a2.user_id IS NOT NULL
+ON CONFLICT DO NOTHING;

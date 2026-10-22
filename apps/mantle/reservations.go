@@ -275,8 +275,15 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to assign user")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
 	var a Attendee
-	err := s.db.QueryRow(r.Context(),
+	err = tx.QueryRow(r.Context(),
 		`UPDATE attendees SET user_id = $1 WHERE id = $2
 		 RETURNING id, reservation_id, nickname, user_id`,
 		in.UserID, id).
@@ -296,8 +303,13 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.addTeamAcquaintances(r.Context(), a.ReservationID, in.UserID); err != nil {
+	if err := addTeamAcquaintances(r.Context(), tx, a.ReservationID, in.UserID); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update acquaintances")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to assign user")
 		return
 	}
 
@@ -305,9 +317,10 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 }
 
 // addTeamAcquaintances は同じチーム(reservation)の既存メンバー全員と、今
-// 割り当てられたユーザーを双方向の知り合いにする。
-func (s *server) addTeamAcquaintances(ctx context.Context, reservationID, userID int64) error {
-	_, err := s.db.Exec(ctx,
+// 割り当てられたユーザーを双方向の知り合いにする。attendeeの割り当てと同一
+// トランザクションで実行し、途中で失敗しても割り当てだけが残らないようにする。
+func addTeamAcquaintances(ctx context.Context, tx pgx.Tx, reservationID, userID int64) error {
+	_, err := tx.Exec(ctx,
 		`INSERT INTO acquaintances (user_id, acquaintance_id)
 		 SELECT $1, other.user_id FROM attendees other
 		 WHERE other.reservation_id = $2 AND other.user_id IS NOT NULL AND other.user_id != $1
@@ -315,7 +328,7 @@ func (s *server) addTeamAcquaintances(ctx context.Context, reservationID, userID
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(ctx,
+	_, err = tx.Exec(ctx,
 		`INSERT INTO acquaintances (user_id, acquaintance_id)
 		 SELECT other.user_id, $1 FROM attendees other
 		 WHERE other.reservation_id = $2 AND other.user_id IS NOT NULL AND other.user_id != $1

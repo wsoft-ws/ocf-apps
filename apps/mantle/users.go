@@ -243,21 +243,24 @@ func (s *server) addAcquaintance(w http.ResponseWriter, r *http.Request) {
 		}
 
 		rows, err := s.db.Query(r.Context(),
-			`SELECT id, nickname FROM users WHERE nickname = $1 AND id != $2`, *in.Nickname, id)
+			`SELECT id, nickname, high_score FROM users WHERE nickname = $1 AND id != $2
+			 ORDER BY high_score DESC, id ASC`, *in.Nickname, id)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to search users")
 			return
 		}
 		candidates := []struct {
-			ID       int64  `json:"id"`
-			Nickname string `json:"nickname"`
+			ID        int64  `json:"id"`
+			Nickname  string `json:"nickname"`
+			HighScore int64  `json:"high_score,string"`
 		}{}
 		for rows.Next() {
 			var c struct {
-				ID       int64  `json:"id"`
-				Nickname string `json:"nickname"`
+				ID        int64  `json:"id"`
+				Nickname  string `json:"nickname"`
+				HighScore int64  `json:"high_score,string"`
 			}
-			if err := rows.Scan(&c.ID, &c.Nickname); err != nil {
+			if err := rows.Scan(&c.ID, &c.Nickname, &c.HighScore); err != nil {
 				rows.Close()
 				writeError(w, http.StatusInternalServerError, "failed to search users")
 				return
