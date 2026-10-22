@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { ensureUser, fetchRanking, type Ranking, type RankingEntry } from "../../lib/current-user";
 import { AppTabs, AppWindow } from "../app-window";
@@ -56,13 +56,8 @@ export function RankingScreen() {
         )}
         {state === "ready" && ranking && (
           <>
-            <span className="field-label">上位15人</span>
-            <RankingList entries={ranking.top} myId={myId} />
-
-            <span className="field-label">自分の周り</span>
-            {ranking.nearby.length > 0 ? (
-              <RankingList entries={ranking.nearby} myId={myId} />
-            ) : (
+            <RankingList entries={mergeRanking(ranking)} myId={myId} />
+            {ranking.nearby.length === 0 && (
               <span className="hint">ランキングに未掲載です。Pod設定からオンにできます</span>
             )}
           </>
@@ -73,17 +68,31 @@ export function RankingScreen() {
   );
 }
 
+/** top(上位15人)とnearby(自分の周囲15人)を順位順に1本化する。重複する順位は1件にまとめる */
+function mergeRanking({ top, nearby }: Ranking): RankingEntry[] {
+  const byId = new Map(top.map((e) => [e.id, e]));
+  for (const e of nearby) byId.set(e.id, e);
+  return [...byId.values()].sort((a, b) => a.rank - b.rank);
+}
+
 function RankingList({ entries, myId }: { entries: RankingEntry[]; myId: number | null }) {
   return (
     <ul className="missions ranking-list">
-      {entries.map((e) => (
-        <li key={e.id} className="mission ranking-row" aria-current={e.id === myId ? "true" : undefined}>
-          <span className="ranking-row__rank">{e.rank}</span>
-          <span className="mission__text">
-            <span className="mission__title">{e.nickname}</span>
-          </span>
-          <span className="mission__goal">{BigInt(e.high_score).toLocaleString()}</span>
-        </li>
+      {entries.map((e, i) => (
+        <Fragment key={e.id}>
+          {i > 0 && e.rank - entries[i - 1].rank > 1 && (
+            <li className="ranking-gap" aria-hidden="true">
+              …
+            </li>
+          )}
+          <li className="mission ranking-row" aria-current={e.id === myId ? "true" : undefined}>
+            <span className="ranking-row__rank">{e.rank}</span>
+            <span className="mission__text">
+              <span className="mission__title">{e.nickname}</span>
+            </span>
+            <span className="mission__goal">{BigInt(e.high_score).toLocaleString()}</span>
+          </li>
+        </Fragment>
       ))}
     </ul>
   );
