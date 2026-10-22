@@ -31,3 +31,21 @@ CREATE UNIQUE INDEX IF NOT EXISTS attendees_reservation_id_user_id_key
 -- ranked: ランキングに掲載するか。warhead: 特殊弾頭の種類(0~3、範囲はアプリ層で検証)。
 ALTER TABLE users ADD COLUMN IF NOT EXISTS ranked BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS warhead SMALLINT NOT NULL DEFAULT 0;
+
+-- 知り合い: user_idから見てacquaintance_idが知り合い。同じチーム(reservation)に
+-- 入ると双方向で自動追加される。名前指定での手動追加は追加した側の一方向のみ。
+CREATE TABLE IF NOT EXISTS acquaintances (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    acquaintance_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, acquaintance_id),
+    CHECK (user_id != acquaintance_id)
+);
+
+-- acquaintancesテーブル導入前にチームが組まれていた既存メンバー分を、
+-- attendeesの自己結合で埋める(ON CONFLICT DO NOTHINGなので毎起動実行しても安全)。
+INSERT INTO acquaintances (user_id, acquaintance_id)
+SELECT DISTINCT a1.user_id, a2.user_id
+FROM attendees a1
+JOIN attendees a2 ON a1.reservation_id = a2.reservation_id AND a1.user_id != a2.user_id
+WHERE a1.user_id IS NOT NULL AND a2.user_id IS NOT NULL
+ON CONFLICT DO NOTHING;
