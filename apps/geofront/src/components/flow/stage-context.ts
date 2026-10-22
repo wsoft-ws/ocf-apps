@@ -8,8 +8,8 @@ export type Phase = "rest" | "leave" | "move";
 type StageContextValue = {
   side: Side;
   phase: Phase;
-  /** 反対側(軌道 ⇄ 地上)のホームへ、降下・上昇演出つきで移動する */
-  travel: () => void;
+  /** 反対側(軌道 ⇄ 地上)へ降下・上昇演出つきで移動する。行き先を省くと反対側のホーム */
+  travel: (path?: string) => void;
   /** 移動後にフォーカスを戻す先。表示中の画面の移動ボタンが持つ */
   travelButtonRef: RefObject<HTMLButtonElement | null>;
 };

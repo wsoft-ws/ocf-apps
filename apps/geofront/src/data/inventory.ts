@@ -3,7 +3,10 @@
 export const TODAY = "11.01";
 
 // TODO: 在庫の件数は台帳データが全件そろったら台帳から数える。今はデザインの値。
+export const LEDGER_TOTAL = 38;
 export const MISSING_COUNT = 7;
+/** 照合済み(保管中)の件数 */
+export const STORED_COUNT = LEDGER_TOTAL - MISSING_COUNT;
 export const CHECKED_TODAY = 128;
 
 export const NOTICE = {
@@ -48,7 +51,18 @@ export const HIVE_MESSAGES: { from: HiveMember; who: string; short: string; text
   },
 ];
 
-export type LedgerIcon = "engine" | "helmet" | "disc-receiver" | "disc-recorder" | "sheet";
+export type LedgerIcon =
+  | "telescope"
+  | "engine"
+  | "suit"
+  | "helmet"
+  | "disc-receiver"
+  | "disc-recorder"
+  | "sheet"
+  | "tools";
+
+/** 照合のきろくに押す判子の種類 */
+export type StampKind = "missing" | "checked" | "received" | "sent";
 
 export type LedgerItem = {
   no: string;
@@ -56,64 +70,51 @@ export type LedgerItem = {
   code: string;
   missing: boolean;
   icon: LedgerIcon;
+  /** 最後に押された照合印の日付(MM.DD) */
+  stampedAt: string;
   /** 台帳詳細。デザインがあるものだけ持つ */
   detail?: {
     lead: string;
     description: string;
     controlNo: string;
-    recoveredAt: string;
+    receivedAt: string;
     storage: string;
-    checks: { date: string; result: string; missing?: boolean }[];
+    checks: { date: string; title: string; note: string; stamp: StampKind }[];
   };
 };
 
-// TODO: 全38件のうち、デザインにある5件だけ
+// TODO: 全38件のうち、デザインにある8件だけ
 export const LEDGER: LedgerItem[] = [
-  { no: "04", name: "キセノンジェットエンジン", code: "PROP-07", missing: false, icon: "engine" },
-  { no: "10", name: "宇宙ヘルメット", code: "SUIT-02", missing: false, icon: "helmet" },
+  { no: "01", name: "宇宙望遠鏡", code: "OPT-01", missing: false, icon: "telescope", stampedAt: "10.31" },
+  { no: "04", name: "キセノンジェットエンジン", code: "PROP-07", missing: false, icon: "engine", stampedAt: "10.31" },
+  { no: "09", name: "宇宙服", code: "SUIT-01", missing: false, icon: "suit", stampedAt: "10.30" },
+  { no: "10", name: "宇宙ヘルメット", code: "SUIT-02", missing: false, icon: "helmet", stampedAt: "10.30" },
   {
     no: "12",
     name: "円盤（通信受信盤）",
     code: "DISC-03",
     missing: true,
     icon: "disc-receiver",
+    stampedAt: "10.31",
     detail: {
       lead: "記録はあるのに、棚にない",
       description:
         "同心円の溝と、読めない記号が刻まれた金属の円盤。現場では「どこかの星のやつ」と呼ばれている。由来の調査は保留中。",
       controlNo: "OCF-E-2089",
-      recoveredAt: "2149.08.14",
+      receivedAt: "10.29",
       storage: "[S◯◯◯]",
       checks: [
-        { date: "10.28", result: "現物なし", missing: true },
-        { date: "10.02", result: "保管を確認" },
+        { date: "10.31", title: "定期照合", note: "棚に現物が見当たらない", stamp: "missing" },
+        { date: "10.30", title: "保管を確認", note: "保管庫で現物を確認", stamp: "checked" },
+        { date: "10.29", title: "入庫・検品", note: "入庫受付で受領、検品済み", stamp: "received" },
+        { date: "10.29", title: "軌道で回収", note: "人事部 M-04 で回収、地上へ送付", stamp: "sent" },
       ],
     },
   },
-  { no: "13", name: "円盤（記録装置）", code: "DISC-04", missing: true, icon: "disc-recorder" },
-  { no: "20", name: "保温シート", code: "THRM-04", missing: true, icon: "sheet" },
+  { no: "13", name: "円盤（記録装置）", code: "DISC-04", missing: true, icon: "disc-recorder", stampedAt: "10.28" },
+  { no: "20", name: "保温シート", code: "THRM-04", missing: true, icon: "sheet", stampedAt: "10.29" },
+  { no: "22", name: "工具セット", code: "TOOL-03", missing: false, icon: "tools", stampedAt: "10.29" },
 ];
-
-/** 見取り図の部屋。上の5部屋と下の5部屋が廊下をはさんで並ぶ(配置はデザイン段階のダミー) */
-export const ROOM_NAMES = [
-  "第一保管室",
-  "第二保管室",
-  "資料室",
-  "整備室",
-  "事務室",
-  "第三保管室",
-  "倉庫",
-  "会議室",
-  "給湯室",
-  "機材室",
-];
-
-/** 階ごとの、窓がない部屋(ROOM_NAMESの添字) */
-export const WINDOWLESS_ROOMS: Record<number, number[]> = { 1: [2, 5, 6], 2: [0, 6, 8], 3: [3, 5], 4: [1, 7, 9] };
-
-export function roomNumber(floor: number, index: number) {
-  return `S${floor + 1}${String(index + 1).padStart(2, "0")}`;
-}
 
 // TODO: 部屋ごとの情景描写。今はデザインにある1つを全部屋で使っている。
 export const ROOM_SCENE =

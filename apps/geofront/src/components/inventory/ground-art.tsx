@@ -1,3 +1,5 @@
+import type { FloorKey } from "../../data/floor-map";
+
 /** Hiveのヘッダー(390×210)。夕方の窓辺の給湯スペース */
 export function BreakRoomArt() {
   return (
@@ -37,13 +39,9 @@ export function ShelfArt() {
       <rect x="364" y="96" width="6" height="134" fill="#8A7B75" />
       <rect x="20" y="140" width="350" height="7" fill="#8A7B75" />
       <rect x="20" y="200" width="350" height="7" fill="#8A7B75" />
-      <rect x="36" y="110" width="40" height="30" fill="#C9A27E" />
-      <rect x="80" y="118" width="28" height="22" fill="#B48C68" />
-      <rect x="112" y="104" width="22" height="36" fill="#9C8C85" />
-      <circle cx="166" cy="124" r="15" {...gap} />
-      <circle cx="212" cy="124" r="15" {...gap} />
-      <rect x="250" y="114" width="44" height="26" fill="#C9A27E" />
-      <rect x="300" y="108" width="58" height="32" fill="#B48C68" />
+      <circle cx="270" cy="124" r="15" {...gap} />
+      <circle cx="310" cy="124" r="15" {...gap} />
+      <rect x="332" y="112" width="28" height="28" fill="#B48C68" />
       <rect x="36" y="172" width="52" height="28" fill="#B48C68" />
       <rect x="96" y="164" width="30" height="36" fill="#C9A27E" />
       <rect x="140" y="180" width="56" height="20" rx="3" {...gap} />
@@ -74,21 +72,25 @@ export function EmptyPedestalArt() {
   );
 }
 
-/** 見取り図のヘッダー(390×210)。選んでいる階の窓だけ明かりがつく */
-export function BuildingArt({ floor }: { floor: number }) {
-  const band = (n: number) => (n === floor ? "#F2C89B" : "#6A6264");
+/** 見取り図のヘッダー(390×250)。基地の断面で、選んでいる階の窓だけ明かりがつく */
+export function BuildingArt({ floor }: { floor: FloorKey }) {
+  const band = (key: FloorKey) => (key === floor ? "#F2C89B" : "#6A6264");
   return (
-    <svg viewBox="0 0 390 210">
-      <rect width="390" height="70" fill="#E9DCCF" />
-      <rect y="70" width="390" height="50" fill="#E3D0C2" />
-      <rect y="120" width="390" height="90" fill="#DCC3B4" />
-      <circle cx="160" cy="58" r="12" fill="#F4E6D8" />
-      <rect x="220" y="40" width="140" height="170" fill="#4A4547" />
-      <rect x="228" y="52" width="124" height="26" fill={band(4)} />
-      <rect x="228" y="83" width="124" height="26" fill={band(3)} />
-      <rect x="228" y="114" width="124" height="26" fill={band(2)} />
-      <rect x="228" y="145" width="124" height="26" fill={band(1)} />
-      <rect y="196" width="390" height="14" fill="#8A7B75" />
+    <svg viewBox="0 0 390 250">
+      <rect width="390" height="80" fill="#E9DCCF" />
+      <rect y="80" width="390" height="60" fill="#E3D0C2" />
+      <rect y="140" width="390" height="110" fill="#DCC3B4" />
+      <circle cx="160" cy="72" r="12" fill="#F4E6D8" />
+      <rect x="220" y="62" width="140" height="128" fill="#4A4547" />
+      <rect x="228" y="70" width="124" height="18" fill={band("5")} />
+      <rect x="228" y="94" width="124" height="18" fill={band("4")} />
+      <rect x="228" y="118" width="124" height="18" fill={band("3")} />
+      <rect x="228" y="142" width="124" height="18" fill={band("2")} />
+      <rect x="228" y="166" width="124" height="18" fill={band("1")} />
+      <rect y="190" width="390" height="60" fill="#8A7B75" />
+      <rect x="236" y="197" width="108" height="30" fill="#5E5456" />
+      <rect x="242" y="202" width="96" height="18" fill={band("B1")} />
+      <rect y="190" width="390" height="3" fill="#5E5456" />
     </svg>
   );
 }

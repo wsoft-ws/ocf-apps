@@ -32,7 +32,7 @@ export function OrbitDebrisArt({ variant }: { variant: "mission" | "collection" 
           <circle cx="80" cy="120" r="1.2" fill={STAR} />
           <circle cx="180" cy="100" r="1.3" fill={STAR} />
           <circle cx="350" cy="110" r="1" fill={STAR} />
-          <g transform="translate(262 128) rotate(-18)">
+          <g transform="translate(326 112) rotate(-18)">
             <circle r="20" fill="#D9A85E" />
             <circle r="13" fill="#C18F4A" />
             <circle r="7" fill="#D9A85E" />
@@ -46,7 +46,6 @@ export function OrbitDebrisArt({ variant }: { variant: "mission" | "collection" 
             <rect x="-12" y="-3" width="24" height="6" rx="3" fill="#56688F" />
             <circle cx="12" cy="-4" r="6" fill="#56688F" />
           </g>
-          <polygon points="120,160 132,156 138,168 126,174" fill="#3A4570" />
         </>
       )}
     </svg>

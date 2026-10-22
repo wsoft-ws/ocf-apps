@@ -2,17 +2,18 @@ import { Link } from "@tanstack/react-router";
 
 import type { LedgerItem } from "../../data/inventory";
 import { AppTabs, AppWindow } from "../app-window";
-import { INVENTORY_TABS } from "../tabs";
 import { ArrowIcon, Screen } from "../screen";
+import { INVENTORY_TABS } from "../tabs";
 import { EmptyPedestalArt } from "./ground-art";
+import { Stamp } from "./stamp";
 
-/** 台帳詳細。台帳からたどった品目の分類・管理番号・保管場所 */
+/** 台帳詳細。台帳からたどった品目の分類・管理番号・保管場所と、照合のきろく */
 export function ItemScreen({ item }: { item: LedgerItem & { detail: NonNullable<LedgerItem["detail"]> } }) {
   const { detail } = item;
   const facts = [
     { label: "分類コード", value: item.code },
     { label: "管理番号", value: detail.controlNo },
-    { label: "回収日", value: detail.recoveredAt },
+    { label: "入庫日", value: detail.receivedAt },
     { label: "保管", value: detail.storage },
   ];
 
@@ -37,7 +38,7 @@ export function ItemScreen({ item }: { item: LedgerItem & { detail: NonNullable<
             <h1 className="item-title__name">{item.name}</h1>
             <span className="item-title__lead">{detail.lead}</span>
           </span>
-          {item.missing && <span className="status-pill">現物なし</span>}
+          {item.missing && <Stamp kind="missing" date={item.stampedAt} size="lg" />}
         </div>
         <p className="item-description">{detail.description}</p>
         <dl className="fact-grid">
@@ -52,12 +53,18 @@ export function ItemScreen({ item }: { item: LedgerItem & { detail: NonNullable<
           <h2 id="check-log-title" className="check-log__title">
             照合のきろく
           </h2>
-          {detail.checks.map((c) => (
-            <span key={c.date} className="check-log__row">
-              <span className="check-log__date">{c.date}</span>
-              <span data-missing={c.missing ?? false}>{c.result}</span>
-            </span>
-          ))}
+          <ol className="check-log__list">
+            {detail.checks.map((c) => (
+              <li key={`${c.date}-${c.title}`} className="check-log__row">
+                <span className="check-log__date">{c.date}</span>
+                <span className="check-log__text">
+                  <span className="check-log__event">{c.title}</span>
+                  <span className="check-log__note">{c.note}</span>
+                </span>
+                <Stamp kind={c.stamp} date={c.date} size="sm" />
+              </li>
+            ))}
+          </ol>
         </section>
       </AppWindow>
       <AppTabs label="在庫管理端末" tabs={INVENTORY_TABS} />

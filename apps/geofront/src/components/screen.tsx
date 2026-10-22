@@ -15,7 +15,7 @@ export function Screen({
   overlay,
   children,
 }: {
-  headHeight: 210 | 230 | 270 | 290;
+  headHeight: 210 | 230 | 250 | 270 | 290;
   overlap: number;
   art?: ReactNode;
   head: ReactNode;
@@ -55,7 +55,7 @@ export function ScreenBar({ solid = false }: { solid?: boolean }) {
         ref={travelButtonRef}
         type="button"
         className={solid ? "travel-button travel-button--solid" : "travel-button"}
-        onClick={travel}
+        onClick={() => travel()}
       >
         {toGround ? "謎解きへ" : "シューティングへ"}
         <ArrowIcon direction={toGround ? "down" : "up"} />

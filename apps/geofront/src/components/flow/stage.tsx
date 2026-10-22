@@ -48,14 +48,15 @@ export function Stage() {
     }
   }, [phase, pathname]);
 
-  function travel() {
+  function travel(path?: string) {
     if (phase !== "rest") return;
     const down = side === "orbit";
     const target: Side = down ? "ground" : "orbit";
+    const destination = path ?? HOME_PATH[target];
     pendingFocus.current = true;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      void navigate({ to: HOME_PATH[target], replace: true });
+      void navigate({ to: destination, replace: true });
       return;
     }
 
@@ -67,7 +68,7 @@ export function Stage() {
     timers.current = [
       window.setTimeout(() => {
         setPhase("move");
-        void navigate({ to: HOME_PATH[target], replace: true });
+        void navigate({ to: destination, replace: true });
         const start = performance.now();
         const tick = (now: number) => {
           const t = Math.min(1, (now - start) / MOVE_MS);
