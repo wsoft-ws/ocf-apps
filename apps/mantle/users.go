@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type User struct {
@@ -154,15 +155,17 @@ type RankingEntry struct {
 }
 
 type Ranking struct {
-	Top    []RankingEntry `json:"top"`
-	Nearby []RankingEntry `json:"nearby"`
+	Top     []RankingEntry `json:"top"`
+	Nearby  []RankingEntry `json:"nearby"`
+	Friends []RankingEntry `json:"friends"`
 }
 
 const rankingSize = 15
 
 // getRanking はranked=trueのユーザーをハイスコア降順で並べ、上位15人(top)と
-// 指定ユーザーを中心とした周囲15人(nearby、上下7人+自分)を返す。指定ユーザーが
-// 未掲載/未登録の場合、nearbyは空になる。
+// 指定ユーザーを中心とした周囲15人(nearby、上下7人+自分)、自分と知り合い全員
+// (friends、人数の上限なし)を返す。指定ユーザーが未掲載/未登録の場合、
+// nearbyとfriendsは空になる。
 func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -198,7 +201,104 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, Ranking{Top: top, Nearby: nearby})
+	friends, err := s.queryRanking(r.Context(),
+		`SELECT id, nickname, high_score, rank FROM (
+		   SELECT id, nickname, high_score,
+		          ROW_NUMBER() OVER (ORDER BY high_score DESC, id ASC) AS rank
+		   FROM users WHERE ranked = true
+		 ) ranked
+		 WHERE id = $1 OR id IN (SELECT acquaintance_id FROM acquaintances WHERE user_id = $1)
+		 ORDER BY rank`, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get ranking")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, Ranking{Top: top, Nearby: nearby, Friends: friends})
+}
+
+// addAcquaintance は名前指定で知り合いを手動追加する(追加した側から見た一方向)。
+// 同名ユーザーが複数いる場合は候補一覧を返し、クライアントはacquaintance_idを
+// 指定して再度呼び出す。
+func (s *server) addAcquaintance(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var in struct {
+		Nickname       *string `json:"nickname"`
+		AcquaintanceID *int64  `json:"acquaintance_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	targetID := in.AcquaintanceID
+	if targetID == nil {
+		if in.Nickname == nil || *in.Nickname == "" {
+			writeError(w, http.StatusBadRequest, "nickname or acquaintance_id is required")
+			return
+		}
+
+		rows, err := s.db.Query(r.Context(),
+			`SELECT id, nickname FROM users WHERE nickname = $1 AND id != $2`, *in.Nickname, id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to search users")
+			return
+		}
+		candidates := []struct {
+			ID       int64  `json:"id"`
+			Nickname string `json:"nickname"`
+		}{}
+		for rows.Next() {
+			var c struct {
+				ID       int64  `json:"id"`
+				Nickname string `json:"nickname"`
+			}
+			if err := rows.Scan(&c.ID, &c.Nickname); err != nil {
+				rows.Close()
+				writeError(w, http.StatusInternalServerError, "failed to search users")
+				return
+			}
+			candidates = append(candidates, c)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to search users")
+			return
+		}
+
+		switch len(candidates) {
+		case 0:
+			writeError(w, http.StatusNotFound, "user not found")
+			return
+		case 1:
+			targetID = &candidates[0].ID
+		default:
+			writeJSON(w, http.StatusConflict, map[string]any{
+				"error":      "multiple users match this name",
+				"candidates": candidates,
+			})
+			return
+		}
+	}
+
+	_, err := s.db.Exec(r.Context(),
+		`INSERT INTO acquaintances (user_id, acquaintance_id)
+		 SELECT $1::bigint, $2::bigint WHERE $1::bigint != $2::bigint
+		 ON CONFLICT DO NOTHING`, id, *targetID)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
+		writeError(w, http.StatusNotFound, "user not found")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to add acquaintance")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *server) queryRanking(ctx context.Context, sql string, args ...any) ([]RankingEntry, error) {

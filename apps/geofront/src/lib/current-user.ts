@@ -178,11 +178,39 @@ export async function updatePodSettings(id: number, input: { ranked?: boolean; w
 }
 
 export type RankingEntry = { rank: number; id: number; nickname: string; high_score: string };
-export type Ranking = { top: RankingEntry[]; nearby: RankingEntry[] };
+export type Ranking = { top: RankingEntry[]; nearby: RankingEntry[]; friends: RankingEntry[] };
 
-/** ランキング掲載ユーザーのハイスコア上位15人と、自分の周囲15人をmantleから取得する */
+/** ランキング掲載ユーザーのハイスコア上位15人、自分の周囲15人、自分と知り合い全員をmantleから取得する */
 export async function fetchRanking(id: number): Promise<Ranking> {
   const res = await fetch(`/api/users/${id}/ranking`);
   if (!res.ok) throw new Error("failed to fetch ranking");
   return (await res.json()) as Ranking;
+}
+
+export type AcquaintanceCandidate = { id: number; nickname: string };
+
+/** 他の人が同名で複数いる場合に候補一覧を返すエラー */
+export class AmbiguousAcquaintanceError extends Error {
+  candidates: AcquaintanceCandidate[];
+  constructor(candidates: AcquaintanceCandidate[]) {
+    super("multiple users match this name");
+    this.candidates = candidates;
+  }
+}
+
+export class AcquaintanceNotFoundError extends Error {}
+
+/** 名前(または候補選択時のID)を指定して知り合いを手動追加する。同名が複数いる場合はAmbiguousAcquaintanceErrorを、見つからない場合はAcquaintanceNotFoundErrorを投げる */
+export async function addAcquaintance(id: number, input: { nickname?: string; acquaintanceId?: number }): Promise<void> {
+  const res = await fetch(`/api/users/${id}/acquaintances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nickname: input.nickname, acquaintance_id: input.acquaintanceId }),
+  });
+  if (res.status === 409) {
+    const body = (await res.json()) as { candidates: AcquaintanceCandidate[] };
+    throw new AmbiguousAcquaintanceError(body.candidates);
+  }
+  if (res.status === 404) throw new AcquaintanceNotFoundError("user not found");
+  if (!res.ok) throw new Error("failed to add acquaintance");
 }

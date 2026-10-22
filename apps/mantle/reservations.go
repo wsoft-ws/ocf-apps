@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -295,7 +296,31 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := s.addTeamAcquaintances(r.Context(), a.ReservationID, in.UserID); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to update acquaintances")
+		return
+	}
+
 	writeJSON(w, http.StatusOK, a)
+}
+
+// addTeamAcquaintances は同じチーム(reservation)の既存メンバー全員と、今
+// 割り当てられたユーザーを双方向の知り合いにする。
+func (s *server) addTeamAcquaintances(ctx context.Context, reservationID, userID int64) error {
+	_, err := s.db.Exec(ctx,
+		`INSERT INTO acquaintances (user_id, acquaintance_id)
+		 SELECT $1, other.user_id FROM attendees other
+		 WHERE other.reservation_id = $2 AND other.user_id IS NOT NULL AND other.user_id != $1
+		 ON CONFLICT DO NOTHING`, userID, reservationID)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(ctx,
+		`INSERT INTO acquaintances (user_id, acquaintance_id)
+		 SELECT other.user_id, $1 FROM attendees other
+		 WHERE other.reservation_id = $2 AND other.user_id IS NOT NULL AND other.user_id != $1
+		 ON CONFLICT DO NOTHING`, userID, reservationID)
+	return err
 }
 
 func (s *server) deleteAttendee(w http.ResponseWriter, r *http.Request) {
@@ -336,5 +361,6 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/users/{id}", s.getUser)
 	mux.HandleFunc("PATCH /api/users/{id}", s.updateUser)
 	mux.HandleFunc("GET /api/users/{id}/ranking", s.getRanking)
+	mux.HandleFunc("POST /api/users/{id}/acquaintances", s.addAcquaintance)
 	return mux
 }
