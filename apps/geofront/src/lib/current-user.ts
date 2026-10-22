@@ -150,6 +150,13 @@ export async function linkAttendee(attendeeId: number, userId: number): Promise<
   if (!res.ok) throw new Error("failed to link attendee");
 }
 
+/** mantle上の最新のユーザー情報(ハイスコア等)を取得する。localStorageのキャッシュは更新しない */
+export async function fetchUser(id: number): Promise<CurrentUser> {
+  const res = await fetch(`/api/users/${id}`);
+  if (!res.ok) throw new Error("failed to fetch user");
+  return (await res.json()) as CurrentUser;
+}
+
 export async function updateNickname(id: number, nickname: string): Promise<CurrentUser> {
   const res = await fetch(`/api/users/${id}`, {
     method: "PATCH",
