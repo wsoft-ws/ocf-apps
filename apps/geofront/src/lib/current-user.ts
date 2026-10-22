@@ -134,6 +134,16 @@ export async function ensureUser(): Promise<CurrentUser> {
   }
 }
 
+/** 求人票のQR(/recruit?id=クルーID)でアクセスしたクルーに現在のユーザーを紐付ける */
+export async function linkAttendee(attendeeId: number, userId: number): Promise<void> {
+  const res = await fetch(`/api/attendees/${attendeeId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: userId }),
+  });
+  if (!res.ok) throw new Error("failed to link attendee");
+}
+
 export async function updateNickname(id: number, nickname: string): Promise<CurrentUser> {
   const res = await fetch(`/api/users/${id}`, {
     method: "PATCH",
