@@ -11,9 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as StageRouteImport } from './routes/_stage'
-import { Route as RecruitRouteImport } from './routes/recruit'
 import { Route as StageBlastRouteRouteImport } from './routes/_stage/blast/route'
 import { Route as StageMisteryRouteRouteImport } from './routes/_stage/mistery/route'
+import { Route as StageRecruitRouteImport } from './routes/_stage/recruit'
 import { Route as StageBlastIndexRouteImport } from './routes/_stage/blast/index'
 import { Route as StageBlastCollectionRouteImport } from './routes/_stage/blast/collection'
 import { Route as StageBlastMissionRouteImport } from './routes/_stage/blast/mission'
@@ -34,11 +34,6 @@ const StageRoute = StageRouteImport.update({
   id: '/_stage',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RecruitRoute = RecruitRouteImport.update({
-  id: '/recruit',
-  path: '/recruit',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StageBlastRouteRoute = StageBlastRouteRouteImport.update({
   id: '/blast',
   path: '/blast',
@@ -47,6 +42,11 @@ const StageBlastRouteRoute = StageBlastRouteRouteImport.update({
 const StageMisteryRouteRoute = StageMisteryRouteRouteImport.update({
   id: '/mistery',
   path: '/mistery',
+  getParentRoute: () => StageRoute,
+} as any)
+const StageRecruitRoute = StageRecruitRouteImport.update({
+  id: '/recruit',
+  path: '/recruit',
   getParentRoute: () => StageRoute,
 } as any)
 const StageBlastIndexRoute = StageBlastIndexRouteImport.update({
@@ -103,9 +103,9 @@ const StageMisteryLedgerItemNoRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/recruit': typeof RecruitRoute
   '/blast': typeof StageBlastRouteRouteWithChildren
   '/mistery': typeof StageMisteryRouteRouteWithChildren
+  '/recruit': typeof StageRecruitRoute
   '/blast/collection': typeof StageBlastCollectionRoute
   '/blast/mission': typeof StageBlastMissionRoute
   '/blast/welcome': typeof StageBlastWelcomeRoute
@@ -119,7 +119,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/recruit': typeof RecruitRoute
+  '/recruit': typeof StageRecruitRoute
   '/blast/collection': typeof StageBlastCollectionRoute
   '/blast/mission': typeof StageBlastMissionRoute
   '/blast/welcome': typeof StageBlastWelcomeRoute
@@ -135,9 +135,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_stage': typeof StageRouteWithChildren
-  '/recruit': typeof RecruitRoute
   '/_stage/blast': typeof StageBlastRouteRouteWithChildren
   '/_stage/mistery': typeof StageMisteryRouteRouteWithChildren
+  '/_stage/recruit': typeof StageRecruitRoute
   '/_stage/blast/collection': typeof StageBlastCollectionRoute
   '/_stage/blast/mission': typeof StageBlastMissionRoute
   '/_stage/blast/welcome': typeof StageBlastWelcomeRoute
@@ -153,9 +153,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/recruit'
     | '/blast'
     | '/mistery'
+    | '/recruit'
     | '/blast/collection'
     | '/blast/mission'
     | '/blast/welcome'
@@ -184,9 +184,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_stage'
-    | '/recruit'
     | '/_stage/blast'
     | '/_stage/mistery'
+    | '/_stage/recruit'
     | '/_stage/blast/collection'
     | '/_stage/blast/mission'
     | '/_stage/blast/welcome'
@@ -202,7 +202,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   StageRoute: typeof StageRouteWithChildren
-  RecruitRoute: typeof RecruitRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -221,13 +220,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StageRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/recruit': {
-      id: '/recruit'
-      path: '/recruit'
-      fullPath: '/recruit'
-      preLoaderRoute: typeof RecruitRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_stage/blast': {
       id: '/_stage/blast'
       path: '/blast'
@@ -240,6 +232,13 @@ declare module '@tanstack/react-router' {
       path: '/mistery'
       fullPath: '/mistery'
       preLoaderRoute: typeof StageMisteryRouteRouteImport
+      parentRoute: typeof StageRoute
+    }
+    '/_stage/recruit': {
+      id: '/_stage/recruit'
+      path: '/recruit'
+      fullPath: '/recruit'
+      preLoaderRoute: typeof StageRecruitRouteImport
       parentRoute: typeof StageRoute
     }
     '/_stage/blast/': {
@@ -357,11 +356,13 @@ const StageMisteryRouteRouteWithChildren =
 interface StageRouteChildren {
   StageBlastRouteRoute: typeof StageBlastRouteRouteWithChildren
   StageMisteryRouteRoute: typeof StageMisteryRouteRouteWithChildren
+  StageRecruitRoute: typeof StageRecruitRoute
 }
 
 const StageRouteChildren: StageRouteChildren = {
   StageBlastRouteRoute: StageBlastRouteRouteWithChildren,
   StageMisteryRouteRoute: StageMisteryRouteRouteWithChildren,
+  StageRecruitRoute: StageRecruitRoute,
 }
 
 const StageRouteWithChildren = StageRoute._addFileChildren(StageRouteChildren)
@@ -369,7 +370,6 @@ const StageRouteWithChildren = StageRoute._addFileChildren(StageRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   StageRoute: StageRouteWithChildren,
-  RecruitRoute: RecruitRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
