@@ -116,7 +116,7 @@ jobs:
           # 他のアプリには未使用のbuild-argが渡るだけ(Dockerfile側にARG宣言が
           # ないので無視され、BuildKitの警告が出るだけで失敗はしない)。
           build-args: |
-            VITE_SENTRY_DSN=${{ secrets.SENTRY_DSN }}
+            VITE_SENTRY_DSN=${{ secrets.SENTRY_DSN_PUBLIC }}
             VITE_SENTRY_ENVIRONMENT=prod
 
   update-prod-manifest:

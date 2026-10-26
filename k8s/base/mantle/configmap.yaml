@@ -8,6 +8,3 @@ data:
   DB_USER: mantle
   DB_NAME: mantle
   DB_HOST: CHANGE-ME.invalid
-  # DSNはgeofront/mcc/mantleでstg/prod共通の1つを使う(Bugsink上はenvironmentタグと
-  # appタグで出し分けて識別する)。environmentはoverlayでstg/prodに上書きされる。
-  SENTRY_ENVIRONMENT: CHANGE-ME
