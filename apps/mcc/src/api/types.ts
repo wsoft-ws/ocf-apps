@@ -18,6 +18,7 @@ const attendeeSchema = z.object({
   id: z.number(),
   reservation_id: z.number(),
   user_id: z.number().nullable().optional(),
+  pod_id: z.number().nullable().optional(),
   user: userSchema.nullable().optional(),
 });
 export type Attendee = z.infer<typeof attendeeSchema>;

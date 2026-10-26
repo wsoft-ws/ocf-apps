@@ -53,3 +53,10 @@ ON CONFLICT DO NOTHING;
 -- state: チーム(予約)の進行状況。
 ALTER TABLE reservations ADD COLUMN IF NOT EXISTS state TEXT NOT NULL DEFAULT 'ready'
     CHECK (state IN ('ready', 'playing', 'completed', 'cancelled'));
+
+-- pod_id: クルーが使用する物理Podの識別番号。
+ALTER TABLE attendees ADD COLUMN IF NOT EXISTS pod_id BIGINT;
+
+-- チーム(予約)内では同じPodを複数のクルーに割り当てられない(user_idと同様)。
+CREATE UNIQUE INDEX IF NOT EXISTS attendees_reservation_id_pod_id_key
+    ON attendees (reservation_id, pod_id);

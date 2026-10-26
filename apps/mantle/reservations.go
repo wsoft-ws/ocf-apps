@@ -40,6 +40,7 @@ type Attendee struct {
 	ReservationID int64   `json:"reservation_id"`
 	Nickname      *string `json:"nickname,omitempty"`
 	UserID        *int64  `json:"user_id,omitempty"`
+	PodID         *int64  `json:"pod_id,omitempty"`
 	User          *User   `json:"user,omitempty"`
 }
 
@@ -139,7 +140,7 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := s.db.Query(r.Context(),
-		`SELECT a.id, a.reservation_id, a.nickname, a.user_id, u.id, u.nickname, u.high_score, u.ranked, u.warhead
+		`SELECT a.id, a.reservation_id, a.nickname, a.user_id, a.pod_id, u.id, u.nickname, u.high_score, u.ranked, u.warhead
 		 FROM attendees a
 		 LEFT JOIN users u ON u.id = a.user_id
 		 WHERE a.reservation_id = $1
@@ -158,7 +159,7 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 		var userHighScore *int64
 		var userRanked *bool
 		var userWarhead *int16
-		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &userID, &userNickname, &userHighScore, &userRanked, &userWarhead); err != nil {
+		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &a.PodID, &userID, &userNickname, &userHighScore, &userRanked, &userWarhead); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to get attendees")
 			return
 		}
@@ -280,52 +281,55 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in struct {
-		UserID int64 `json:"user_id"`
+		UserID *int64 `json:"user_id"`
+		PodID  *int64 `json:"pod_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if in.UserID == 0 {
-		writeError(w, http.StatusBadRequest, "user_id is required")
+	if in.UserID == nil && in.PodID == nil {
+		writeError(w, http.StatusBadRequest, "user_id or pod_id is required")
 		return
 	}
 
 	tx, err := s.db.Begin(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to assign user")
+		writeError(w, http.StatusInternalServerError, "failed to update attendee")
 		return
 	}
 	defer tx.Rollback(r.Context())
 
 	var a Attendee
 	err = tx.QueryRow(r.Context(),
-		`UPDATE attendees SET user_id = $1 WHERE id = $2
-		 RETURNING id, reservation_id, nickname, user_id`,
-		in.UserID, id).
-		Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID)
+		`UPDATE attendees SET user_id = COALESCE($1, user_id), pod_id = COALESCE($2, pod_id) WHERE id = $3
+		 RETURNING id, reservation_id, nickname, user_id, pod_id`,
+		in.UserID, in.PodID, id).
+		Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &a.PodID)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
 		writeError(w, http.StatusNotFound, "user not found")
 		return
 	} else if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
-		writeError(w, http.StatusConflict, "user is already assigned to this team")
+		writeError(w, http.StatusConflict, "user or pod is already assigned to this team")
 		return
 	} else if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "attendee not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to assign user")
+		writeError(w, http.StatusInternalServerError, "failed to update attendee")
 		return
 	}
 
-	if err := addTeamAcquaintances(r.Context(), tx, a.ReservationID, in.UserID); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to update acquaintances")
-		return
+	if in.UserID != nil {
+		if err := addTeamAcquaintances(r.Context(), tx, a.ReservationID, *in.UserID); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to update acquaintances")
+			return
+		}
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to assign user")
+		writeError(w, http.StatusInternalServerError, "failed to update attendee")
 		return
 	}
 

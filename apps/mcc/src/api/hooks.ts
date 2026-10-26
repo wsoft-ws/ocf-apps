@@ -126,6 +126,18 @@ export function useAssignAttendeeUser(reservationId: number) {
   });
 }
 
+export function useAssignAttendeePod(reservationId: number) {
+  return useReservationMutation({
+    mutationFn: ({ attendeeId, podId }: { attendeeId: number; podId: number }) =>
+      apiFetch<Attendee>(`/api/attendees/${attendeeId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ pod_id: podId }),
+      }),
+    invalidateKey: ["reservations", reservationId],
+    successMessage: "Podを割り当てました。",
+  });
+}
+
 export function useIssueRecruitmentNotice() {
   return useMutation({
     mutationFn: async ({
