@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/getsentry/sentry-go"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -50,14 +51,21 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func writeError(w http.ResponseWriter, status int, msg string) {
+// writeErrorは全エラーレスポンスの唯一の経路。5xx(サーバー起因の失敗)は
+// ここでまとめてSentryへ送る(呼び出し元ごとに送信漏れが出ないようにするため)。
+func writeError(w http.ResponseWriter, r *http.Request, status int, msg string) {
+	if status >= http.StatusInternalServerError {
+		if hub := sentry.GetHubFromContext(r.Context()); hub != nil {
+			hub.CaptureMessage(msg)
+		}
+	}
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
 func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid "+name)
+		writeError(w, r, http.StatusBadRequest, "invalid "+name)
 		return 0, false
 	}
 	return id, true
@@ -65,7 +73,7 @@ func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
 
 func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
 	if err := s.db.Ping(r.Context()); err != nil {
-		writeError(w, http.StatusServiceUnavailable, "database unavailable")
+		writeError(w, r, http.StatusServiceUnavailable, "database unavailable")
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -77,11 +85,11 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 		Issuer  string    `json:"issuer"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, r, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	if in.VisitAt.IsZero() || in.Issuer == "" {
-		writeError(w, http.StatusBadRequest, "visit_at and issuer are required")
+		writeError(w, r, http.StatusBadRequest, "visit_at and issuer are required")
 		return
 	}
 
@@ -92,7 +100,7 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 
 	var out Reservation
 	if err := row.Scan(&out.ID, &out.VisitAt, &out.IssuedAt, &out.Issuer, &out.State); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to create reservation")
+		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
 		return
 	}
 
@@ -103,7 +111,7 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(r.Context(),
 		`SELECT id, visit_at, issued_at, issuer, state FROM reservations ORDER BY id`)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to list reservations")
+		writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 		return
 	}
 	defer rows.Close()
@@ -112,7 +120,7 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var res Reservation
 		if err := rows.Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer, &res.State); err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to list reservations")
+			writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 			return
 		}
 		reservations = append(reservations, res)
@@ -132,10 +140,10 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 		`SELECT id, visit_at, issued_at, issuer, state FROM reservations WHERE id = $1`, id).
 		Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer, &res.State)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "reservation not found")
+		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to get reservation")
+		writeError(w, r, http.StatusInternalServerError, "failed to get reservation")
 		return
 	}
 
@@ -146,7 +154,7 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 		 WHERE a.reservation_id = $1
 		 ORDER BY a.id`, id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to get attendees")
+		writeError(w, r, http.StatusInternalServerError, "failed to get attendees")
 		return
 	}
 	defer rows.Close()
@@ -160,7 +168,7 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 		var userRanked *bool
 		var userWarhead *int16
 		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &a.PodID, &userID, &userNickname, &userHighScore, &userRanked, &userWarhead); err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to get attendees")
+			writeError(w, r, http.StatusInternalServerError, "failed to get attendees")
 			return
 		}
 		if userID != nil {
@@ -184,11 +192,11 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		State   *string    `json:"state"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, r, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	if in.State != nil && !validReservationState(*in.State) {
-		writeError(w, http.StatusBadRequest, "state must be one of ready, playing, completed, cancelled")
+		writeError(w, r, http.StatusBadRequest, "state must be one of ready, playing, completed, cancelled")
 		return
 	}
 
@@ -203,10 +211,10 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		in.VisitAt, in.Issuer, in.State, id).
 		Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer, &res.State)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "reservation not found")
+		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to update reservation")
+		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 		return
 	}
 
@@ -221,11 +229,11 @@ func (s *server) deleteReservation(w http.ResponseWriter, r *http.Request) {
 
 	tag, err := s.db.Exec(r.Context(), `DELETE FROM reservations WHERE id = $1`, id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to delete reservation")
+		writeError(w, r, http.StatusInternalServerError, "failed to delete reservation")
 		return
 	}
 	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "reservation not found")
+		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
 	}
 
@@ -261,13 +269,13 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 		Scan(&a.ID, &a.ReservationID, &a.Nickname)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
-		writeError(w, http.StatusNotFound, "reservation not found")
+		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
 	} else if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusUnprocessableEntity, "attendee limit reached")
+		writeError(w, r, http.StatusUnprocessableEntity, "attendee limit reached")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to add attendee")
+		writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
 		return
 	}
 
@@ -285,17 +293,17 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 		PodID  *int64 `json:"pod_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, r, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	if in.UserID == nil && in.PodID == nil {
-		writeError(w, http.StatusBadRequest, "user_id or pod_id is required")
+		writeError(w, r, http.StatusBadRequest, "user_id or pod_id is required")
 		return
 	}
 
 	tx, err := s.db.Begin(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to update attendee")
+		writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
 		return
 	}
 	defer tx.Rollback(r.Context())
@@ -308,28 +316,28 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 		Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &a.PodID)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
-		writeError(w, http.StatusNotFound, "user not found")
+		writeError(w, r, http.StatusNotFound, "user not found")
 		return
 	} else if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
-		writeError(w, http.StatusConflict, "user or pod is already assigned to this team")
+		writeError(w, r, http.StatusConflict, "user or pod is already assigned to this team")
 		return
 	} else if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "attendee not found")
+		writeError(w, r, http.StatusNotFound, "attendee not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to update attendee")
+		writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
 		return
 	}
 
 	if in.UserID != nil {
 		if err := addTeamAcquaintances(r.Context(), tx, a.ReservationID, *in.UserID); err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to update acquaintances")
+			writeError(w, r, http.StatusInternalServerError, "failed to update acquaintances")
 			return
 		}
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to update attendee")
+		writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
 		return
 	}
 
@@ -359,11 +367,11 @@ func (s *server) deleteAttendee(w http.ResponseWriter, r *http.Request) {
 
 	tag, err := s.db.Exec(r.Context(), `DELETE FROM attendees WHERE id = $1`, id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to delete attendee")
+		writeError(w, r, http.StatusInternalServerError, "failed to delete attendee")
 		return
 	}
 	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "attendee not found")
+		writeError(w, r, http.StatusNotFound, "attendee not found")
 		return
 	}
 

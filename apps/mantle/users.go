@@ -54,19 +54,19 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		Icon      *int16 `json:"icon"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, r, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	if in.Nickname == "" {
-		writeError(w, http.StatusBadRequest, "nickname is required")
+		writeError(w, r, http.StatusBadRequest, "nickname is required")
 		return
 	}
 	if in.Warhead != nil && !validWarhead(*in.Warhead) {
-		writeError(w, http.StatusBadRequest, "warhead must be between 0 and 3")
+		writeError(w, r, http.StatusBadRequest, "warhead must be between 0 and 3")
 		return
 	}
 	if in.Icon != nil && !validIcon(*in.Icon) {
-		writeError(w, http.StatusBadRequest, "icon must be between 0 and 9")
+		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 9")
 		return
 	}
 
@@ -83,7 +83,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to create user")
+		writeError(w, r, http.StatusInternalServerError, "failed to create user")
 		return
 	}
 
@@ -94,7 +94,7 @@ func (s *server) listUsers(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(r.Context(),
 		`SELECT `+userColumns+` FROM users ORDER BY id`)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to list users")
+		writeError(w, r, http.StatusInternalServerError, "failed to list users")
 		return
 	}
 	defer rows.Close()
@@ -103,7 +103,7 @@ func (s *server) listUsers(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var u User
 		if err := scanUser(rows, &u); err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to list users")
+			writeError(w, r, http.StatusInternalServerError, "failed to list users")
 			return
 		}
 		users = append(users, u)
@@ -122,10 +122,10 @@ func (s *server) getUser(w http.ResponseWriter, r *http.Request) {
 	err := scanUser(s.db.QueryRow(r.Context(),
 		`SELECT `+userColumns+` FROM users WHERE id = $1`, id), &u)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "user not found")
+		writeError(w, r, http.StatusNotFound, "user not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to get user")
+		writeError(w, r, http.StatusInternalServerError, "failed to get user")
 		return
 	}
 
@@ -146,19 +146,19 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		Icon      *int16  `json:"icon"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, r, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	if in.Nickname != nil && *in.Nickname == "" {
-		writeError(w, http.StatusBadRequest, "nickname must not be empty")
+		writeError(w, r, http.StatusBadRequest, "nickname must not be empty")
 		return
 	}
 	if in.Warhead != nil && !validWarhead(*in.Warhead) {
-		writeError(w, http.StatusBadRequest, "warhead must be between 0 and 3")
+		writeError(w, r, http.StatusBadRequest, "warhead must be between 0 and 3")
 		return
 	}
 	if in.Icon != nil && !validIcon(*in.Icon) {
-		writeError(w, http.StatusBadRequest, "icon must be between 0 and 9")
+		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 9")
 		return
 	}
 
@@ -174,10 +174,10 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		 RETURNING `+userColumns,
 		in.Nickname, in.HighScore, in.Ranked, in.Warhead, in.Icon, id), &u)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "user not found")
+		writeError(w, r, http.StatusNotFound, "user not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to update user")
+		writeError(w, r, http.StatusInternalServerError, "failed to update user")
 		return
 	}
 
@@ -227,7 +227,7 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 		 WHERE rank <= $1
 		 ORDER BY rank`, rankingSize)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to get ranking")
+		writeError(w, r, http.StatusInternalServerError, "failed to get ranking")
 		return
 	}
 
@@ -239,7 +239,7 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 		 WHERE ranked.rank BETWEEN me.rank - $2 AND me.rank + $2
 		 ORDER BY ranked.rank`, id, half)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to get ranking")
+		writeError(w, r, http.StatusInternalServerError, "failed to get ranking")
 		return
 	}
 
@@ -255,13 +255,13 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 		 WHERE id = $1 OR id IN (SELECT acquaintance_id FROM acquaintances WHERE user_id = $1)
 		 ORDER BY rank`, id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to get ranking")
+		writeError(w, r, http.StatusInternalServerError, "failed to get ranking")
 		return
 	}
 
 	var total int64
 	if err := s.db.QueryRow(r.Context(), `SELECT count(*) FROM users WHERE ranked = true`).Scan(&total); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to get ranking")
+		writeError(w, r, http.StatusInternalServerError, "failed to get ranking")
 		return
 	}
 
@@ -280,26 +280,26 @@ func (s *server) addAcquaintance(w http.ResponseWriter, r *http.Request) {
 		Code string `json:"code"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, r, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	code := strings.ToUpper(strings.TrimSpace(in.Code))
 	if code == "" {
-		writeError(w, http.StatusBadRequest, "code is required")
+		writeError(w, r, http.StatusBadRequest, "code is required")
 		return
 	}
 
 	var targetID int64
 	err := s.db.QueryRow(r.Context(), `SELECT id FROM users WHERE friend_code = $1`, code).Scan(&targetID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "user not found")
+		writeError(w, r, http.StatusNotFound, "user not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to search users")
+		writeError(w, r, http.StatusInternalServerError, "failed to search users")
 		return
 	}
 	if targetID == id {
-		writeError(w, http.StatusBadRequest, "cannot add yourself")
+		writeError(w, r, http.StatusBadRequest, "cannot add yourself")
 		return
 	}
 
@@ -308,10 +308,10 @@ func (s *server) addAcquaintance(w http.ResponseWriter, r *http.Request) {
 		 ON CONFLICT DO NOTHING`, id, targetID)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
-		writeError(w, http.StatusNotFound, "user not found")
+		writeError(w, r, http.StatusNotFound, "user not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to add acquaintance")
+		writeError(w, r, http.StatusInternalServerError, "failed to add acquaintance")
 		return
 	}
 
@@ -356,10 +356,10 @@ func (s *server) getUserReservation(w http.ResponseWriter, r *http.Request) {
 		          r.visit_at DESC
 		 LIMIT 1`, id).Scan(&reservationID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "reservation not found")
+		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to get reservation")
+		writeError(w, r, http.StatusInternalServerError, "failed to get reservation")
 		return
 	}
 
@@ -390,10 +390,10 @@ func (s *server) getFriendCode(w http.ResponseWriter, r *http.Request) {
 		 WHERE u.friend_code = $1`, code).
 		Scan(&o.ID, &o.Nickname, &o.HighScore, &o.Icon, &o.FriendCode, &o.Rank)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "user not found")
+		writeError(w, r, http.StatusNotFound, "user not found")
 		return
 	} else if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to get user")
+		writeError(w, r, http.StatusInternalServerError, "failed to get user")
 		return
 	}
 

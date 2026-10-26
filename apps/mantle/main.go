@@ -45,7 +45,11 @@ func main() {
 	defer db.Close()
 
 	s := &server{db: db}
-	sentryHandler := sentryhttp.New(sentryhttp.Options{})
+	// Repanic: trueにしないとsentryhttpがpanicを握り込んで何も書き込まずに
+	// 復帰し、net/http側は暗黙の200 OKを返してしまう(失敗が握りつぶされて
+	// 成功に見える)。net/http標準のpanicリカバリ(コネクションを切って
+	// クライアントへは接続エラーとして見える)に戻すためrepanicする。
+	sentryHandler := sentryhttp.New(sentryhttp.Options{Repanic: true})
 
 	log.Printf("listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, sentryHandler.Handle(s.routes())); err != nil {

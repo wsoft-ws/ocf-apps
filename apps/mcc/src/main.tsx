@@ -55,7 +55,12 @@ if (!rootElement) {
   throw new Error("Root element was not found");
 }
 
-createRoot(rootElement).render(
+createRoot(rootElement, {
+  // react-router(createBrowserRouter)の既定のエラーバウンダリが拾う
+  // レンダーエラーはSentry.init単体では送信されないため、Reactのcaught
+  // error経路からも明示的に送る。
+  onCaughtError: Sentry.reactErrorHandler(),
+}).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
