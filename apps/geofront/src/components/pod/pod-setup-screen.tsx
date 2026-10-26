@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { POD_ICONS, isPodIconUnlocked, podIconAt, podIconIndex, type PodIconId } from "../../data/pod-icons";
 import { usePodSettings, type WarheadId } from "../../data/pod-settings";
@@ -37,17 +37,20 @@ export function PodSetupScreen() {
   const nicknameRequest = useRef(0);
   const nicknameUpdateQueue = useRef(Promise.resolve());
 
-  function applyUser(user: Awaited<ReturnType<typeof ensureUser>>) {
-    setUserId(user.id);
-    setSavedNickname(user.nickname);
-    update({
-      name: user.nickname,
-      ...(user.ranked !== undefined && { ranked: user.ranked }),
-      ...(user.warhead !== undefined && { warhead: WARHEADS[user.warhead]?.id ?? "heavy" }),
-      ...(user.icon !== undefined && { icon: podIconAt(user.icon) }),
-    });
-    setRegistrationStatus("ready");
-  }
+  const applyUser = useCallback(
+    (user: Awaited<ReturnType<typeof ensureUser>>) => {
+      setUserId(user.id);
+      setSavedNickname(user.nickname);
+      update({
+        name: user.nickname,
+        ...(user.ranked !== undefined && { ranked: user.ranked }),
+        ...(user.warhead !== undefined && { warhead: WARHEADS[user.warhead]?.id ?? "heavy" }),
+        ...(user.icon !== undefined && { icon: podIconAt(user.icon) }),
+      });
+      setRegistrationStatus("ready");
+    },
+    [update],
+  );
 
   function changeRanked(ranked: boolean) {
     update({ ranked });
@@ -74,7 +77,7 @@ export function PodSetupScreen() {
 
   useEffect(() => {
     void ensureUser().then(applyUser, () => setRegistrationStatus("failed"));
-  }, []);
+  }, [applyUser]);
 
   function commitNickname() {
     const trimmed = settings.name.trim();

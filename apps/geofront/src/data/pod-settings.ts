@@ -37,18 +37,18 @@ function getSnapshot() {
 }
 
 /** Pod設定(なまえ・ランキング掲載・特殊弾頭)。タブを移動しても消えないよう画面の外に持つ */
+// 画面の外の状態だけを触るので、コンポーネントの外に置いて毎回同じ関数を返す(useEffectの依存に入れても再実行されない)
+function update(patch: Partial<PodSettings>) {
+  current = { ...current, ...patch };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // 保存できなくても画面上の値は変わる
+  }
+  listeners.forEach((l) => l());
+}
+
 export function usePodSettings() {
   const settings = useSyncExternalStore(subscribe, getSnapshot, () => DEFAULTS);
-
-  function update(patch: Partial<PodSettings>) {
-    current = { ...current, ...patch };
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
-    } catch {
-      // 保存できなくても画面上の値は変わる
-    }
-    listeners.forEach((l) => l());
-  }
-
   return [settings, update] as const;
 }
