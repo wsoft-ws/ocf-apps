@@ -38,13 +38,16 @@ jobs:
           # 差分に現れないため、node系アプリ(package.jsonを持つアプリ)全てを
           # 変更扱いにしてリビルド漏れを防ぐ。
           if grep -qx 'pnpm-lock.yaml' <<<"$changed_files"; then
-            node_apps=$(for d in apps/*/; do [ -f "${d}package.json" ] && basename "$d"; done)
+            # ループ最後のディレクトリにpackage.jsonが無いと`[ -f ] && basename`がfalseで
+            # 終わり、$()の終了コードが1になってset -eでスクリプトが無言で落ちる。
+            node_apps=$( (for d in apps/*/; do [ -f "${d}package.json" ] && basename "$d"; done); true)
             changed_apps=$(printf '%s\n%s\n' "$changed_apps" "$node_apps" | sort -u)
           fi
 
-          apps=$(for app in $changed_apps; do
+          # 同じ理由(最後のappにDockerfileが無いとfalseで終わる)でここも`; true`で守る。
+          apps=$( (for app in $changed_apps; do
             [ -f "apps/$app/Dockerfile" ] && echo "$app"
-          done | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          done; true) | jq -R -s -c 'split("\n") | map(select(length > 0))')
 
           echo "apps=$apps" >> "$GITHUB_OUTPUT"
 
