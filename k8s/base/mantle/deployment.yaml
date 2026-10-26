@@ -34,7 +34,8 @@ spec:
           # mantle-db-secret/sentry-secretはocf-releaseのoverlayで定義される
           # (mantle-db-secretはterraform/mantle/db/{prod,stg}がプロビジョニングした
           # 物理Postgresロールのパスワード、sentry-secretはgeofront/mcc/mantleで
-          # 共有するBugsinkのDSNを保持する)。
+          # 共有するBugsinkのDSNを保持する。optional: trueなのでSecretが未作成でも
+          # 起動できる)。
           env:
             - name: DB_PASSWORD
               valueFrom:
@@ -48,6 +49,13 @@ spec:
                 secretKeyRef:
                   name: sentry-secret
                   key: SENTRY_DSN
+                  optional: true
+            - name: SENTRY_ENVIRONMENT
+              valueFrom:
+                fieldRef:
+                  # overlayがnamespaceを上書きする(prod=ocf-prod, stg=ocf-stg)ため、
+                  # これをそのままSentryのenvironmentとして使う(account/accountと同じパターン)。
+                  fieldPath: metadata.namespace
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
