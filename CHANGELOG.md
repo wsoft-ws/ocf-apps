@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.0.11](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.10...v0.0.11) - 2026-10-26
+
+- mantle: チーム(予約)にstateを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/130
+- クルーにPodIDカラムを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/132
+- Feat/geofront pod rank by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/133
+- chore(deps): update dependency react-router to v8.5.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/135
+- ci: npm/goのプライベートレジストリ(flatt.tech)をCIに設定 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/134
+- feat: Sentry(Bugsink)をgeofront/mcc/mantleに導入 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/136
+- refactor: mantleのSENTRY_ENVIRONMENTをnamespace由来に、secretを揃える by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/137
+
 ## [v0.0.10](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.9...v0.0.10) - 2026-10-26
 
 - fix(geofront): 遷移時に画面外余白とtheme-colorの色が連動していない問題を修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/72
