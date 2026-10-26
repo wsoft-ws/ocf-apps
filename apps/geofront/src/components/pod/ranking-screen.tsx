@@ -9,7 +9,9 @@ import {
   addAcquaintance,
   ensureUser,
   fetchRanking,
+  fetchUser,
   lookupFriendCode,
+  rememberUser,
   type FriendCodeOwner,
   type Ranking,
   type RankingEntry,
@@ -53,6 +55,11 @@ export function RankingScreen() {
       .then((user) => {
         setMyId(user.id);
         setMyCode(user.friend_code ?? null);
+        // 知り合いコード導入前に登録した人はキャッシュにコードがないので、サーバーの最新を取ってキャッシュも直す
+        void fetchUser(user.id).then((latest) => {
+          rememberUser(latest);
+          setMyCode(latest.friend_code ?? null);
+        }, () => {});
         return fetchRanking(user.id);
       })
       .then((r) => {

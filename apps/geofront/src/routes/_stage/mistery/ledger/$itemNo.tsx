@@ -10,9 +10,5 @@ export const Route = createFileRoute("/_stage/mistery/ledger/$itemNo")({
     if (!item?.detail) throw redirect({ to: "/mistery/ledger" });
     return { ...item, detail: item.detail };
   },
-  component: ItemRoute,
+  component: ItemScreen,
 });
-
-function ItemRoute() {
-  return <ItemScreen item={Route.useLoaderData()} />;
-}

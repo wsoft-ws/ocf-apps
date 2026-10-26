@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 
 import { LEDGER, LEDGER_TOTAL, MISSING_COUNT, STORED_COUNT, type LedgerItem } from "../../data/inventory";
@@ -18,7 +18,10 @@ const FILTERS: { id: LedgerFilter; label: string; total: number; match: (item: L
 ];
 
 /** 品目と分類コードの一覧。絞り込みはURLの?filter=に持つ */
-export function LedgerScreen({ filter }: { filter: LedgerFilter }) {
+const routeApi = getRouteApi("/_stage/mistery/ledger/");
+
+export function LedgerScreen() {
+  const { filter = "all" } = routeApi.useSearch();
   const navigate = useNavigate();
   const searchId = useId();
   const [query, setQuery] = useState("");

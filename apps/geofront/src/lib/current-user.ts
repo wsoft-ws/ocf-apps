@@ -169,7 +169,11 @@ export async function updateNickname(id: number, nickname: string): Promise<Curr
   return (await res.json()) as CurrentUser;
 }
 
-/** ランキング掲載可否・特殊弾頭の種類(0~3)・Podアイコン(0~9)をmantleへ保存する */
+/**
+ * ランキング掲載可否・特殊弾頭の種類(0~3)・Podアイコン(0~9)をmantleへ保存する。
+ * 保存できたらlocalStorageのユーザーも更新する(古いままだと、次にPod設定を開いたとき
+ * ensureUser()が返すキャッシュで選んだ値が巻き戻ってしまう)。
+ */
 export async function updatePodSettings(
   id: number,
   input: { ranked?: boolean; warhead?: number; icon?: number },
@@ -180,6 +184,7 @@ export async function updatePodSettings(
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new Error("failed to update pod settings");
+  setStoredUser((await res.json()) as CurrentUser);
 }
 
 export type RankingEntry = {
