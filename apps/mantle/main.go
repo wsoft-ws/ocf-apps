@@ -9,6 +9,7 @@ import (
 
 	"github.com/getsentry/sentry-go"
 	sentryhttp "github.com/getsentry/sentry-go/http"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 func main() {
@@ -38,6 +39,13 @@ func main() {
 	}
 
 	ctx := context.Background()
+
+	otelShutdown, err := setupOTel(ctx)
+	if err != nil {
+		log.Fatalf("failed to set up otel: %v", err)
+	}
+	defer otelShutdown(context.Background())
+
 	db, err := connectDB(ctx, databaseURL)
 	if err != nil {
 		log.Fatalf("failed to connect to database: %v", err)
@@ -50,9 +58,10 @@ func main() {
 	// 成功に見える)。net/http標準のpanicリカバリ(コネクションを切って
 	// クライアントへは接続エラーとして見える)に戻すためrepanicする。
 	sentryHandler := sentryhttp.New(sentryhttp.Options{Repanic: true})
+	handler := otelhttp.NewHandler(s.routes(), "mantle")
 
 	log.Printf("listening on :%s", port)
-	if err := http.ListenAndServe(":"+port, sentryHandler.Handle(s.routes())); err != nil {
+	if err := http.ListenAndServe(":"+port, sentryHandler.Handle(handler)); err != nil {
 		log.Fatal(err)
 	}
 }

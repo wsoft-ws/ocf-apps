@@ -2,6 +2,7 @@ import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import * as Sentry from "@sentry/react";
 
 import { routeTree } from "./routeTree.gen";
+import { setupOTel } from "./otel";
 
 // router.tsxはclient/serverバンドル両方にisomorphicに含まれるため、ブラウザでのみ
 // 初期化する。DSNはビルド時にVITE_SENTRY_DSNとして埋め込まれる(apps/geofront/Dockerfile)。
@@ -18,6 +19,7 @@ if (typeof window !== "undefined") {
       tags: { app: "geofront" },
     },
   });
+  setupOTel();
 }
 
 export function getRouter() {

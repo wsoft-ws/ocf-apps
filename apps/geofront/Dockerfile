@@ -29,8 +29,12 @@ COPY apps/geofront apps/geofront
 # られないため)。
 ARG VITE_SENTRY_DSN
 ARG VITE_SENTRY_ENVIRONMENT
+# シークレットではなくprod/stg共通の値なので、ビルドargを渡さなくても
+# このデフォルトが焼き込まれる。
+ARG VITE_OTEL_EXPORTER_OTLP_ENDPOINT=https://dash.wsnet.jp/otlp
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN \
-    VITE_SENTRY_ENVIRONMENT=$VITE_SENTRY_ENVIRONMENT
+    VITE_SENTRY_ENVIRONMENT=$VITE_SENTRY_ENVIRONMENT \
+    VITE_OTEL_EXPORTER_OTLP_ENDPOINT=$VITE_OTEL_EXPORTER_OTLP_ENDPOINT
 RUN pnpm --filter geofront run build
 
 # TanStack StartのVite-nativeビルド(Nitro/Vinxiなし)はdist/server/server.jsを
