@@ -8,7 +8,7 @@ export function BookingTicket({ team, waiting }: { team: Team; waiting: boolean 
       <span className="ticket__notch ticket__notch--right" />
       <div className="ticket__top">
         <span className="stack">
-          <span className="ticket__label">グループ</span>
+          <span className="ticket__label">チーム</span>
           <span className="ticket__group">{team.label}</span>
         </span>
         <span className="ticket__people">{team.people}名</span>
@@ -16,9 +16,9 @@ export function BookingTicket({ team, waiting }: { team: Team; waiting: boolean 
       <div className="ticket__rule" />
       <div className="ticket__bottom">
         <span className="stack">
-          <span className="ticket__label">集合時間</span>
+          <span className="ticket__label">場所</span>
           <span className="ticket__time-row">
-            <span className="ticket__time">{formatClock(team.meetAt)}</span>
+            <span className="ticket__time">S407</span>
             {waiting && <span className="ticket__badge">受付前</span>}
           </span>
         </span>
