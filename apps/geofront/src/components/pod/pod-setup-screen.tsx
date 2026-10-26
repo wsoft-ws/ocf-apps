@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 
+import { POD_ICONS, isPodIconUnlocked, podIconAt, podIconIndex, type PodIconId } from "../../data/pod-icons";
 import { usePodSettings, type WarheadId } from "../../data/pod-settings";
 import { ensureUser, rememberUser, updateNickname, updatePodSettings } from "../../lib/current-user";
 import { AppTabs, AppWindow } from "../app-window";
 import { POD_TABS } from "../tabs";
 import { DeptChip, Screen, ScreenBar } from "../screen";
+import { LockIcon, PodIcon } from "./pod-icon";
 
 const WARHEADS: { id: WarheadId; name: string; effect: string }[] = [
   { id: "heavy", name: "Heavy", effect: "高ダメージ" },
@@ -23,6 +25,7 @@ export function PodSetupScreen() {
   const [savedNickname, setSavedNickname] = useState("");
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("loading");
   const [nicknameError, setNicknameError] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const nicknameRequest = useRef(0);
   const nicknameUpdateQueue = useRef(Promise.resolve());
 
@@ -33,6 +36,7 @@ export function PodSetupScreen() {
       name: user.nickname,
       ...(user.ranked !== undefined && { ranked: user.ranked }),
       ...(user.warhead !== undefined && { warhead: WARHEADS[user.warhead]?.id ?? "heavy" }),
+      ...(user.icon !== undefined && { icon: podIconAt(user.icon) }),
     });
     setRegistrationStatus("ready");
   }
@@ -47,6 +51,12 @@ export function PodSetupScreen() {
     if (userId !== null) {
       void updatePodSettings(userId, { warhead: WARHEADS.findIndex((w) => w.id === warhead) }).catch(() => {});
     }
+  }
+
+  function changeIcon(icon: PodIconId) {
+    update({ icon });
+    setPickerOpen(false);
+    if (userId !== null) void updatePodSettings(userId, { icon: podIconIndex(icon) }).catch(() => {});
   }
 
   function retryUser() {
@@ -90,6 +100,11 @@ export function PodSetupScreen() {
     <Screen
       headHeight={290}
       overlap={64}
+      overlay={
+        pickerOpen && (
+          <IconPicker current={settings.icon} onCancel={() => setPickerOpen(false)} onApply={changeIcon} />
+        )
+      }
       head={
         <>
           <ScreenBar />
@@ -100,6 +115,35 @@ export function PodSetupScreen() {
     >
       <AppWindow title="Pod設定.app">
         <div className="pod-profile">
+          <div className="pod-icon-field">
+            <span className="field-label" aria-hidden="true">
+              アイコン
+            </span>
+            <button
+              type="button"
+              className="pod-icon-button"
+              aria-label={`アイコンを変える（いまは${POD_ICONS[podIconIndex(settings.icon)].name}）`}
+              aria-haspopup="dialog"
+              onClick={() => setPickerOpen(true)}
+            >
+              <PodIcon icon={settings.icon} size={36} />
+              <span className="pod-icon-button__badge">
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 20l4-1 11-11-3-3L5 16z" />
+                </svg>
+              </span>
+            </button>
+          </div>
           <div className="pod-name">
             <label htmlFor={nameId} className="field-label">
               なまえ
@@ -160,6 +204,97 @@ export function PodSetupScreen() {
       </AppWindow>
       <AppTabs label="Pod設定" tabs={POD_TABS} />
     </Screen>
+  );
+}
+
+/** アイコン.app。下から出るシートで、選んでから「これにする」で確定する */
+function IconPicker({
+  current,
+  onCancel,
+  onApply,
+}: {
+  current: PodIconId;
+  onCancel: () => void;
+  onApply: (icon: PodIconId) => void;
+}) {
+  const [draft, setDraft] = useState(current);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const locked = POD_ICONS.filter((icon) => "unlock" in icon && !isPodIconUnlocked(icon.id));
+
+  useEffect(() => {
+    sheetRef.current?.focus();
+  }, []);
+
+  return (
+    <div
+      className="sheet-backdrop"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onCancel();
+      }}
+    >
+      <div ref={sheetRef} className="sheet" role="dialog" aria-modal="true" aria-label="アイコンを選ぶ" tabIndex={-1}>
+        <div className="app-window__titlebar">
+          <span className="app-window__rule" />
+          <h2 className="app-window__title">アイコン.app</h2>
+          <span className="app-window__rule" />
+        </div>
+        <div className="sheet__body">
+          <div className="icon-preview">
+            <span className="icon-preview__frame">
+              <PodIcon icon={draft} size={52} />
+            </span>
+            <span className="stack">
+              <span className="icon-preview__caption">ランキングに表示されるアイコン</span>
+              <span className="icon-preview__name">{POD_ICONS[podIconIndex(draft)].name}</span>
+            </span>
+          </div>
+          <div className="icon-grid">
+            {POD_ICONS.map((icon) =>
+              isPodIconUnlocked(icon.id) ? (
+                <button
+                  key={icon.id}
+                  type="button"
+                  className="icon-choice"
+                  aria-pressed={icon.id === draft}
+                  onClick={() => setDraft(icon.id)}
+                >
+                  <PodIcon icon={icon.id} size={34} />
+                  <span className="icon-choice__name">{icon.name}</span>
+                </button>
+              ) : (
+                <div key={icon.id} className="icon-choice icon-choice--locked" aria-label={`${icon.name}（ロック中）`}>
+                  <span className="icon-choice__locked-art">
+                    <PodIcon icon={icon.id} size={34} />
+                  </span>
+                  <span className="icon-choice__lock">
+                    <LockIcon size={16} />
+                  </span>
+                  <span className="icon-choice__name">{icon.name}</span>
+                </div>
+              ),
+            )}
+          </div>
+          {locked.length > 0 && (
+            <ul className="unlock-list">
+              {locked.map((icon) => (
+                <li key={icon.id}>
+                  <LockIcon size={12} />
+                  <b>{icon.name}</b>：{"unlock" in icon && icon.unlock}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="sheet__actions">
+            <button type="button" className="sheet__cancel" onClick={onCancel}>
+              やめる
+            </button>
+            <button type="button" className="sheet__apply" onClick={() => onApply(draft)}>
+              これにする
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 

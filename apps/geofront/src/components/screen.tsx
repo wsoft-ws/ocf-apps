@@ -15,7 +15,7 @@ export function Screen({
   overlay,
   children,
 }: {
-  headHeight: 210 | 230 | 250 | 270 | 290;
+  headHeight: 210 | 220 | 230 | 250 | 270 | 290;
   overlap: number;
   art?: ReactNode;
   head: ReactNode;

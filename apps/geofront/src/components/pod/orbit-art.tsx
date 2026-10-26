@@ -51,3 +51,34 @@ export function OrbitDebrisArt({ variant }: { variant: "mission" | "collection" 
     </svg>
   );
 }
+
+/** ランキングのヘッダー(390×220)。3機のPodが漂う */
+export function RankingArt() {
+  return (
+    <svg viewBox="0 0 390 220">
+      <rect width="390" height="80" fill="#1E2640" />
+      <rect y="80" width="390" height="70" fill="#232C4A" />
+      <rect y="150" width="390" height="70" fill="#29335A" />
+      <circle cx="40" cy="120" r="1.2" fill={STAR} />
+      <circle cx="170" cy="100" r="1" fill={STAR} />
+      <circle cx="236" cy="70" r="1.3" fill={STAR} />
+      <circle cx="120" cy="160" r="1" fill={STAR} />
+      <circle cx="372" cy="60" r="1" fill={STAR} />
+      <g className="drift" style={{ animationDuration: "3s" }}>
+        <ellipse cx="282" cy="112" rx="10" ry="6" fill="#EEF0F5" />
+        <ellipse cx="282" cy="112" rx="15" ry="2.2" fill="#8C9BC0" />
+        <circle cx="282" cy="103" r="2" fill="#C9D1E6" />
+      </g>
+      <g className="drift" style={{ animationDuration: "3.4s" }}>
+        <ellipse cx="306" cy="92" rx="11" ry="7" fill="#EEF0F5" />
+        <ellipse cx="306" cy="92" rx="17" ry="2.5" fill="#8C9BC0" />
+        <circle cx="306" cy="82" r="2.2" fill="#D9A85E" />
+      </g>
+      <g className="drift" style={{ animationDuration: "2.8s" }}>
+        <ellipse cx="330" cy="124" rx="10" ry="6" fill="#EEF0F5" />
+        <ellipse cx="330" cy="124" rx="15" ry="2.2" fill="#8C9BC0" />
+        <circle cx="330" cy="115" r="2" fill="#C18F4A" />
+      </g>
+    </svg>
+  );
+}
