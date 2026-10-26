@@ -112,6 +112,31 @@ func TestReservationCRUD(t *testing.T) {
 	if updated.Issuer != "staff-b" || !updated.VisitAt.Equal(visitAt) {
 		t.Fatalf("unexpected updated reservation: %+v", updated)
 	}
+	if updated.State != "ready" {
+		t.Fatalf("expected default state ready, got %q", updated.State)
+	}
+
+	// Update state
+	rec = doJSON(t, mux, http.MethodPatch, "/api/reservations/1", map[string]any{
+		"state": "playing",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update state: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("decode update state response: %v", err)
+	}
+	if updated.State != "playing" {
+		t.Fatalf("expected state playing, got %q", updated.State)
+	}
+
+	// Update state with invalid value
+	rec = doJSON(t, mux, http.MethodPatch, "/api/reservations/1", map[string]any{
+		"state": "bogus",
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("update invalid state: expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
 
 	// Add attendee
 	rec = doJSON(t, mux, http.MethodPost, "/api/reservations/1/attendees", nil)
