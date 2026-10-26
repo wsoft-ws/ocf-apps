@@ -23,11 +23,28 @@ const attendeeSchema = z.object({
 });
 export type Attendee = z.infer<typeof attendeeSchema>;
 
+export const RESERVATION_STATES = [
+  "ready",
+  "playing",
+  "completed",
+  "cancelled",
+] as const;
+export const RESERVATION_STATE_LABELS: Record<
+  (typeof RESERVATION_STATES)[number],
+  string
+> = {
+  ready: "受付済み",
+  playing: "プレイ中",
+  completed: "完了",
+  cancelled: "キャンセル",
+};
+
 export const reservationSchema = z.object({
   id: z.number(),
   visit_at: z.string(),
   issued_at: z.string(),
   issuer: z.string(),
+  state: z.enum(RESERVATION_STATES),
   attendees: z.array(attendeeSchema).optional(),
 });
 export type Reservation = z.infer<typeof reservationSchema>;
