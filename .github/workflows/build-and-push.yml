@@ -109,6 +109,13 @@ jobs:
           tags: |
             cr.wsnet.jp/ocf-apps/${{ matrix.app }}:latest
             cr.wsnet.jp/ocf-apps/${{ matrix.app }}:${{ github.sha }}
+          # geofront/mccのクライアントバンドルにはビルド時にSentry DSNを埋め込む
+          # (mantleとDSNは共通。stg/prodの区別はenvironmentタグで行う)。
+          # 他のアプリには未使用のbuild-argが渡るだけ(Dockerfile側にARG宣言が
+          # ないので無視され、BuildKitの警告が出るだけで失敗はしない)。
+          build-args: |
+            VITE_SENTRY_DSN=${{ secrets.SENTRY_DSN }}
+            VITE_SENTRY_ENVIRONMENT=stg
 
   update-stg-manifest:
     needs: [detect, build-push]

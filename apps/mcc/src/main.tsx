@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import * as Sentry from "@sentry/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
@@ -12,6 +13,17 @@ import { NewUserPage } from "@/pages/users/new";
 import { UserDetailPage } from "@/pages/users/detail";
 import { UsersPage } from "@/pages/users/index";
 import "@/index.css";
+
+// DSNはビルド時にVITE_SENTRY_DSNとして埋め込まれる(apps/mcc/Dockerfile)。
+// geofront/mcc/mantleでstg/prod共通の1つを使うため、environment/appタグで
+// Bugsink上の送信元を識別する。
+Sentry.init({
+  dsn: import.meta.env.VITE_SENTRY_DSN,
+  environment: import.meta.env.VITE_SENTRY_ENVIRONMENT,
+  initialScope: {
+    tags: { app: "mcc" },
+  },
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {

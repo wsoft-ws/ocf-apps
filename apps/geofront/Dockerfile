@@ -24,6 +24,13 @@ COPY .pnpm-cache ./.pnpm-cache
 RUN XDG_CACHE_HOME=./.pnpm-cache pnpm install --frozen-lockfile --offline --store-dir ./.pnpm-store \
     && rm -rf ./.pnpm-store ./.pnpm-cache
 COPY apps/geofront apps/geofront
+# VITE_SENTRY_DSN/VITE_SENTRY_ENVIRONMENTはビルド時にクライアントバンドルへ
+# 静的に埋め込まれる(Viteの仕様上、import.meta.env.VITE_*はビルド後に差し替え
+# られないため)。
+ARG VITE_SENTRY_DSN
+ARG VITE_SENTRY_ENVIRONMENT
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN \
+    VITE_SENTRY_ENVIRONMENT=$VITE_SENTRY_ENVIRONMENT
 RUN pnpm --filter geofront run build
 
 # TanStack StartのVite-nativeビルド(Nitro/Vinxiなし)はdist/server/server.jsを
