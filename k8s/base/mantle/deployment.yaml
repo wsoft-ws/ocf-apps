@@ -31,8 +31,10 @@ spec:
           envFrom:
             - configMapRef:
                 name: mantle-config
-          # mantle-db-secretはocf-releaseのoverlayで定義される(terraform/mantle/db/{prod,stg}
-          # がプロビジョニングした物理Postgresロールのパスワードを保持するため)。
+          # mantle-db-secret/sentry-secretはocf-releaseのoverlayで定義される
+          # (mantle-db-secretはterraform/mantle/db/{prod,stg}がプロビジョニングした
+          # 物理Postgresロールのパスワード、sentry-secretはgeofront/mcc/mantleで
+          # 共有するBugsinkのDSNを保持する)。
           env:
             - name: DB_PASSWORD
               valueFrom:
@@ -41,6 +43,11 @@ spec:
                   key: DB_PASSWORD
             - name: DATABASE_URL
               value: "postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):5432/$(DB_NAME)?sslmode=require"
+            - name: SENTRY_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: sentry-secret
+                  key: SENTRY_DSN
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
