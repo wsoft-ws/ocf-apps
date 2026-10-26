@@ -22,7 +22,7 @@ RUN XDG_CACHE_HOME=./.pnpm-cache pnpm install --frozen-lockfile --offline --stor
 COPY apps/mcc apps/mcc
 RUN pnpm --filter mcc run build
 
-FROM nginxinc/nginx-unprivileged:1.31.6-trixie@sha256:ce1317316e272062981736063d4a7eed7d80b0d2a53da1305d0752aa4aee7a48
+FROM nginxinc/nginx-unprivileged:1.31.6-trixie@sha256:1d26a516fb93b18f9c0214dc9c645054486e516f13ff09ef63d5bd5c622278a2
 COPY apps/mcc/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/apps/mcc/dist /usr/share/nginx/html
 EXPOSE 8080
