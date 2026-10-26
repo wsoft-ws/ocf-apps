@@ -11,7 +11,11 @@ import {
   useReservation,
   useUpdateReservation,
 } from "@/api/hooks";
-import { type Reservation } from "@/api/types";
+import {
+  RESERVATION_STATES,
+  RESERVATION_STATE_LABELS,
+  type Reservation,
+} from "@/api/types";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -67,7 +71,21 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
   return (
     <div className="max-w-2xl space-y-8">
       <div className="max-w-md space-y-4">
-        <h1 className="text-xl font-semibold">MISSION#{reservationId}</h1>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-xl font-semibold">MISSION#{reservationId}</h1>
+          <select
+            className="h-9 rounded-md border bg-background px-3 text-sm"
+            value={reservation.state}
+            disabled={updateMutation.isPending}
+            onChange={(e) => updateMutation.mutate({ state: e.target.value })}
+          >
+            {RESERVATION_STATES.map((state) => (
+              <option key={state} value={state}>
+                {RESERVATION_STATE_LABELS[state]}
+              </option>
+            ))}
+          </select>
+        </div>
         <p className="text-sm text-muted-foreground">
           作成日時: {formatDateTime(reservation.issued_at)}
         </p>
