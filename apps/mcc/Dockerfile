@@ -8,6 +8,10 @@
 FROM node:24.22.1-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable
+# `pnpm fetch`で温めたキャッシュのメタデータはレジストリURLに紐づく。ワークフロー側は
+# npm.flatt.techを向けてfetchしているため、--offlineインストールでも同じレジストリを
+# 設定してキャッシュキーを合わせる(認証は不要なのでトークンはイメージに含めない)。
+RUN npm config set registry https://npm.flatt.tech/
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY apps/geofront/package.json apps/geofront/package.json
 COPY apps/mcc/package.json apps/mcc/package.json
