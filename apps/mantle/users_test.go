@@ -256,6 +256,23 @@ func TestUserReservation(t *testing.T) {
 	if got.ID != soon {
 		t.Fatalf("expected the upcoming team %d (not %d or %d), got %d", soon, later, past, got.ID)
 	}
+
+	// キャンセルされたチームは、時刻が一番早くても選ばない(クルーの割り当ては残ったまま)
+	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", soon), map[string]any{"state": "cancelled"})
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/reservation", u.ID), nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if got.ID != later {
+		t.Fatalf("expected the replacement team %d after %d was cancelled, got %d", later, soon, got.ID)
+	}
+
+	// 全部キャンセルなら、どのチームにも入っていないのと同じ404
+	for _, id := range []int64{past, later} {
+		doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", id), map[string]any{"state": "cancelled"})
+	}
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/reservation", u.ID), nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("all teams cancelled: expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
 }
 
 func TestFriendCodeLookup(t *testing.T) {

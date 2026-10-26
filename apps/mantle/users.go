@@ -337,8 +337,9 @@ func (s *server) queryRanking(ctx context.Context, sql string, args ...any) ([]R
 }
 
 // getUserReservation はユーザーがクルーとして入っているチーム(予約)を、
-// GET /api/reservations/{id} と同じ形で返す。複数のチームに入っている場合は、
-// これから来る(または来場中の)チームのうち一番早いもの、なければ直近のものを選ぶ。
+// GET /api/reservations/{id} と同じ形で返す。キャンセルされたチームは対象外。
+// 複数のチームに入っている場合は、これから来る(または来場中の)チームのうち
+// 一番早いもの、なければ直近のものを選ぶ。
 func (s *server) getUserReservation(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -349,7 +350,7 @@ func (s *server) getUserReservation(w http.ResponseWriter, r *http.Request) {
 	err := s.db.QueryRow(r.Context(),
 		`SELECT r.id FROM reservations r
 		 JOIN attendees a ON a.reservation_id = r.id
-		 WHERE a.user_id = $1
+		 WHERE a.user_id = $1 AND r.state != 'cancelled'
 		 ORDER BY (r.visit_at < now() - interval '2 hours'),
 		          CASE WHEN r.visit_at >= now() - interval '2 hours' THEN r.visit_at END ASC,
 		          r.visit_at DESC
