@@ -42,7 +42,7 @@ export function WelcomeScreen() {
         <div className="ticket-actions">
           {team && waiting && <OpenCountdown team={team} now={now} verb="受付" />}
           <Link to="/blast" className="primary-button">
-            {waiting ? "先に Pod設定をする ▶" : "業務を開始する ▶"}
+            {waiting ? "先に Pod設定をする ▶︎" : "業務を開始する ▶︎"}
           </Link>
         </div>
       </AppWindow>

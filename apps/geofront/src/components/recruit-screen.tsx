@@ -55,7 +55,7 @@ export function RecruitScreen() {
           className="primary-button primary-button--end"
           onClick={() => void navigate({ to: "/blast" })}
         >
-          このまま進む ▶
+          このまま進む ▶︎
         </button>
       </AppWindow>
     </Screen>

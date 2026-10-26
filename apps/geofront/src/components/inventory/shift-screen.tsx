@@ -51,7 +51,7 @@ export function ShiftScreen() {
             </>
           ) : (
             <Link to="/mistery" className="primary-button">
-              端末をひらく ▶
+              端末をひらく ▶︎
             </Link>
           )}
         </div>
