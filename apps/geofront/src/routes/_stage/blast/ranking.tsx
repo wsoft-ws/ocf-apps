@@ -9,10 +9,5 @@ export const Route = createFileRoute("/_stage/blast/ranking")({
     const view = VIEWS.find((v) => v === search.view);
     return view && view !== "all" ? { view } : {};
   },
-  component: RankingRoute,
+  component: RankingScreen,
 });
-
-function RankingRoute() {
-  const { view = "all" } = Route.useSearch();
-  return <RankingScreen view={view} />;
-}

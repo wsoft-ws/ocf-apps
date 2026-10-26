@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, getRouteApi, useNavigate } from "@tanstack/react-router";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import { podIconAt } from "../../data/pod-icons";
@@ -35,7 +35,10 @@ type AddStep =
   | { step: "done"; owner: FriendCodeOwner };
 
 /** ランキング.app。全体(上位15人+自分の周囲15人)・知り合い・デイリーを切り替える。表示中のタブはURLの?view=に持つ */
-export function RankingScreen({ view }: { view: RankingView }) {
+const routeApi = getRouteApi("/_stage/blast/ranking");
+
+export function RankingScreen() {
+  const { view = "all" } = routeApi.useSearch();
   const navigate = useNavigate();
   const [settings] = usePodSettings();
   const [myId, setMyId] = useState<number | null>(null);
