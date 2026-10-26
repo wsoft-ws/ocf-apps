@@ -22,7 +22,17 @@ type Reservation struct {
 	VisitAt   time.Time  `json:"visit_at"`
 	IssuedAt  time.Time  `json:"issued_at"`
 	Issuer    string     `json:"issuer"`
+	State     string     `json:"state"`
 	Attendees []Attendee `json:"attendees,omitempty"`
+}
+
+func validReservationState(state string) bool {
+	switch state {
+	case "ready", "playing", "completed", "cancelled":
+		return true
+	default:
+		return false
+	}
 }
 
 type Attendee struct {
@@ -76,11 +86,11 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 
 	row := s.db.QueryRow(r.Context(),
 		`INSERT INTO reservations (visit_at, issuer) VALUES ($1, $2)
-		 RETURNING id, visit_at, issued_at, issuer`,
+		 RETURNING id, visit_at, issued_at, issuer, state`,
 		in.VisitAt, in.Issuer)
 
 	var out Reservation
-	if err := row.Scan(&out.ID, &out.VisitAt, &out.IssuedAt, &out.Issuer); err != nil {
+	if err := row.Scan(&out.ID, &out.VisitAt, &out.IssuedAt, &out.Issuer, &out.State); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to create reservation")
 		return
 	}
@@ -90,7 +100,7 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(r.Context(),
-		`SELECT id, visit_at, issued_at, issuer FROM reservations ORDER BY id`)
+		`SELECT id, visit_at, issued_at, issuer, state FROM reservations ORDER BY id`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list reservations")
 		return
@@ -100,7 +110,7 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	reservations := []Reservation{}
 	for rows.Next() {
 		var res Reservation
-		if err := rows.Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer); err != nil {
+		if err := rows.Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer, &res.State); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to list reservations")
 			return
 		}
@@ -118,8 +128,8 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 
 	var res Reservation
 	err := s.db.QueryRow(r.Context(),
-		`SELECT id, visit_at, issued_at, issuer FROM reservations WHERE id = $1`, id).
-		Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer)
+		`SELECT id, visit_at, issued_at, issuer, state FROM reservations WHERE id = $1`, id).
+		Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer, &res.State)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "reservation not found")
 		return
@@ -170,9 +180,14 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		VisitAt *time.Time `json:"visit_at"`
 		Issuer  *string    `json:"issuer"`
+		State   *string    `json:"state"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if in.State != nil && !validReservationState(*in.State) {
+		writeError(w, http.StatusBadRequest, "state must be one of ready, playing, completed, cancelled")
 		return
 	}
 
@@ -180,11 +195,12 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	err := s.db.QueryRow(r.Context(),
 		`UPDATE reservations SET
 		   visit_at = COALESCE($1, visit_at),
-		   issuer = COALESCE($2, issuer)
-		 WHERE id = $3
-		 RETURNING id, visit_at, issued_at, issuer`,
-		in.VisitAt, in.Issuer, id).
-		Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer)
+		   issuer = COALESCE($2, issuer),
+		   state = COALESCE($3, state)
+		 WHERE id = $4
+		 RETURNING id, visit_at, issued_at, issuer, state`,
+		in.VisitAt, in.Issuer, in.State, id).
+		Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer, &res.State)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "reservation not found")
 		return

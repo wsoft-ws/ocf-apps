@@ -49,3 +49,7 @@ FROM attendees a1
 JOIN attendees a2 ON a1.reservation_id = a2.reservation_id AND a1.user_id != a2.user_id
 WHERE a1.user_id IS NOT NULL AND a2.user_id IS NOT NULL
 ON CONFLICT DO NOTHING;
+
+-- state: チーム(予約)の進行状況。
+ALTER TABLE reservations ADD COLUMN IF NOT EXISTS state TEXT NOT NULL DEFAULT 'ready'
+    CHECK (state IN ('ready', 'playing', 'completed', 'cancelled'));
