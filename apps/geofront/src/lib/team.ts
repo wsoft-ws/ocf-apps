@@ -1,0 +1,86 @@
+import { useEffect, useState } from "react";
+
+import { ensureUser, fetchMyReservation } from "./current-user";
+
+/** 集合時間の何分前から受付(謎解き側は端末の利用)を始めるか */
+const OPEN_BEFORE_MS = 10 * 60 * 1000;
+
+export type Team = {
+  /** 画面に出すグループ名(チームIDから作る) */
+  label: string;
+  people: number;
+  meetAt: Date;
+  issuedAt: Date;
+  /** 受付が始まる時刻 */
+  opensAt: Date;
+};
+
+export type TeamState = { status: "loading" } | { status: "none" } | { status: "failed" } | { status: "ready"; team: Team };
+
+/** 自分のチーム(予約)。採用通知・勤務予定・Pod設定の受付前表示で使う */
+export function useMyTeam(): TeamState {
+  const [state, setState] = useState<TeamState>({ status: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    void ensureUser()
+      .then((user) => fetchMyReservation(user.id))
+      .then(
+        (reservation) => {
+          if (cancelled) return;
+          if (!reservation) {
+            setState({ status: "none" });
+            return;
+          }
+          const meetAt = new Date(reservation.visit_at);
+          setState({
+            status: "ready",
+            team: {
+              label: `G-${String(reservation.id).padStart(3, "0")}`,
+              people: reservation.attendees?.length ?? 0,
+              meetAt,
+              issuedAt: new Date(reservation.issued_at),
+              opensAt: new Date(meetAt.getTime() - OPEN_BEFORE_MS),
+            },
+          });
+        },
+        () => {
+          if (!cancelled) setState({ status: "failed" });
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return state;
+}
+
+/** 1秒ごとに更新される現在時刻。カウントダウン用 */
+export function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
+}
+
+/** 受付開始前か */
+export function isWaiting(team: Team, now: Date) {
+  return now < team.opensAt;
+}
+
+export function formatClock(date: Date) {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/** 残り時間を「32:15」(1時間以上なら「1:02:15」)の形にする */
+export function formatCountdown(until: Date, now: Date) {
+  const total = Math.max(0, Math.ceil((until.getTime() - now.getTime()) / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const mmss = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return h > 0 ? `${h}:${mmss}` : mmss;
+}

@@ -28,7 +28,7 @@ function RecruitRoute() {
       try {
         const user = await ensureUser();
         await linkAttendee(id, user.id);
-        void navigate({ to: "/blast" });
+        void navigate({ to: "/blast/ticket" });
       } catch {
         setFailed(true);
       }

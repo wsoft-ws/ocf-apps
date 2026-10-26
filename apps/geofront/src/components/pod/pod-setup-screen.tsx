@@ -1,9 +1,12 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { POD_ICONS, isPodIconUnlocked, podIconAt, podIconIndex, type PodIconId } from "../../data/pod-icons";
 import { usePodSettings, type WarheadId } from "../../data/pod-settings";
 import { ensureUser, rememberUser, updateNickname, updatePodSettings } from "../../lib/current-user";
+import { formatClock, formatCountdown, isWaiting, useMyTeam, useNow } from "../../lib/team";
 import { AppTabs, AppWindow } from "../app-window";
+import { ClockIcon, TicketIcon } from "../booking-ticket";
 import { POD_TABS } from "../tabs";
 import { DeptChip, Screen, ScreenBar } from "../screen";
 import { LockIcon, PodIcon } from "./pod-icon";
@@ -26,6 +29,11 @@ export function PodSetupScreen() {
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("loading");
   const [nicknameError, setNicknameError] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const teamState = useMyTeam();
+  const now = useNow();
+  const team = teamState.status === "ready" ? teamState.team : null;
+  // 受付(集合時間の10分前)まではPodが割り当てられていない
+  const waiting = team !== null && isWaiting(team, now);
   const nicknameRequest = useRef(0);
   const nicknameUpdateQueue = useRef(Promise.resolve());
 
@@ -108,12 +116,35 @@ export function PodSetupScreen() {
       head={
         <>
           <ScreenBar />
-          <h1 className="screen-title">Pod No.16</h1>
-          <DeptChip />
+          <h1 className="screen-title">
+            Pod {waiting ? <span className="screen-title__sub">未割当</span> : "No.16"}
+          </h1>
+          <span className="chip-row">
+            <DeptChip />
+            {team && (
+              <Link to="/blast/ticket" className="head-chip">
+                <TicketIcon />
+                採用通知
+              </Link>
+            )}
+          </span>
         </>
       }
     >
       <AppWindow title="Pod設定.app">
+        {team && waiting && (
+          <Link to="/blast/ticket" className="wait-card">
+            <ClockIcon />
+            <span className="wait-card__text">
+              <span className="wait-card__title">受付前・集合 {formatClock(team.meetAt)}</span>
+              <span className="wait-card__note">受付で採用通知を見せると Pod が割り当てられます</span>
+            </span>
+            <span className="wait-card__left">
+              <span className="wait-card__caption">受付まで</span>
+              <span className="wait-card__value">{formatCountdown(team.opensAt, now)}</span>
+            </span>
+          </Link>
+        )}
         <div className="pod-profile">
           <div className="pod-icon-field">
             <span className="field-label" aria-hidden="true">
@@ -201,6 +232,7 @@ export function PodSetupScreen() {
             </button>
           ))}
         </div>
+        {waiting && <span className="hint hint--center">受付で Pod が割り当てられたら、この装備で出撃します</span>}
       </AppWindow>
       <AppTabs label="Pod設定" tabs={POD_TABS} />
     </Screen>

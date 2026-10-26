@@ -217,3 +217,37 @@ export async function addAcquaintance(id: number, code: string): Promise<void> {
   if (res.status === 400) throw new SelfAcquaintanceError("cannot add yourself");
   if (!res.ok) throw new Error("failed to add acquaintance");
 }
+
+export type Reservation = {
+  id: number;
+  visit_at: string;
+  issued_at: string;
+  state: string;
+  attendees?: { id: number }[];
+};
+
+/** 自分がクルーとして入っているチーム(予約)。どのチームにも入っていなければnull */
+export async function fetchMyReservation(userId: number): Promise<Reservation | null> {
+  const res = await fetch(`/api/users/${userId}/reservation`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("failed to fetch reservation");
+  return (await res.json()) as Reservation;
+}
+
+export type FriendCodeOwner = {
+  id: number;
+  nickname: string;
+  high_score: string;
+  icon: number;
+  friend_code: string;
+  /** 全体ランキングの順位。未掲載ならnull */
+  rank: number | null;
+};
+
+/** 知り合いコードの持ち主を調べる(追加前の確認用)。見つからなければAcquaintanceNotFoundErrorを投げる */
+export async function lookupFriendCode(code: string): Promise<FriendCodeOwner> {
+  const res = await fetch(`/api/friend-codes/${encodeURIComponent(code)}`);
+  if (res.status === 404) throw new AcquaintanceNotFoundError("user not found");
+  if (!res.ok) throw new Error("failed to look up friend code");
+  return (await res.json()) as FriendCodeOwner;
+}

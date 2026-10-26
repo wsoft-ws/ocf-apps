@@ -215,6 +215,7 @@ input {
   --head-ink: var(--orbit-light);
   --chip: var(--orbit-accent);
   --cta: var(--orbit-warm);
+  --wait-bg: #e9ecf4;
 }
 
 .stage[data-side="ground"] {
@@ -226,6 +227,7 @@ input {
   --head-ink: var(--ground-ink);
   --chip: var(--ground-accent);
   --cta: #f2c2a0;
+  --wait-bg: #f1eae2;
 }
 
 /* Screenの要素はそれぞれ.stageを基準に絶対配置するので、ラッパー自体は箱を作らない */
@@ -467,6 +469,43 @@ input {
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
+}
+
+/* 部署チップの横に並べる、採用通知・勤務予定へのリンク */
+.chip-row {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.chip-row .dept-chip {
+  margin-top: 0;
+}
+
+.head-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 11px 0 9px;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.stage[data-side="ground"] .head-chip {
+  background: #e9dccf;
+}
+
+.screen-title__sub {
+  font-size: 22px;
+  font-weight: 300;
+  opacity: 0.75;
 }
 
 .dept-chip--small {
@@ -969,6 +1008,178 @@ input {
   background: #ffffff;
 }
 
+.sheet__apply:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sheet__apply.sheet__apply--wide {
+  align-self: stretch;
+  flex: none;
+}
+
+/* 知り合い追加.app */
+.add-friend {
+  gap: 14px;
+  padding-top: 16px;
+}
+
+.add-friend__intro {
+  gap: 4px;
+}
+
+.add-friend__title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.add-friend__lead {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* 4マスのコード入力。本物のinputは透明にして上に重ねる */
+.code-boxes {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.code-boxes__box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 60px;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  background: #ffffff;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 500;
+}
+
+.code-boxes:focus-within .code-boxes__box[data-active="true"] {
+  box-shadow: inset 0 0 0 3px var(--orbit-accent);
+}
+
+.code-boxes__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  opacity: 0;
+}
+
+.add-friend__mine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 2px dashed var(--ink);
+  border-radius: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.add-friend__mine-code {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: var(--ink);
+}
+
+.friend-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.friend-card__icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  background: var(--orbit-bg);
+}
+
+.friend-card__text {
+  flex-grow: 1;
+  gap: 2px;
+}
+
+.friend-card__name {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.friend-card__rank {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.friend-card__rank b {
+  font-family: var(--font-display);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.friend-card__code {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.add-friend--done {
+  align-items: center;
+  padding-top: 20px;
+  text-align: center;
+}
+
+.add-friend__done-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border: 2.5px solid var(--ink);
+  border-radius: 18px;
+  background: var(--orbit-bg);
+}
+
+.add-friend__done-check {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--orbit-warm);
+  color: var(--ink);
+}
+
 .sheet__apply {
   flex: 2 1 0;
   background: var(--orbit-warm);
@@ -1145,6 +1356,21 @@ input {
   padding: 16px 18px;
 }
 
+.ticket__time-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.ticket__badge {
+  padding: 1px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--wait-bg);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .ticket__time {
   font-family: var(--font-display);
   font-size: 56px;
@@ -1166,6 +1392,104 @@ input {
 
 .ticket__issued {
   font-family: var(--font-display);
+}
+
+/* 予約確認の一番下(カウントダウンとボタン) */
+.ticket-actions {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.open-countdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  border: 2px dashed var(--ink);
+  border-radius: 14px;
+}
+
+.open-countdown__text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.open-countdown__left,
+.wait-card__left {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+}
+
+.open-countdown__caption,
+.wait-card__caption {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.open-countdown__value {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.primary-button--locked {
+  gap: 8px;
+  border: 2.5px dashed #a8968a;
+  background: var(--wait-bg);
+  color: #a8968a;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Pod設定の受付前カード */
+.wait-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 2px dashed var(--ink);
+  border-radius: 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.wait-card > svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.wait-card__text {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+}
+
+.wait-card__title {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wait-card__note {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.wait-card__value {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
 }
 
 /* ---------- ミッション.app ---------- */
@@ -1336,6 +1660,10 @@ input {
   font-family: var(--font-display);
   font-size: 13px;
   font-weight: 600;
+}
+
+.podium__step[aria-current="true"] {
+  background: var(--orbit-warm);
 }
 
 .podium__step[data-place="1"] .podium__badge {
@@ -1520,18 +1848,13 @@ input {
 
 .friend-code {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 10px;
   padding: 10px 12px;
   border: 2px dashed var(--ink);
   border-radius: 14px;
 }
 
-.friend-code__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 
 .friend-code__mine {
   flex-grow: 1;
@@ -1563,27 +1886,9 @@ input {
   cursor: pointer;
 }
 
-.friend-code__form {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
-.friend-code__inputs {
-  display: flex;
-  gap: 8px;
-}
 
-.friend-code__input {
-  flex-grow: 1;
-  font-family: var(--font-display);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
 
-.friend-code__inputs .go-button {
-  background: var(--orbit-warm);
-}
 
 /* ---------- コレクション.app ---------- */
 
