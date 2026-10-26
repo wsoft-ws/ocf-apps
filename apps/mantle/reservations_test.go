@@ -161,6 +161,21 @@ func TestReservationCRUD(t *testing.T) {
 		t.Fatalf("expected 1 attendee, got %d", len(withAttendee.Attendees))
 	}
 
+	// Assign pod
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", attendee.ID), map[string]any{
+		"pod_id": 5,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("assign pod: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var withPod Attendee
+	if err := json.Unmarshal(rec.Body.Bytes(), &withPod); err != nil {
+		t.Fatalf("decode assign pod response: %v", err)
+	}
+	if withPod.PodID == nil || *withPod.PodID != 5 {
+		t.Fatalf("unexpected attendee after pod assignment: %+v", withPod)
+	}
+
 	// Delete attendee
 	rec = doJSON(t, mux, http.MethodDelete, fmt.Sprintf("/api/attendees/%d", attendee.ID), nil)
 	if rec.Code != http.StatusNoContent {

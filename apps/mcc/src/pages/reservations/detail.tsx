@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 
 import {
   useAddAttendee,
+  useAssignAttendeePod,
   useAssignAttendeeUser,
   useDeleteAttendee,
   useDeleteReservation,
@@ -60,6 +61,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
   const addAttendeeMutation = useAddAttendee(reservationId);
   const deleteAttendeeMutation = useDeleteAttendee(reservationId);
   const assignUserMutation = useAssignAttendeeUser(reservationId);
+  const assignPodMutation = useAssignAttendeePod(reservationId);
   const issueRecruitmentNoticeMutation = useIssueRecruitmentNotice();
 
   return (
@@ -132,6 +134,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
               <TableRow>
                 <TableHead>ID</TableHead>
                 <TableHead>ユーザー</TableHead>
+                <TableHead>Pod</TableHead>
                 <TableHead className="w-0" />
               </TableRow>
             </TableHeader>
@@ -152,6 +155,18 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                           pending={assignUserMutation.isPending}
                           onAssign={(userId) =>
                             assignUserMutation.mutate({ attendeeId: a.id, userId })
+                          }
+                        />
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1">
+                        {a.pod_id != null && <span>#{a.pod_id}</span>}
+                        <AssignPodForm
+                          assigned={a.pod_id != null}
+                          pending={assignPodMutation.isPending}
+                          onAssign={(podId) =>
+                            assignPodMutation.mutate({ attendeeId: a.id, podId })
                           }
                         />
                       </div>
@@ -185,7 +200,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-muted-foreground">
+                  <TableCell colSpan={4} className="text-muted-foreground">
                     クルーはまだいません。
                   </TableCell>
                 </TableRow>
@@ -234,6 +249,40 @@ function AssignUserForm({
         required
         value={userId}
         onChange={(e) => setUserId(e.target.value)}
+      />
+      <Button type="submit" variant="outline" size="sm" disabled={pending}>
+        {assigned ? "変更" : "割り当て"}
+      </Button>
+    </form>
+  );
+}
+
+function AssignPodForm({
+  assigned,
+  pending,
+  onAssign,
+}: {
+  assigned: boolean;
+  pending: boolean;
+  onAssign: (podId: number) => void;
+}) {
+  const [podId, setPodId] = useState("");
+
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (podId) onAssign(Number(podId));
+      }}
+    >
+      <Input
+        type="number"
+        placeholder="Pod ID"
+        className="h-8 w-28"
+        required
+        value={podId}
+        onChange={(e) => setPodId(e.target.value)}
       />
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         {assigned ? "変更" : "割り当て"}
