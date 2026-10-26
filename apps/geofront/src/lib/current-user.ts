@@ -8,6 +8,8 @@ export type CurrentUser = {
   nickname: string;
   ranked?: boolean;
   warhead?: number;
+  icon?: number;
+  friend_code?: string;
   high_score?: string;
 };
 
@@ -167,53 +169,90 @@ export async function updateNickname(id: number, nickname: string): Promise<Curr
   return (await res.json()) as CurrentUser;
 }
 
-/** ランキング掲載可否と特殊弾頭の種類(0~3)をmantleへ保存する */
-export async function updatePodSettings(id: number, input: { ranked?: boolean; warhead?: number }): Promise<void> {
+/**
+ * ランキング掲載可否・特殊弾頭の種類(0~3)・Podアイコン(0~9)をmantleへ保存する。
+ * 保存できたらlocalStorageのユーザーも更新する(古いままだと、次にPod設定を開いたとき
+ * ensureUser()が返すキャッシュで選んだ値が巻き戻ってしまう)。
+ */
+export async function updatePodSettings(
+  id: number,
+  input: { ranked?: boolean; warhead?: number; icon?: number },
+): Promise<void> {
   const res = await fetch(`/api/users/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new Error("failed to update pod settings");
+  setStoredUser((await res.json()) as CurrentUser);
 }
 
-export type RankingEntry = { rank: number; id: number; nickname: string; high_score: string };
-export type Ranking = { top: RankingEntry[]; nearby: RankingEntry[]; friends: RankingEntry[] };
+export type RankingEntry = {
+  rank: number;
+  id: number;
+  nickname: string;
+  high_score: string;
+  icon?: number;
+  /** friendsでのみ付く。自分と同じチームのクルーならtrue */
+  same_team?: boolean;
+};
+export type Ranking = { top: RankingEntry[]; nearby: RankingEntry[]; friends: RankingEntry[]; total: number | null };
 
-/** ランキング掲載ユーザーのハイスコア上位15人、自分の周囲15人、自分と知り合い全員をmantleから取得する */
+/** ランキング掲載ユーザーのハイスコア上位15人、自分の周囲15人、自分と知り合い全員、掲載人数をmantleから取得する */
 export async function fetchRanking(id: number): Promise<Ranking> {
   const res = await fetch(`/api/users/${id}/ranking`);
   if (!res.ok) throw new Error("failed to fetch ranking");
   const r = (await res.json()) as Partial<Ranking>;
   // ロールアウト中はgeofrontとmantleのバージョンがずれることがあり、古いmantleの
-  // レスポンスにはfriendsが含まれないため、欠けていれば空配列として扱う。
-  return { top: r.top ?? [], nearby: r.nearby ?? [], friends: r.friends ?? [] };
-}
-
-export type AcquaintanceCandidate = { id: number; nickname: string; high_score: string };
-
-/** 他の人が同名で複数いる場合に候補一覧を返すエラー */
-export class AmbiguousAcquaintanceError extends Error {
-  candidates: AcquaintanceCandidate[];
-  constructor(candidates: AcquaintanceCandidate[]) {
-    super("multiple users match this name");
-    this.candidates = candidates;
-  }
+  // レスポンスにはfriendsやtotalが含まれないため、欠けていれば空として扱う。
+  return { top: r.top ?? [], nearby: r.nearby ?? [], friends: r.friends ?? [], total: r.total ?? null };
 }
 
 export class AcquaintanceNotFoundError extends Error {}
+export class SelfAcquaintanceError extends Error {}
 
-/** 名前(または候補選択時のID)を指定して知り合いを手動追加する。同名が複数いる場合はAmbiguousAcquaintanceErrorを、見つからない場合はAcquaintanceNotFoundErrorを投げる */
-export async function addAcquaintance(id: number, input: { nickname?: string; acquaintanceId?: number }): Promise<void> {
+/** 相手の知り合いコードを指定して知り合いを追加する。見つからなければAcquaintanceNotFoundError、自分のコードならSelfAcquaintanceErrorを投げる */
+export async function addAcquaintance(id: number, code: string): Promise<void> {
   const res = await fetch(`/api/users/${id}/acquaintances`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nickname: input.nickname, acquaintance_id: input.acquaintanceId }),
+    body: JSON.stringify({ code }),
   });
-  if (res.status === 409) {
-    const body = (await res.json()) as { candidates: AcquaintanceCandidate[] };
-    throw new AmbiguousAcquaintanceError(body.candidates);
-  }
   if (res.status === 404) throw new AcquaintanceNotFoundError("user not found");
+  if (res.status === 400) throw new SelfAcquaintanceError("cannot add yourself");
   if (!res.ok) throw new Error("failed to add acquaintance");
+}
+
+export type Reservation = {
+  id: number;
+  visit_at: string;
+  issued_at: string;
+  state: string;
+  attendees?: { id: number }[];
+};
+
+/** 自分がクルーとして入っているチーム(予約)。どのチームにも入っていなければnull */
+export async function fetchMyReservation(userId: number): Promise<Reservation | null> {
+  const res = await fetch(`/api/users/${userId}/reservation`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("failed to fetch reservation");
+  return (await res.json()) as Reservation;
+}
+
+export type FriendCodeOwner = {
+  id: number;
+  nickname: string;
+  high_score: string;
+  icon: number;
+  friend_code: string;
+  /** 全体ランキングの順位。未掲載ならnull */
+  rank: number | null;
+};
+
+/** 知り合いコードの持ち主を調べる(追加前の確認用)。見つからなければAcquaintanceNotFoundErrorを投げる */
+export async function lookupFriendCode(code: string): Promise<FriendCodeOwner> {
+  const res = await fetch(`/api/friend-codes/${encodeURIComponent(code)}`);
+  if (res.status === 404) throw new AcquaintanceNotFoundError("user not found");
+  if (!res.ok) throw new Error("failed to look up friend code");
+  return (await res.json()) as FriendCodeOwner;
 }

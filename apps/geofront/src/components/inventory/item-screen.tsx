@@ -1,6 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { Link, getRouteApi } from "@tanstack/react-router";
 
-import type { LedgerItem } from "../../data/inventory";
 import { AppTabs, AppWindow } from "../app-window";
 import { ArrowIcon, Screen } from "../screen";
 import { INVENTORY_TABS } from "../tabs";
@@ -8,7 +7,10 @@ import { EmptyPedestalArt } from "./ground-art";
 import { Stamp } from "./stamp";
 
 /** 台帳詳細。台帳からたどった品目の分類・管理番号・保管場所と、照合のきろく */
-export function ItemScreen({ item }: { item: LedgerItem & { detail: NonNullable<LedgerItem["detail"]> } }) {
+const routeApi = getRouteApi("/_stage/mistery/ledger/$itemNo");
+
+export function ItemScreen() {
+  const item = routeApi.useLoaderData();
   const { detail } = item;
   const facts = [
     { label: "分類コード", value: item.code },

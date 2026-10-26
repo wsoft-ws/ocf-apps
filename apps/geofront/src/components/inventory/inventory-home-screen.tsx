@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { CHECKED_TODAY, HIVE_MESSAGES, MISSING_COUNT, NOTICE, TODAY } from "../../data/inventory";
 import { AppTabs, AppWindow } from "../app-window";
+import { TicketIcon } from "../booking-ticket";
 import { INVENTORY_TABS } from "../tabs";
 import { DeptChip, Screen, ScreenBar } from "../screen";
 import { HiveAvatar } from "./hive-avatar";
@@ -20,7 +21,13 @@ export function InventoryHomeScreen() {
         <>
           <ScreenBar />
           <h1 className="screen-title">{TODAY}</h1>
-          <DeptChip />
+          <span className="chip-row">
+            <DeptChip />
+            <Link to="/mistery/shift" className="head-chip">
+              <TicketIcon />
+              勤務予定
+            </Link>
+          </span>
         </>
       }
     >

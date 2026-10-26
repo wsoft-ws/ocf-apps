@@ -9,10 +9,5 @@ export const Route = createFileRoute("/_stage/mistery/ledger/")({
     const filter = FILTERS.find((f) => f === search.filter);
     return filter && filter !== "all" ? { filter } : {};
   },
-  component: LedgerRoute,
+  component: LedgerScreen,
 });
-
-function LedgerRoute() {
-  const { filter = "all" } = Route.useSearch();
-  return <LedgerScreen filter={filter} />;
-}

@@ -6,11 +6,13 @@ TanStack Start(React 19 + Vite, Nitro/Vinxiなしのネイティブ構成)で作
 
 | パス | 画面 |
 | --- | --- |
-| `/blast/welcome` | 採用通知(求人票のQRから開く予約確認) |
+| `/recruit?id=クルーID` | 求人票のQRから開く。現在のユーザーをクルーに紐付けて採用通知へ進む |
+| `/blast/ticket` | 採用通知(自分のチームの集合時間など。集合時間の10分前までは受付前の表示) |
 | `/blast` | Pod設定(シューティング側のホーム) |
 | `/blast/mission` | ミッション |
 | `/blast/collection` | コレクション |
-| `/mistery/shift` | 本日の勤務予定(謎解き冊子のQRから開く予約確認) |
+| `/blast/ranking` | ランキング(`?view=friends`で知り合い、`?view=daily`でデイリー。デイリーは準備中) |
+| `/mistery/shift` | 本日の勤務予定(謎解き冊子のQRから開く予約確認。集合時間の10分前までは端末をひらけない) |
 | `/mistery` | 在庫管理端末(謎解き側のホーム) |
 | `/mistery/hive` | Hive(同僚の証言チャット) |
 | `/mistery/ledger` | 台帳(`?filter=missing`で現物なしに絞る) |

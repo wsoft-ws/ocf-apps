@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -73,8 +74,22 @@ func TestAcquaintances(t *testing.T) {
 		t.Fatalf("carol was never on a team with alice, should not be an acquaintance")
 	}
 
-	// 名前指定の手動追加は、追加した側から見た一方向のみ。
-	rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/users/%d/acquaintances", alice), map[string]any{"nickname": "carol"})
+	// 同じチームの知り合いにはsame_teamが付く
+	for _, f := range fetchFriends(alice) {
+		if f.ID == bob && !f.SameTeam {
+			t.Fatalf("expected bob to be marked as a teammate of alice, got %+v", f)
+		}
+	}
+
+	codeOf := func(userID int64) string {
+		rec := doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d", userID), nil)
+		var u User
+		_ = json.Unmarshal(rec.Body.Bytes(), &u)
+		return u.FriendCode
+	}
+
+	// 知り合いコードでの手動追加は、追加した側から見た一方向のみ。小文字でも通る。
+	rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/users/%d/acquaintances", alice), map[string]any{"code": strings.ToLower(codeOf(carol))})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("add acquaintance: expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -84,45 +99,22 @@ func TestAcquaintances(t *testing.T) {
 	if hasFriend(fetchFriends(carol), alice) {
 		t.Fatalf("manual add should not be bidirectional")
 	}
+	for _, f := range fetchFriends(alice) {
+		if f.ID == carol && f.SameTeam {
+			t.Fatalf("carol was added by code, should not be marked as a teammate: %+v", f)
+		}
+	}
 
-	// 存在しない名前は404
-	rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/users/%d/acquaintances", alice), map[string]any{"nickname": "nobody"})
+	// 存在しないコードは404
+	rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/users/%d/acquaintances", alice), map[string]any{"code": "????"})
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("add unknown acquaintance: expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	// 同名が複数いる場合は409で候補を返す。候補はhigh_scoreで区別できる必要がある
-	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", dave), map[string]any{"nickname": "carol", "high_score": "999"})
-	rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/users/%d/acquaintances", alice), map[string]any{"nickname": "carol"})
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("add ambiguous acquaintance: expected 409, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var conflict struct {
-		Candidates []struct {
-			ID        int64  `json:"id"`
-			Nickname  string `json:"nickname"`
-			HighScore string `json:"high_score"`
-		} `json:"candidates"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &conflict); err != nil {
-		t.Fatalf("decode conflict response: %v", err)
-	}
-	if len(conflict.Candidates) != 2 {
-		t.Fatalf("expected 2 candidates, got %+v", conflict.Candidates)
-	}
-	for _, c := range conflict.Candidates {
-		if c.ID == dave && c.HighScore != "999" {
-			t.Fatalf("expected dave's candidate to carry a distinguishing high_score, got %+v", c)
-		}
-	}
-
-	// acquaintance_idを直接指定すれば、同名でも一意に追加できる
-	rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/users/%d/acquaintances", alice), map[string]any{"acquaintance_id": dave})
-	if rec.Code != http.StatusNoContent {
-		t.Fatalf("add acquaintance by id: expected 204, got %d: %s", rec.Code, rec.Body.String())
-	}
-	if !hasFriend(fetchFriends(alice), dave) {
-		t.Fatalf("expected dave to be added as alice's acquaintance by id")
+	// 自分のコードは400
+	rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/users/%d/acquaintances", dave), map[string]any{"code": codeOf(dave)})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("add self: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -185,5 +177,41 @@ func TestAcquaintanceBackfillFromExistingTeams(t *testing.T) {
 	}
 	if after != 1 {
 		t.Fatalf("expected backfill to create the acquaintance row, got count %d", after)
+	}
+}
+
+// 知り合いコード導入前に登録していたユーザーにも、schema.sqlの再適用で重複しない
+// コードが払い出される。
+func TestFriendCodeBackfill(t *testing.T) {
+	s := testServer(t)
+	ctx := context.Background()
+
+	if _, err := s.db.Exec(ctx, `ALTER TABLE users ALTER COLUMN friend_code DROP NOT NULL`); err != nil {
+		t.Fatalf("relax friend_code: %v", err)
+	}
+	for _, name := range []string{"old-1", "old-2", "old-3"} {
+		if _, err := s.db.Exec(ctx, `INSERT INTO users (nickname, friend_code) VALUES ($1, NULL)`, name); err != nil {
+			t.Fatalf("insert legacy user: %v", err)
+		}
+	}
+
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		databaseURL = os.Getenv("DATABASE_URL")
+	}
+	db2, err := connectDB(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("reconnect (re-apply schema): %v", err)
+	}
+	defer db2.Close()
+
+	var missing, distinct, total int
+	if err := db2.QueryRow(ctx,
+		`SELECT count(*) FILTER (WHERE friend_code IS NULL), count(DISTINCT friend_code), count(*) FROM users`).
+		Scan(&missing, &distinct, &total); err != nil {
+		t.Fatalf("count friend codes: %v", err)
+	}
+	if missing != 0 || distinct != total {
+		t.Fatalf("expected every user to have a unique friend code, got missing=%d distinct=%d total=%d", missing, distinct, total)
 	}
 }

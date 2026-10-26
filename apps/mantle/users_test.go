@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestUserCRUDAndAssignment(t *testing.T) {
@@ -22,8 +24,11 @@ func TestUserCRUDAndAssignment(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode create response: %v", err)
 	}
-	if created.Nickname != "alice" || created.HighScore != 0 || !created.Ranked || created.Warhead != 0 {
+	if created.Nickname != "alice" || created.HighScore != 0 || !created.Ranked || created.Warhead != 0 || created.Icon != 0 {
 		t.Fatalf("unexpected created user: %+v", created)
+	}
+	if len(created.FriendCode) != 4 {
+		t.Fatalf("expected a 4-character friend code, got %q", created.FriendCode)
 	}
 
 	// List
@@ -55,6 +60,22 @@ func TestUserCRUDAndAssignment(t *testing.T) {
 	}
 	if updated.Nickname != "alice2" || updated.HighScore != 9223372036854775807 || updated.Ranked || updated.Warhead != 3 {
 		t.Fatalf("unexpected updated user: %+v", updated)
+	}
+
+	// Icon (0-9)
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", created.ID), map[string]any{"icon": 7})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update icon: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("decode update response: %v", err)
+	}
+	if updated.Icon != 7 || updated.FriendCode != created.FriendCode {
+		t.Fatalf("unexpected user after icon update: %+v", updated)
+	}
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", created.ID), map[string]any{"icon": 10})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid icon: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// Warhead must stay within 0-3
@@ -120,11 +141,13 @@ func TestRanking(t *testing.T) {
 	mux := s.routes()
 
 	// 20人登録し、ハイスコア降順の順位を作る。奇数IDは掲載除外(ranked=false)。
+	// アイコンは登録順に0〜9を割り当て、ランキングにも載ることを確かめる。
 	var ids []int64
 	for i := 0; i < 20; i++ {
 		rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{
 			"nickname":   fmt.Sprintf("user%d", i),
 			"high_score": fmt.Sprintf("%d", 1000-i),
+			"icon":       i % 10,
 		})
 		var u User
 		_ = json.Unmarshal(rec.Body.Bytes(), &u)
@@ -155,8 +178,11 @@ func TestRanking(t *testing.T) {
 	if len(ranking.Top) != 10 {
 		t.Fatalf("expected 10 ranked users in top, got %d", len(ranking.Top))
 	}
+	if ranking.Total != 10 {
+		t.Fatalf("expected total of 10 ranked users, got %d", ranking.Total)
+	}
 	for i, entry := range ranking.Top {
-		if entry.ID != rankedIDs[i] || entry.Rank != int64(i+1) {
+		if entry.ID != rankedIDs[i] || entry.Rank != int64(i+1) || entry.Icon != int16((i*2)%10) {
 			t.Fatalf("unexpected top[%d]: %+v", i, entry)
 		}
 	}
@@ -186,5 +212,100 @@ func TestRanking(t *testing.T) {
 	}
 	if len(ranking.Nearby) != 0 {
 		t.Fatalf("expected empty nearby for unranked user, got %+v", ranking.Nearby)
+	}
+}
+
+func TestUserReservation(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{"nickname": "crew"})
+	var u User
+	_ = json.Unmarshal(rec.Body.Bytes(), &u)
+
+	// まだどのチームにも入っていなければ404
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/reservation", u.ID), nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("no team: expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	join := func(visitAt time.Time) int64 {
+		rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{"visit_at": visitAt, "issuer": "staff"})
+		var res Reservation
+		_ = json.Unmarshal(rec.Body.Bytes(), &res)
+		rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/reservations/%d/attendees", res.ID), nil)
+		var a Attendee
+		_ = json.Unmarshal(rec.Body.Bytes(), &a)
+		doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", a.ID), map[string]any{"user_id": u.ID})
+		return res.ID
+	}
+
+	past := join(time.Now().Add(-48 * time.Hour))
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/reservation", u.ID), nil)
+	var got Reservation
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if rec.Code != http.StatusOK || got.ID != past || len(got.Attendees) != 1 {
+		t.Fatalf("expected the only (past) team with its attendees, got %d %+v", rec.Code, got)
+	}
+
+	// これから来るチームがあれば、そちらを優先する。遠い未来より近い未来が先
+	later := join(time.Now().Add(72 * time.Hour))
+	soon := join(time.Now().Add(30 * time.Minute))
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/reservation", u.ID), nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if got.ID != soon {
+		t.Fatalf("expected the upcoming team %d (not %d or %d), got %d", soon, later, past, got.ID)
+	}
+
+	// キャンセルされたチームは、時刻が一番早くても選ばない(クルーの割り当ては残ったまま)
+	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", soon), map[string]any{"state": "cancelled"})
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/reservation", u.ID), nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if got.ID != later {
+		t.Fatalf("expected the replacement team %d after %d was cancelled, got %d", later, soon, got.ID)
+	}
+
+	// 全部キャンセルなら、どのチームにも入っていないのと同じ404
+	for _, id := range []int64{past, later} {
+		doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", id), map[string]any{"state": "cancelled"})
+	}
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/reservation", u.ID), nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("all teams cancelled: expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestFriendCodeLookup(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{"nickname": "top", "high_score": "500", "icon": 3})
+	var top User
+	_ = json.Unmarshal(rec.Body.Bytes(), &top)
+	rec = doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{"nickname": "hidden", "high_score": "900", "ranked": false})
+	var hidden User
+	_ = json.Unmarshal(rec.Body.Bytes(), &hidden)
+
+	var owner FriendCodeOwner
+	rec = doJSON(t, mux, http.MethodGet, "/api/friend-codes/"+strings.ToLower(top.FriendCode), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("lookup: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &owner)
+	if owner.ID != top.ID || owner.Icon != 3 || owner.Rank == nil || *owner.Rank != 1 {
+		t.Fatalf("unexpected owner: %+v", owner)
+	}
+
+	// 未掲載のユーザーはrankがnull
+	rec = doJSON(t, mux, http.MethodGet, "/api/friend-codes/"+hidden.FriendCode, nil)
+	owner = FriendCodeOwner{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &owner)
+	if owner.ID != hidden.ID || owner.Rank != nil {
+		t.Fatalf("expected an unranked owner without rank, got %+v", owner)
+	}
+
+	rec = doJSON(t, mux, http.MethodGet, "/api/friend-codes/????", nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown code: expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
