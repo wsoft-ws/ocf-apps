@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.0.12](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.11...v0.0.12) - 2026-10-26
+
+- fix: geofrontでスクロール領域外のドラッグで画面全体が動くのを防ぐ by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/138
+- chore(deps): update dependency oxlint to v1.89.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/141
+- fix: geofrontチケットの「グループ」「集合時間」表示を修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/142
+- fix: geofrontでcaught errorもBugsinkに送信する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/143
+- chore(deps): update dependency @tanstack/react-query to v5.104.5 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/140
+
 ## [v0.0.11](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.10...v0.0.11) - 2026-10-26
 
 - mantle: チーム(予約)にstateを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/130
