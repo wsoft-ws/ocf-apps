@@ -32,7 +32,7 @@ TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=
 | POST   | `/api/reservations`                | 予約作成 `{visit_at, issuer}`      |
 | GET    | `/api/reservations`                | 予約一覧                           |
 | GET    | `/api/reservations/{id}`           | 予約詳細(予約者一覧を含む)        |
-| PATCH  | `/api/reservations/{id}`           | 予約更新 `{visit_at?, issuer?}`    |
+| PATCH  | `/api/reservations/{id}`           | 予約更新 `{visit_at?, issuer?, state?}` |
 | DELETE | `/api/reservations/{id}`           | 予約削除(予約者も連動削除)        |
 | POST   | `/api/reservations/{id}/attendees` | 予約者を1件追加                    |
 | PATCH  | `/api/attendees/{id}`              | 予約者にユーザーを割り当て `{user_id}` |
@@ -49,3 +49,5 @@ TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=
 ユーザーには登録時に4文字の知り合いコード(`friend_code`)が払い出される。`warhead`(特殊弾頭)は0〜3、`icon`(ランキングに出すPodアイコン)は0〜9。
 
 ユーザーは複数のチーム(予約)のクルーに割り当てられるが、同じチーム内で同じユーザーを複数のクルーに割り当てることはできない(`attendees (reservation_id, user_id)` のユニーク制約)。
+
+`state`(チームの進行状況)は `ready`(デフォルト) / `playing` / `completed` / `cancelled` のいずれか。

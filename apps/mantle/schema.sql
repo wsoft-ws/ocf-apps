@@ -77,3 +77,7 @@ END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS users_friend_code_key ON users (friend_code);
 ALTER TABLE users ALTER COLUMN friend_code SET DEFAULT random_friend_code();
 ALTER TABLE users ALTER COLUMN friend_code SET NOT NULL;
+
+-- state: チーム(予約)の進行状況。
+ALTER TABLE reservations ADD COLUMN IF NOT EXISTS state TEXT NOT NULL DEFAULT 'ready'
+    CHECK (state IN ('ready', 'playing', 'completed', 'cancelled'));

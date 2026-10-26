@@ -1,5 +1,72 @@
 # Changelog
 
+## [v0.0.10](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.9...v0.0.10) - 2026-10-26
+
+- fix(geofront): 遷移時に画面外余白とtheme-colorの色が連動していない問題を修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/72
+- fix(geofront): Pod設定.appの装填ボタンとコード表記を削除する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/74
+- feat(mantle): attendeesにnicknameカラムを追加する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/75
+- chore(renovate): minimumReleaseAgeを7日にし自動マージを有効化する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/78
+- chore(deps): update dependency @vitejs/plugin-react to v6.1.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/56
+- chore(deps): update pnpm to v12.10.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/65
+- chore(deps): update dependency knip to v6.40.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/63
+- chore(deps): update dependency shadcn to v4.21.4 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/59
+- chore(deps): update dependency oxlint to v1.87.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/57
+- chore(deps): update dependency vite to v8.3.3 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/61
+- chore(deps): update postgres docker tag to v18 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/58
+- chore(deps): update dependency lucide-react to v1.53.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/66
+- chore(deps): update dependency vite to v8.3.4 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/79
+- chore(deps): update dependency baseline-browser-mapping to v2.11.28 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/76
+- chore(deps): update dependency @base-ui/react to v1.9.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/77
+- chore(deps): update dependency knip to v6.41.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/80
+- chore(deps): update dependency @types/node to v24.19.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/83
+- chore(deps): update dependency lucide-react to v1.54.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/81
+- chore(deps): update tanstack-router monorepo by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/84
+- chore(deps): update dependency lucide-react to v1.55.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/85
+- chore(deps): update pnpm to v12.12.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/82
+- chore(deps): update pnpm to v12.12.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/86
+- chore(deps): update dependency zod to v4.6.6 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/87
+- chore(deps): update dependency @tanstack/react-query to v5.104.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/88
+- 予約あたりのクルー登録人数を3人までに制限 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/92
+- クルーのIDをチームID*10+チーム内連番(1~3)にする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/95
+- chore(deps): update tanstack-router monorepo by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/91
+- chore(deps): update actions/create-github-app-token action to v3.3.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/93
+- chore(deps): update dependency lucide-react to v1.56.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/94
+- chore(deps): update dependency zod to v4.6.7 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/90
+- ユーザー概念を追加し、クルーへの割り当てをMCCから可能にする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/96
+- chore(deps): update pnpm to v12.13.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/98
+- chore(deps): update dependency oxlint to v1.88.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/97
+- chore(deps): update node.js to v24.22.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/99
+- chore(deps): update dependency lucide-react to v1.57.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/100
+- feat(geofront): split mystery/shooting screens into /mistery and /blast routes by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/101
+- chore(deps): update terraform vault to v5.13.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/102
+- feat(geofront): 全体像デザインの残り画面を実装する by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/104
+- feat(geofront): 初回アクセス時にmantleへユーザー登録、/blastでニックネーム変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/103
+- chore(deps): update dependency @tanstack/router-cli to v1.167.44 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/106
+- chore(deps): update dependency shadcn to v4.21.5 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/105
+- chore(deps): update react monorepo to v19.3.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/107
+- feat(geofront): 全体像デザインの修正をコレクション・台帳・見取り図に反映する by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/108
+- feat(blast): ランキング掲載可否と特殊弾頭をmantleに保存 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/109
+- feat(geofront): /recruitアクセスで現在のユーザーをクルーIDに紐付ける by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/110
+- chore: GoとNodeのバージョンを更新 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/111
+- fix(geofront): /recruit成功時は/blastへ直行、失敗時はエラー画面を挟む by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/112
+- feat(geofront): ミッション画面にハイスコアを表示する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/113
+- feat(blast): ランキング画面を追加する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/114
+- fix(blast): ランキングを1本のリスト表示にする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/115
+- feat(blast): ランキングに「知り合い」表示を追加する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/118
+- chore(deps): update dependency @tanstack/react-query to v5.104.3 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/116
+- chore(deps): update pnpm to v12.14.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/117
+- chore(deps): update dependency baseline-browser-mapping to v2.11.29 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/119
+- chore(deps): update songmu/tagpr action to v1.21.3 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/121
+- chore(deps): update tanstack-router monorepo by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/123
+- chore(deps): update dependency @tanstack/react-query to v5.104.4 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/125
+- fix(deps): update dependency cn to ^0.5.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/124
+- chore(deps): update dependency shadcn to v4.22.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/122
+- chore(deps): update dependency lucide-react to v1.59.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/120
+- chore(deps): update dependency knip to v6.42.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/127
+- chore(deps): update dependency shadcn to v4.22.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/128
+- apps/shuttle-mockup: shuttleのモック実装を追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/126
+- chore(deps): update nginxinc/nginx-unprivileged docker tag to v1.31.7 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/129
+
 ## [v0.0.9](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.8...v0.0.9) - 2026-10-08
 
 - fix: resolve Dockerfile path from repo root in deploy workflows by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/70
