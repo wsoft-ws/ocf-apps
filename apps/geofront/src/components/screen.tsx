@@ -6,6 +6,8 @@ import { OcfLogo } from "./ocf-logo";
 /**
  * 1画面ぶんの枠。上部のヘッダー(高さheadHeight、390px幅基準)と、それにoverlap px重なる本文からなる。
  * artがない画面(ホームや予約確認)は、後ろの風景(Scenery)がそのままヘッダーの絵になる。
+ * cropを渡すと、その風景を上からcrop px切り詰めて見せる(ヘッダーを低くした画面用)。
+ * sceneは画面ごとに風景の小物を動かすときの目印(Pod設定では母船の位置が違う)。
  */
 export function Screen({
   headHeight,
@@ -13,10 +15,14 @@ export function Screen({
   art,
   head,
   overlay,
+  crop,
+  scene,
   children,
 }: {
-  headHeight: 210 | 220 | 230 | 250 | 270 | 290;
+  headHeight: 210 | 220 | 230 | 250 | 256 | 270 | 290;
   overlap: number;
+  crop?: 34 | 40;
+  scene?: "setup";
   art?: ReactNode;
   head: ReactNode;
   /** ヘッダーも含めて画面全体を覆う表示(見取り図の移動演出など) */
@@ -27,7 +33,14 @@ export function Screen({
   const style = { "--head-h": headHeight, "--overlap": overlap } as CSSProperties;
 
   return (
-    <div className="screen" data-head={headHeight} style={style} inert={phase !== "rest"}>
+    <div
+      className="screen"
+      data-head={headHeight}
+      data-crop={crop}
+      data-scene={scene}
+      style={style}
+      inert={phase !== "rest"}
+    >
       {art && (
         <div className="screen-art" aria-hidden="true">
           {art}

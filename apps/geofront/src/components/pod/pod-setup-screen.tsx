@@ -109,8 +109,10 @@ export function PodSetupScreen() {
 
   return (
     <Screen
-      headHeight={290}
+      headHeight={250}
       overlap={64}
+      crop={40}
+      scene="setup"
       overlay={
         pickerOpen && (
           <IconPicker current={settings.icon} onCancel={() => setPickerOpen(false)} onApply={changeIcon} />
@@ -217,7 +219,10 @@ export function PodSetupScreen() {
           </div>
         </div>
 
-        <span className="field-label">特殊弾頭</span>
+        <span className="field-row">
+          <span className="field-label">特殊弾頭</span>
+          <span className="field-row__hint">タップした弾頭がそのまま装填されます</span>
+        </span>
         <div className="warheads">
           {WARHEADS.map((w) => (
             <button
@@ -235,7 +240,6 @@ export function PodSetupScreen() {
             </button>
           ))}
         </div>
-        {waiting && <span className="hint hint--center">受付で Pod が割り当てられたら、この装備で出撃します</span>}
       </AppWindow>
       <AppTabs label="Pod設定" tabs={POD_TABS} />
     </Screen>

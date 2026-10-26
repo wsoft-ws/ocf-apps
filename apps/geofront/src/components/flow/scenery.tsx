@@ -48,7 +48,7 @@ export function Scenery() {
             <circle cx="195" cy="972" r="736" fill="#8C9BC0" />
             <circle cx="195" cy="986" r="736" fill="#6476A3" />
             {/* 母船 */}
-            <g transform="translate(246 158)">
+            <g className="scenery-mothership" transform="translate(246 158)">
               <rect y="6" width="74" height="12" fill="#C9D1E6" />
               <rect x="10" width="30" height="6" fill="#EEF0F5" />
               <path d="M74 6 L92 12 L74 18 Z" fill="#EEF0F5" />
@@ -60,6 +60,16 @@ export function Scenery() {
               y1="196"
               x2="244"
               y2="176"
+              stroke="#C9D1E6"
+              strokeDasharray="2 4"
+            />
+            {/* Pod設定では母船が右下に寄るので、つなぐ線も別に引く */}
+            <line
+              className="scenery-tether scenery-tether--setup"
+              x1="172"
+              y1="198"
+              x2="260"
+              y2="200"
               stroke="#C9D1E6"
               strokeDasharray="2 4"
             />

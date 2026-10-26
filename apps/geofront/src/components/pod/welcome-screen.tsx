@@ -14,8 +14,9 @@ export function WelcomeScreen() {
 
   return (
     <Screen
-      headHeight={290}
+      headHeight={250}
       overlap={64}
+      crop={40}
       head={
         <>
           <ScreenBar />
@@ -24,12 +25,22 @@ export function WelcomeScreen() {
         </>
       }
     >
-      <AppWindow title="採用通知.app">
+      <AppWindow
+        title="採用通知.app"
+        footer={
+          <>
+            {team && waiting && <OpenCountdown team={team} now={now} verb="受付" />}
+            <Link to="/blast" className="primary-button">
+              {waiting ? "先に Pod設定をする ▶︎" : "業務を開始する ▶︎"}
+            </Link>
+          </>
+        }
+      >
         <div className="stack intro">
           <span className="intro__title">採用のお知らせ</span>
           <span className="intro__lead">
             {waiting
-              ? "人事部より、本日の短期アルバイトの採用が決まりました。集合時間の10分前から受付できます。それまでに、なまえやアイコンなどの設定を済ませておけます。"
+              ? "採用が決まりました。受付は集合の10分前から。それまでに設定を済ませておけます。"
               : "人事部より、本日の短期アルバイトの採用が決まりました。集合時間になったら受付へお越しください。"}
           </span>
         </div>
@@ -39,12 +50,6 @@ export function WelcomeScreen() {
           <p className="callout">採用通知が見つかりませんでした。求人票のQRを読み込み直すか、受付にお申し出ください。</p>
         )}
         {team && <p className="callout">受付でこの画面を見せてください。グループ全員がそろってから、Podの割り当てを行います。</p>}
-        <div className="ticket-actions">
-          {team && waiting && <OpenCountdown team={team} now={now} verb="受付" />}
-          <Link to="/blast" className="primary-button">
-            {waiting ? "先に Pod設定をする ▶︎" : "業務を開始する ▶︎"}
-          </Link>
-        </div>
       </AppWindow>
     </Screen>
   );

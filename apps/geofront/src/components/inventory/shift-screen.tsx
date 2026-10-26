@@ -16,8 +16,9 @@ export function ShiftScreen() {
 
   return (
     <Screen
-      headHeight={290}
+      headHeight={256}
       overlap={64}
+      crop={34}
       head={
         <>
           <ScreenBar />
@@ -26,22 +27,10 @@ export function ShiftScreen() {
         </>
       }
     >
-      <AppWindow title="勤務予定.app">
-        <div className="stack intro">
-          <span className="intro__title">本日の勤務予定</span>
-          <span className="intro__lead">
-            在庫管理部 照合係として、本日のシフトが登録されています。
-            {waiting && "集合時間の10分前から端末をひらけます。"}
-          </span>
-        </div>
-        {team && <BookingTicket team={team} waiting={waiting} />}
-        {teamState.status === "loading" && <span className="hint hint--center">読み込み中…</span>}
-        {(teamState.status === "none" || teamState.status === "failed") && (
-          <p className="callout">勤務予定が見つかりませんでした。受付で採用通知（求人票のQR）を読み込むと表示されます。</p>
-        )}
-        {team && <p className="callout">受付でこの画面を見せて、業務マニュアル（冊子）を受け取ってください。</p>}
-        <div className="ticket-actions">
-          {team && waiting ? (
+      <AppWindow
+        title="勤務予定.app"
+        footer={
+          team && waiting ? (
             <>
               <OpenCountdown team={team} now={now} verb="開始" />
               <span className="primary-button primary-button--locked" aria-disabled="true">
@@ -53,8 +42,23 @@ export function ShiftScreen() {
             <Link to="/mistery" className="primary-button">
               端末をひらく ▶︎
             </Link>
-          )}
+          )
+        }
+      >
+        <div className="stack intro">
+          <span className="intro__title">本日の勤務予定</span>
+          <span className="intro__lead">
+            {waiting
+              ? "照合係のシフトが登録されています。端末は集合の10分前から。"
+              : "在庫管理部 照合係として、本日のシフトが登録されています。"}
+          </span>
         </div>
+        {team && <BookingTicket team={team} waiting={waiting} />}
+        {teamState.status === "loading" && <span className="hint hint--center">読み込み中…</span>}
+        {(teamState.status === "none" || teamState.status === "failed") && (
+          <p className="callout">勤務予定が見つかりませんでした。受付で採用通知（求人票のQR）を読み込むと表示されます。</p>
+        )}
+        {team && <p className="callout">受付でこの画面を見せて、業務マニュアル（冊子）を受け取ってください。</p>}
       </AppWindow>
     </Screen>
   );
