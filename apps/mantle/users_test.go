@@ -22,8 +22,11 @@ func TestUserCRUDAndAssignment(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode create response: %v", err)
 	}
-	if created.Nickname != "alice" || created.HighScore != 0 || !created.Ranked || created.Warhead != 0 {
+	if created.Nickname != "alice" || created.HighScore != 0 || !created.Ranked || created.Warhead != 0 || created.Icon != 0 {
 		t.Fatalf("unexpected created user: %+v", created)
+	}
+	if len(created.FriendCode) != 4 {
+		t.Fatalf("expected a 4-character friend code, got %q", created.FriendCode)
 	}
 
 	// List
@@ -55,6 +58,22 @@ func TestUserCRUDAndAssignment(t *testing.T) {
 	}
 	if updated.Nickname != "alice2" || updated.HighScore != 9223372036854775807 || updated.Ranked || updated.Warhead != 3 {
 		t.Fatalf("unexpected updated user: %+v", updated)
+	}
+
+	// Icon (0-9)
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", created.ID), map[string]any{"icon": 7})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update icon: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("decode update response: %v", err)
+	}
+	if updated.Icon != 7 || updated.FriendCode != created.FriendCode {
+		t.Fatalf("unexpected user after icon update: %+v", updated)
+	}
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", created.ID), map[string]any{"icon": 10})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid icon: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// Warhead must stay within 0-3
@@ -120,11 +139,13 @@ func TestRanking(t *testing.T) {
 	mux := s.routes()
 
 	// 20人登録し、ハイスコア降順の順位を作る。奇数IDは掲載除外(ranked=false)。
+	// アイコンは登録順に0〜9を割り当て、ランキングにも載ることを確かめる。
 	var ids []int64
 	for i := 0; i < 20; i++ {
 		rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{
 			"nickname":   fmt.Sprintf("user%d", i),
 			"high_score": fmt.Sprintf("%d", 1000-i),
+			"icon":       i % 10,
 		})
 		var u User
 		_ = json.Unmarshal(rec.Body.Bytes(), &u)
@@ -155,8 +176,11 @@ func TestRanking(t *testing.T) {
 	if len(ranking.Top) != 10 {
 		t.Fatalf("expected 10 ranked users in top, got %d", len(ranking.Top))
 	}
+	if ranking.Total != 10 {
+		t.Fatalf("expected total of 10 ranked users, got %d", ranking.Total)
+	}
 	for i, entry := range ranking.Top {
-		if entry.ID != rankedIDs[i] || entry.Rank != int64(i+1) {
+		if entry.ID != rankedIDs[i] || entry.Rank != int64(i+1) || entry.Icon != int16((i*2)%10) {
 			t.Fatalf("unexpected top[%d]: %+v", i, entry)
 		}
 	}

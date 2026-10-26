@@ -5,21 +5,43 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type User struct {
-	ID        int64  `json:"id"`
-	Nickname  string `json:"nickname"`
-	HighScore int64  `json:"high_score,string"`
-	Ranked    bool   `json:"ranked"`
-	Warhead   int16  `json:"warhead"`
+	ID         int64  `json:"id"`
+	Nickname   string `json:"nickname"`
+	HighScore  int64  `json:"high_score,string"`
+	Ranked     bool   `json:"ranked"`
+	Warhead    int16  `json:"warhead"`
+	Icon       int16  `json:"icon"`
+	FriendCode string `json:"friend_code"`
+}
+
+// userColumns はUserをScanする列の並び(scanUserと対応する)。
+const userColumns = "id, nickname, high_score, ranked, warhead, icon, friend_code"
+
+func scanUser(row pgx.Row, u *User) error {
+	return row.Scan(&u.ID, &u.Nickname, &u.HighScore, &u.Ranked, &u.Warhead, &u.Icon, &u.FriendCode)
 }
 
 func validWarhead(w int16) bool {
 	return w >= 0 && w <= 3
+}
+
+func validIcon(i int16) bool {
+	return i >= 0 && i <= 9
+}
+
+// friendCodeRetries は新規ユーザーの知り合いコードが既存と衝突したときに作り直す回数。
+const friendCodeRetries = 5
+
+func isUniqueViolation(err error, constraint string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == constraint
 }
 
 func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
@@ -28,6 +50,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		HighScore int64  `json:"high_score,string"`
 		Ranked    *bool  `json:"ranked"`
 		Warhead   *int16 `json:"warhead"`
+		Icon      *int16 `json:"icon"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
@@ -41,14 +64,23 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "warhead must be between 0 and 3")
 		return
 	}
+	if in.Icon != nil && !validIcon(*in.Icon) {
+		writeError(w, http.StatusBadRequest, "icon must be between 0 and 9")
+		return
+	}
 
 	var out User
-	err := s.db.QueryRow(r.Context(),
-		`INSERT INTO users (nickname, high_score, ranked, warhead)
-		 VALUES ($1, $2, COALESCE($3, true), COALESCE($4, 0))
-		 RETURNING id, nickname, high_score, ranked, warhead`,
-		in.Nickname, in.HighScore, in.Ranked, in.Warhead).
-		Scan(&out.ID, &out.Nickname, &out.HighScore, &out.Ranked, &out.Warhead)
+	var err error
+	for range friendCodeRetries {
+		err = scanUser(s.db.QueryRow(r.Context(),
+			`INSERT INTO users (nickname, high_score, ranked, warhead, icon)
+			 VALUES ($1, $2, COALESCE($3, true), COALESCE($4, 0), COALESCE($5, 0))
+			 RETURNING `+userColumns,
+			in.Nickname, in.HighScore, in.Ranked, in.Warhead, in.Icon), &out)
+		if !isUniqueViolation(err, "users_friend_code_key") {
+			break
+		}
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to create user")
 		return
@@ -59,7 +91,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) listUsers(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(r.Context(),
-		`SELECT id, nickname, high_score, ranked, warhead FROM users ORDER BY id`)
+		`SELECT `+userColumns+` FROM users ORDER BY id`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list users")
 		return
@@ -69,7 +101,7 @@ func (s *server) listUsers(w http.ResponseWriter, r *http.Request) {
 	users := []User{}
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Nickname, &u.HighScore, &u.Ranked, &u.Warhead); err != nil {
+		if err := scanUser(rows, &u); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to list users")
 			return
 		}
@@ -86,9 +118,8 @@ func (s *server) getUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var u User
-	err := s.db.QueryRow(r.Context(),
-		`SELECT id, nickname, high_score, ranked, warhead FROM users WHERE id = $1`, id).
-		Scan(&u.ID, &u.Nickname, &u.HighScore, &u.Ranked, &u.Warhead)
+	err := scanUser(s.db.QueryRow(r.Context(),
+		`SELECT `+userColumns+` FROM users WHERE id = $1`, id), &u)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "user not found")
 		return
@@ -111,6 +142,7 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		HighScore *int64  `json:"high_score,string"`
 		Ranked    *bool   `json:"ranked"`
 		Warhead   *int16  `json:"warhead"`
+		Icon      *int16  `json:"icon"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
@@ -124,18 +156,22 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "warhead must be between 0 and 3")
 		return
 	}
+	if in.Icon != nil && !validIcon(*in.Icon) {
+		writeError(w, http.StatusBadRequest, "icon must be between 0 and 9")
+		return
+	}
 
 	var u User
-	err := s.db.QueryRow(r.Context(),
+	err := scanUser(s.db.QueryRow(r.Context(),
 		`UPDATE users SET
 		   nickname = COALESCE($1, nickname),
 		   high_score = COALESCE($2, high_score),
 		   ranked = COALESCE($3, ranked),
-		   warhead = COALESCE($4, warhead)
-		 WHERE id = $5
-		 RETURNING id, nickname, high_score, ranked, warhead`,
-		in.Nickname, in.HighScore, in.Ranked, in.Warhead, id).
-		Scan(&u.ID, &u.Nickname, &u.HighScore, &u.Ranked, &u.Warhead)
+		   warhead = COALESCE($4, warhead),
+		   icon = COALESCE($5, icon)
+		 WHERE id = $6
+		 RETURNING `+userColumns,
+		in.Nickname, in.HighScore, in.Ranked, in.Warhead, in.Icon, id), &u)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "user not found")
 		return
@@ -152,20 +188,32 @@ type RankingEntry struct {
 	ID        int64  `json:"id"`
 	Nickname  string `json:"nickname"`
 	HighScore int64  `json:"high_score,string"`
+	Icon      int16  `json:"icon"`
+	// SameTeam はfriendsでのみ使う。自分と同じチーム(予約)のクルーならtrue
+	SameTeam bool `json:"same_team,omitempty"`
 }
 
 type Ranking struct {
 	Top     []RankingEntry `json:"top"`
 	Nearby  []RankingEntry `json:"nearby"`
 	Friends []RankingEntry `json:"friends"`
+	// Total はランキングに掲載されている人数
+	Total int64 `json:"total"`
 }
 
 const rankingSize = 15
 
+// rankedUsers はranked=trueのユーザーにハイスコア降順の順位を付けるCTE。
+const rankedUsers = `ranked AS (
+   SELECT id, nickname, high_score, icon,
+          ROW_NUMBER() OVER (ORDER BY high_score DESC, id ASC) AS rank
+   FROM users WHERE ranked = true
+ )`
+
 // getRanking はranked=trueのユーザーをハイスコア降順で並べ、上位15人(top)と
 // 指定ユーザーを中心とした周囲15人(nearby、上下7人+自分)、自分と知り合い全員
-// (friends、人数の上限なし)を返す。指定ユーザーが未掲載/未登録の場合、
-// nearbyとfriendsは空になる。
+// (friends、人数の上限なし)、掲載人数(total)を返す。指定ユーザーが未掲載/未登録の
+// 場合、nearbyは空になり、friendsには掲載中の知り合いだけが入る。
 func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -173,11 +221,8 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 	}
 
 	top, err := s.queryRanking(r.Context(),
-		`SELECT id, nickname, high_score, rank FROM (
-		   SELECT id, nickname, high_score,
-		          ROW_NUMBER() OVER (ORDER BY high_score DESC, id ASC) AS rank
-		   FROM users WHERE ranked = true
-		 ) ranked
+		`WITH `+rankedUsers+`
+		 SELECT id, nickname, high_score, icon, rank, false FROM ranked
 		 WHERE rank <= $1
 		 ORDER BY rank`, rankingSize)
 	if err != nil {
@@ -187,12 +232,8 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 
 	half := int64(rankingSize / 2)
 	nearby, err := s.queryRanking(r.Context(),
-		`WITH ranked AS (
-		   SELECT id, nickname, high_score,
-		          ROW_NUMBER() OVER (ORDER BY high_score DESC, id ASC) AS rank
-		   FROM users WHERE ranked = true
-		 ), me AS (SELECT rank FROM ranked WHERE id = $1)
-		 SELECT ranked.id, ranked.nickname, ranked.high_score, ranked.rank
+		`WITH `+rankedUsers+`, me AS (SELECT rank FROM ranked WHERE id = $1)
+		 SELECT ranked.id, ranked.nickname, ranked.high_score, ranked.icon, ranked.rank, false
 		 FROM ranked, me
 		 WHERE ranked.rank BETWEEN me.rank - $2 AND me.rank + $2
 		 ORDER BY ranked.rank`, id, half)
@@ -202,11 +243,14 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 	}
 
 	friends, err := s.queryRanking(r.Context(),
-		`SELECT id, nickname, high_score, rank FROM (
-		   SELECT id, nickname, high_score,
-		          ROW_NUMBER() OVER (ORDER BY high_score DESC, id ASC) AS rank
-		   FROM users WHERE ranked = true
-		 ) ranked
+		`WITH `+rankedUsers+`
+		 SELECT ranked.id, ranked.nickname, ranked.high_score, ranked.icon, ranked.rank,
+		        ranked.id != $1 AND EXISTS (
+		          SELECT 1 FROM attendees mine
+		          JOIN attendees theirs ON theirs.reservation_id = mine.reservation_id
+		          WHERE mine.user_id = $1 AND theirs.user_id = ranked.id
+		        )
+		 FROM ranked
 		 WHERE id = $1 OR id IN (SELECT acquaintance_id FROM acquaintances WHERE user_id = $1)
 		 ORDER BY rank`, id)
 	if err != nil {
@@ -214,18 +258,17 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, Ranking{Top: top, Nearby: nearby, Friends: friends})
+	var total int64
+	if err := s.db.QueryRow(r.Context(), `SELECT count(*) FROM users WHERE ranked = true`).Scan(&total); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get ranking")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, Ranking{Top: top, Nearby: nearby, Friends: friends, Total: total})
 }
 
-type acquaintanceCandidate struct {
-	ID        int64  `json:"id"`
-	Nickname  string `json:"nickname"`
-	HighScore int64  `json:"high_score,string"`
-}
-
-// addAcquaintance は名前指定で知り合いを手動追加する(追加した側から見た一方向)。
-// 同名ユーザーが複数いる場合は候補一覧を返し、クライアントはacquaintance_idを
-// 指定して再度呼び出す。
+// addAcquaintance は相手の知り合いコードを指定して知り合いを手動追加する
+// (追加した側から見た一方向)。コードは大文字小文字を区別しない。
 func (s *server) addAcquaintance(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -233,63 +276,35 @@ func (s *server) addAcquaintance(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in struct {
-		Nickname       *string `json:"nickname"`
-		AcquaintanceID *int64  `json:"acquaintance_id"`
+		Code string `json:"code"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-
-	targetID := in.AcquaintanceID
-	if targetID == nil {
-		if in.Nickname == nil || *in.Nickname == "" {
-			writeError(w, http.StatusBadRequest, "nickname or acquaintance_id is required")
-			return
-		}
-
-		rows, err := s.db.Query(r.Context(),
-			`SELECT id, nickname, high_score FROM users WHERE nickname = $1 AND id != $2
-			 ORDER BY high_score DESC, id ASC`, *in.Nickname, id)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to search users")
-			return
-		}
-		candidates := []acquaintanceCandidate{}
-		for rows.Next() {
-			var c acquaintanceCandidate
-			if err := rows.Scan(&c.ID, &c.Nickname, &c.HighScore); err != nil {
-				rows.Close()
-				writeError(w, http.StatusInternalServerError, "failed to search users")
-				return
-			}
-			candidates = append(candidates, c)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to search users")
-			return
-		}
-
-		switch len(candidates) {
-		case 0:
-			writeError(w, http.StatusNotFound, "user not found")
-			return
-		case 1:
-			targetID = &candidates[0].ID
-		default:
-			writeJSON(w, http.StatusConflict, map[string]any{
-				"error":      "multiple users match this name",
-				"candidates": candidates,
-			})
-			return
-		}
+	code := strings.ToUpper(strings.TrimSpace(in.Code))
+	if code == "" {
+		writeError(w, http.StatusBadRequest, "code is required")
+		return
 	}
 
-	_, err := s.db.Exec(r.Context(),
-		`INSERT INTO acquaintances (user_id, acquaintance_id)
-		 SELECT $1::bigint, $2::bigint WHERE $1::bigint != $2::bigint
-		 ON CONFLICT DO NOTHING`, id, *targetID)
+	var targetID int64
+	err := s.db.QueryRow(r.Context(), `SELECT id FROM users WHERE friend_code = $1`, code).Scan(&targetID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "user not found")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to search users")
+		return
+	}
+	if targetID == id {
+		writeError(w, http.StatusBadRequest, "cannot add yourself")
+		return
+	}
+
+	_, err = s.db.Exec(r.Context(),
+		`INSERT INTO acquaintances (user_id, acquaintance_id) VALUES ($1, $2)
+		 ON CONFLICT DO NOTHING`, id, targetID)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
 		writeError(w, http.StatusNotFound, "user not found")
@@ -312,7 +327,7 @@ func (s *server) queryRanking(ctx context.Context, sql string, args ...any) ([]R
 	entries := []RankingEntry{}
 	for rows.Next() {
 		var e RankingEntry
-		if err := rows.Scan(&e.ID, &e.Nickname, &e.HighScore, &e.Rank); err != nil {
+		if err := rows.Scan(&e.ID, &e.Nickname, &e.HighScore, &e.Icon, &e.Rank, &e.SameTeam); err != nil {
 			return nil, err
 		}
 		entries = append(entries, e)
