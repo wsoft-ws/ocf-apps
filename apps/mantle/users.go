@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -333,4 +334,67 @@ func (s *server) queryRanking(ctx context.Context, sql string, args ...any) ([]R
 		entries = append(entries, e)
 	}
 	return entries, rows.Err()
+}
+
+// getUserReservation はユーザーがクルーとして入っているチーム(予約)を、
+// GET /api/reservations/{id} と同じ形で返す。複数のチームに入っている場合は、
+// これから来る(または来場中の)チームのうち一番早いもの、なければ直近のものを選ぶ。
+func (s *server) getUserReservation(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var reservationID int64
+	err := s.db.QueryRow(r.Context(),
+		`SELECT r.id FROM reservations r
+		 JOIN attendees a ON a.reservation_id = r.id
+		 WHERE a.user_id = $1
+		 ORDER BY (r.visit_at < now() - interval '2 hours'),
+		          CASE WHEN r.visit_at >= now() - interval '2 hours' THEN r.visit_at END ASC,
+		          r.visit_at DESC
+		 LIMIT 1`, id).Scan(&reservationID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "reservation not found")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get reservation")
+		return
+	}
+
+	r.SetPathValue("id", strconv.FormatInt(reservationID, 10))
+	s.getReservation(w, r)
+}
+
+type FriendCodeOwner struct {
+	ID         int64  `json:"id"`
+	Nickname   string `json:"nickname"`
+	HighScore  int64  `json:"high_score,string"`
+	Icon       int16  `json:"icon"`
+	FriendCode string `json:"friend_code"`
+	// Rank はランキング掲載中なら全体の順位。未掲載ならnull
+	Rank *int64 `json:"rank"`
+}
+
+// getFriendCode は知り合いコードの持ち主を返す(追加前の確認用)。
+// コードは大文字小文字を区別しない。
+func (s *server) getFriendCode(w http.ResponseWriter, r *http.Request) {
+	code := strings.ToUpper(strings.TrimSpace(r.PathValue("code")))
+
+	var o FriendCodeOwner
+	err := s.db.QueryRow(r.Context(),
+		`WITH `+rankedUsers+`
+		 SELECT u.id, u.nickname, u.high_score, u.icon, u.friend_code, ranked.rank
+		 FROM users u LEFT JOIN ranked ON ranked.id = u.id
+		 WHERE u.friend_code = $1`, code).
+		Scan(&o.ID, &o.Nickname, &o.HighScore, &o.Icon, &o.FriendCode, &o.Rank)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "user not found")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get user")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, o)
 }
