@@ -85,6 +85,12 @@ jobs:
         if: hashFiles(format('apps/{0}/package.json', matrix.app)) != ''
         uses: pnpm/action-setup@v6
 
+      - name: Set up npm registry (if node app)
+        if: hashFiles(format('apps/{0}/package.json', matrix.app)) != ''
+        uses: ./.github/actions/setup-npm-registry
+        with:
+          token: ${{ secrets.FLATT_TECH_TOKEN }}
+
       - name: Warm pnpm store for offline Docker build
         if: hashFiles(format('apps/{0}/package.json', matrix.app)) != ''
         env:

@@ -1,0 +1,15 @@
+name: Set up npm registry
+description: npm/pnpmのレジストリをnpm.flatt.techに向け、認証トークンを設定する
+inputs:
+  token:
+    description: FLATT_TECH_TOKEN
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        FLATT_TECH_TOKEN: ${{ inputs.token }}
+      run: |
+        npm config set registry https://npm.flatt.tech/
+        npm config set //npm.flatt.tech/:_authToken "$FLATT_TECH_TOKEN"
