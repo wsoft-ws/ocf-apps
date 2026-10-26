@@ -8,3 +8,7 @@ data:
   DB_USER: mantle
   DB_NAME: mantle
   DB_HOST: CHANGE-ME.invalid
+  # シークレットではないためprod/stg共通でベタ書き。「/v1/traces」はotlptracehttpが
+  # 自動で付与する。
+  OTEL_EXPORTER_OTLP_ENDPOINT: https://dash.wsnet.jp/otlp
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
