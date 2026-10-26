@@ -1,0 +1,16 @@
+name: Set up Go proxy
+description: GOPROXYをgolang.flatt.techに向け、~/.netrcに認証情報を設定する
+inputs:
+  token:
+    description: FLATT_TECH_TOKEN
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        FLATT_TECH_TOKEN: ${{ inputs.token }}
+      run: |
+        go env -w GOPROXY=https://golang.flatt.tech
+        echo "machine golang.flatt.tech login token password $FLATT_TECH_TOKEN" >> ~/.netrc
+        chmod 600 ~/.netrc
