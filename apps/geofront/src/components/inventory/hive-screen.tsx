@@ -37,7 +37,7 @@ export function HiveScreen() {
       head={
         <>
           <ScreenBar />
-          <h1 className="screen-heading">Hive · コーヒー仲間</h1>
+          <h1 className="screen-heading">Hive</h1>
           <span className="screen-aside">（ナビスはなんでいるんだ？）</span>
         </>
       }

@@ -20,7 +20,7 @@ export function WelcomeScreen() {
       head={
         <>
           <ScreenBar />
-          <h1 className="screen-title">Welcome</h1>
+          <h1 className="screen-title">採用通知</h1>
           <DeptChip />
         </>
       }

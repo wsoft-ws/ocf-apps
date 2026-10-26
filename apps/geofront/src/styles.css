@@ -200,7 +200,7 @@ input {
 }
 
 .stage[data-phase="rest"][data-side="ground"] .pod-capsule {
-  left: calc(307 * var(--u));
+  left: calc(47 * var(--u));
   top: calc(200 * var(--u));
 }
 
@@ -210,7 +210,7 @@ input {
 }
 
 .stage:not([data-phase="rest"])[data-side="ground"] .pod-capsule {
-  left: calc(307 * var(--u));
+  left: calc(47 * var(--u));
   top: calc(100cqh - 96 * var(--u));
 }
 
@@ -415,19 +415,17 @@ input {
 }
 
 /* ホームの大きな見出し(Pod No.16・日付) */
-.screen-title {
-  margin: 6px 0 0;
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 200;
-  line-height: 1;
-}
-
-/* タブ画面の見出し(本日のミッション・見取り図など) */
-.screen-heading {
+/* 画面の見出し。英字はOutfit、日本語はZen Maru Gothicの細字(300)で、全画面同じ大きさにそろえる */
+.screen-title,
+.screen-heading,
+.screen-no {
   margin: 8px 0 0;
-  font-size: 20px;
-  font-weight: 700;
+  font-family: "Outfit", "Zen Maru Gothic", sans-serif;
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .screen-heading--tight {
@@ -467,12 +465,12 @@ input {
 }
 
 .screen-row__main .screen-heading {
-  margin-top: 8px;
+  margin-top: 0;
 }
 
 .screen-count {
   font-family: var(--font-display);
-  font-size: 52px;
+  font-size: 44px;
   font-weight: 200;
   line-height: 0.9;
 }
@@ -505,10 +503,7 @@ input {
 }
 
 .screen-no {
-  font-family: var(--font-display);
-  font-size: 44px;
-  font-weight: 200;
-  line-height: 1;
+  margin: 0;
 }
 
 .dept-chip {
@@ -554,12 +549,6 @@ input {
 
 .stage[data-side="ground"] .head-chip {
   background: #e9dccf;
-}
-
-.screen-title__sub {
-  font-size: 22px;
-  font-weight: 300;
-  opacity: 0.75;
 }
 
 .dept-chip--small {

@@ -121,9 +121,7 @@ export function PodSetupScreen() {
       head={
         <>
           <ScreenBar />
-          <h1 className="screen-title">
-            Pod {waiting ? <span className="screen-title__sub">未割当</span> : "No.16"}
-          </h1>
+          <h1 className="screen-title">Pod設定</h1>
           <span className="chip-row">
             <DeptChip />
             {team && (
@@ -142,7 +140,7 @@ export function PodSetupScreen() {
             <ClockIcon />
             <span className="wait-card__text">
               <span className="wait-card__title">受付前・集合 {formatClock(team.meetAt)}</span>
-              <span className="wait-card__note">受付で採用通知を見せると Pod が割り当てられます</span>
+              <span className="wait-card__note">受付で採用通知を見せてください</span>
             </span>
             <span className="wait-card__left">
               <span className="wait-card__caption">受付まで</span>

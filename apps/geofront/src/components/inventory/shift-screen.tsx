@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 
-import { TODAY } from "../../data/inventory";
 import { isWaiting, useMyTeam, useNow } from "../../lib/team";
 import { AppWindow } from "../app-window";
 import { BookingTicket, OpenCountdown } from "../booking-ticket";
@@ -22,7 +21,7 @@ export function ShiftScreen() {
       head={
         <>
           <ScreenBar />
-          <h1 className="screen-title">{TODAY}</h1>
+          <h1 className="screen-title">勤務予定</h1>
           <DeptChip />
         </>
       }
