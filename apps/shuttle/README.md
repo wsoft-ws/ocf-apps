@@ -17,6 +17,21 @@ dotnet build
 dotnet run
 ```
 
+## Unityとの通信
+
+TCP/5001・UDP/5001とも1行1メッセージのJSON(ND-JSON)。定義は`Protocol/UnityMessages.cs`。
+
+| 方向 | type | 内容 |
+| --- | --- | --- |
+| Unity→shuttle (TCP) | `session_create` | セッション開始。shuttleはmantleから各Podの特殊弾頭を取り、予約を`playing`にして`session_prepare`を返す |
+| shuttle→Unity (TCP) | `session_prepare` | セッションのPodと特殊弾頭ID |
+| Unity→shuttle (TCP) | `session_ready` | 準備完了。`success:true`でゲーム中になる |
+| Unity→shuttle (TCP) | `elementario` | ゲーム中の特殊弾頭の変更(`podId`・`warheadId`)。返信はしない。以降のshotの`warheadId`が変わる |
+| shuttle→Unity (UDP) | `aim` | 照準(Wiiリモコンが動いたとき) |
+| shuttle→Unity (UDP) | `shot` | 発射。照準に加え、撃ったときの`warheadId`を含む |
+| Unity→shuttle (TCP) | `session_end` | セッション終了。shuttleは予約を`completed`にして`session_end_ack`を返す |
+| shuttle→Unity (TCP) | `session_end_ack` | 終了の確認 |
+
 ## 照準の決め方
 
 `Pods/AimEstimator.cs`。IR(センサーバー)から求めた照準を基準に、モーションセンサーで補う。
@@ -35,7 +50,7 @@ dotnet run
 - **ボタン**: 押されているボタン(Bはトリガー)
 - **エミュレーター**: mantleとUnityをエミュレートし、セッションのステップ(待機→準備→ゲーム中→終了)を手で進める
   - mantle: 「mantleをエミュレートする」にすると本物のmantleへは送らず、表で決めたPod構成(PodIDと特殊弾頭ID)の予約を返す。「エラーを返す」でmantleの障害も試せる
-  - Unity: ボタンでsession_create/session_ready/session_endをshuttleへ送り、返信(session_prepare等)を表示する。shuttleが送るaim/shotはネットワークには送らずに表示する
+  - Unity: ボタンでsession_create/session_ready/elementario/session_endをshuttleへ送り、返信(session_prepare等)を表示する。shuttleが送るaim/shotはネットワークには送らずに表示する
   - 「リセット」でセッションを破棄して待機に戻す(mantle・Unityには何も送らない)
   - 本物のUnityがつながっていても使える(セッションは1つなので、後から来たほうで上書きされる)
 

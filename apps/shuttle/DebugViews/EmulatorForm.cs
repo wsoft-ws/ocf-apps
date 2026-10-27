@@ -31,6 +31,8 @@ public sealed class EmulatorForm : Form
     readonly NumericUpDown sidInput = new() { Minimum = 0, Maximum = 1_000_000_000, Value = 1, Width = 100 };
     readonly CheckBox readySuccess = new() { Text = "success", Checked = true, AutoSize = true };
     readonly ComboBox endReason = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
+    readonly NumericUpDown elementarioPod = new() { Minimum = 0, Maximum = 1_000_000_000, Width = 70 };
+    readonly NumericUpDown elementarioWarhead = new() { Minimum = 0, Maximum = short.MaxValue, Width = 60 };
     readonly Label aimLabel = new() { AutoSize = true, Font = new Font("Consolas", 9f) };
     readonly TextBox logBox = new()
     {
@@ -113,6 +115,9 @@ public sealed class EmulatorForm : Form
         var create = new Button { Text = "session_create", AutoSize = true };
         var ready = new Button { Text = "session_ready", AutoSize = true };
         var end = new Button { Text = "session_end", AutoSize = true };
+        var elementario = new Button { Text = "elementario", AutoSize = true };
+        elementario.Click += async (_, _) =>
+            await unity.ElementarioAsync((long)sidInput.Value, (long)elementarioPod.Value, (int)elementarioWarhead.Value);
         endReason.Items.AddRange(["completed", "error"]);
         endReason.SelectedIndex = 0;
         create.Click += async (_, _) => await unity.CreateAsync((long)sidInput.Value);
@@ -123,6 +128,8 @@ public sealed class EmulatorForm : Form
             Row(new Label { Text = "sid", AutoSize = true, Margin = new Padding(3, 6, 3, 3) }, sidInput),
             Row(create, new Label { Text = "→ shuttleがmantleに問い合わせてsession_prepareを返す", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) }),
             Row(ready, readySuccess),
+            Row(elementario, Caption("pod"), elementarioPod, Caption("弾頭"), elementarioWarhead,
+                new Label { Text = "(返信なし。以降のshotの弾頭が変わる)", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) }),
             Row(end, endReason, new Label { Text = "(shotsFiredは受け取ったshotの数)", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) }),
             new Label { Text = "受け取った最新のaim:", AutoSize = true, Margin = new Padding(3, 12, 3, 3) },
             aimLabel,
@@ -138,6 +145,8 @@ public sealed class EmulatorForm : Form
 
         Controls.Add(root);
     }
+
+    static Label Caption(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(6, 8, 0, 3) };
 
     static FlowLayoutPanel Row(params Control[] controls)
     {
@@ -169,12 +178,13 @@ public sealed class EmulatorForm : Form
 
     void RefreshState()
     {
-        var (phase, sid, podIds) = session.State;
+        var (phase, sid, _, warheads) = session.State;
+        var pods = string.Join(", ", warheads.OrderBy(p => p.Key).Select(p => $"{p.Key}(弾頭{p.Value})"));
         stateLabel.Text = phase switch
         {
             SessionPhase.Idle => "待機中 (session_create待ち)",
-            SessionPhase.Preparing => $"準備中 sid={sid} (session_ready待ち)  pods=[{string.Join(", ", podIds)}]",
-            SessionPhase.Playing => $"ゲーム中 sid={sid}  pods=[{string.Join(", ", podIds)}]",
+            SessionPhase.Preparing => $"準備中 sid={sid} (session_ready待ち)  pods=[{pods}]",
+            SessionPhase.Playing => $"ゲーム中 sid={sid}  pods=[{pods}]",
             _ => phase.ToString(),
         };
         stateLabel.ForeColor = phase == SessionPhase.Playing ? Color.SeaGreen : SystemColors.ControlText;
