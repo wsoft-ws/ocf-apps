@@ -33,6 +33,7 @@
             debugMenuItem = new ToolStripMenuItem();
             aimDebugMenuItem = new ToolStripMenuItem();
             buttonDebugMenuItem = new ToolStripMenuItem();
+            emulatorMenuItem = new ToolStripMenuItem();
             menuStrip.SuspendLayout();
             SuspendLayout();
             //
@@ -59,7 +60,7 @@
             //
             // debugMenuItem
             //
-            debugMenuItem.DropDownItems.AddRange(new ToolStripItem[] { aimDebugMenuItem, buttonDebugMenuItem });
+            debugMenuItem.DropDownItems.AddRange(new ToolStripItem[] { aimDebugMenuItem, buttonDebugMenuItem, emulatorMenuItem });
             debugMenuItem.Name = "debugMenuItem";
             debugMenuItem.Text = "デバッグ(&D)";
             //
@@ -74,6 +75,12 @@
             buttonDebugMenuItem.Name = "buttonDebugMenuItem";
             buttonDebugMenuItem.Text = "ボタン(&B)";
             buttonDebugMenuItem.Click += buttonDebugMenuItem_Click;
+            //
+            // emulatorMenuItem
+            //
+            emulatorMenuItem.Name = "emulatorMenuItem";
+            emulatorMenuItem.Text = "エミュレーター(&E)";
+            emulatorMenuItem.Click += emulatorMenuItem_Click;
             //
             // Form1
             //
@@ -98,5 +105,6 @@
         private ToolStripMenuItem debugMenuItem;
         private ToolStripMenuItem aimDebugMenuItem;
         private ToolStripMenuItem buttonDebugMenuItem;
+        private ToolStripMenuItem emulatorMenuItem;
     }
 }

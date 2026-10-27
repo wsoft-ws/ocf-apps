@@ -14,8 +14,15 @@ public sealed class UnityUdpSender(int localPort) : IDisposable
     /// <summary>送信先。session_createを受けたときに接続元のUnityに設定する。nullなら送らない</summary>
     public IPEndPoint? Target { get; set; }
 
-    public void Send<T>(T message)
+    /// <summary>
+    /// aim/shotを送ろうとしたとき、送信先の有無にかかわらず呼ばれる(エミュレーターでの表示用)。
+    /// WiimoteHubのスレッドから呼ばれる
+    /// </summary>
+    public event Action<object>? Sending;
+
+    public void Send<T>(T message) where T : notnull
     {
+        Sending?.Invoke(message);
         if (Target is not { } target) return;
         var line = NdJson.Serialize(message);
         try

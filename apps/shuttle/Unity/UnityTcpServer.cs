@@ -8,7 +8,18 @@ namespace shuttle.Unity;
 
 public interface IUnityMessageHandler
 {
-    Task HandleAsync(UnityInbound message, UnityConnection connection, CancellationToken ct);
+    Task HandleAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct);
+}
+
+/// <summary>
+/// メッセージを送ってきたUnity。実機はTCPのUnityConnection、デバッグ時はエミュレーター。
+/// </summary>
+public interface IUnityConnection
+{
+    /// <summary>aim/shotをUDPで送る先のIP。nullならネットワークには送らない(エミュレーター)</summary>
+    IPAddress? RemoteAddress { get; }
+
+    Task SendAsync<T>(T message, CancellationToken ct);
 }
 
 /// <summary>
@@ -83,11 +94,11 @@ public sealed class UnityTcpServer(int port, IUnityMessageHandler handler)
 /// <summary>
 /// 接続中のUnity。返信の書き込みを直列化する。
 /// </summary>
-public sealed class UnityConnection(TcpClient client)
+public sealed class UnityConnection(TcpClient client) : IUnityConnection
 {
     readonly SemaphoreSlim writeLock = new(1, 1);
 
-    public IPAddress RemoteAddress { get; } = ((IPEndPoint)client.Client.RemoteEndPoint!).Address;
+    public IPAddress? RemoteAddress { get; } = ((IPEndPoint)client.Client.RemoteEndPoint!).Address;
 
     public async Task SendAsync<T>(T message, CancellationToken ct)
     {
