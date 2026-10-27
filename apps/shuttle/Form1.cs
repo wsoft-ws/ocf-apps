@@ -1,13 +1,19 @@
 using shuttle.DebugViews;
+using shuttle.Emulation;
 using shuttle.Pods;
+using shuttle.Session;
 
 namespace shuttle
 {
+    /// <summary>デバッグ画面を開くのに必要なもの</summary>
+    public sealed record DebugTools(WiimoteHub Wiimotes, SessionManager Session, MantleEmulator Mantle, UnityEmulator Unity);
+
     public partial class Form1 : Form
     {
-        readonly WiimoteHub? wiimotes;
+        readonly DebugTools? tools;
         AimDebugForm? aimDebugForm;
         ButtonDebugForm? buttonDebugForm;
+        EmulatorForm? emulatorForm;
 
         // デザイナー用
         public Form1()
@@ -16,9 +22,9 @@ namespace shuttle
             Log.Written += OnLogWritten;
         }
 
-        public Form1(WiimoteHub wiimotes) : this()
+        public Form1(DebugTools tools) : this()
         {
-            this.wiimotes = wiimotes;
+            this.tools = tools;
         }
 
         // Log.Writtenは任意のスレッドから呼ばれるのでUIスレッドに移す
@@ -29,22 +35,24 @@ namespace shuttle
         }
 
         void aimDebugMenuItem_Click(object? sender, EventArgs e) =>
-            ShowDebugForm(ref aimDebugForm, statuses => new AimDebugForm(statuses));
+            ShowDebugForm(ref aimDebugForm, t => new AimDebugForm(() => t.Wiimotes.Statuses));
 
         void buttonDebugMenuItem_Click(object? sender, EventArgs e) =>
-            ShowDebugForm(ref buttonDebugForm, statuses => new ButtonDebugForm(statuses));
+            ShowDebugForm(ref buttonDebugForm, t => new ButtonDebugForm(() => t.Wiimotes.Statuses));
+
+        void emulatorMenuItem_Click(object? sender, EventArgs e) =>
+            ShowDebugForm(ref emulatorForm, t => new EmulatorForm(t.Session, t.Mantle, t.Unity));
 
         // 同じデバッグ画面は1つだけ開き、開いていれば前面に出す
-        void ShowDebugForm<T>(ref T? form, Func<Func<IReadOnlyList<PodStatus>>, T> create) where T : Form
+        void ShowDebugForm<T>(ref T? form, Func<DebugTools, T> create) where T : Form
         {
-            if (wiimotes is null) return;
+            if (tools is null) return;
             if (form is { IsDisposed: false })
             {
                 form.Activate();
                 return;
             }
-            var hub = wiimotes;
-            form = create(() => hub.Statuses);
+            form = create(tools);
             form.Show();
         }
 

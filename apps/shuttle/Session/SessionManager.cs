@@ -43,7 +43,24 @@ public sealed class SessionManager : IUnityMessageHandler
         wiimotes.Fired += OnFired;
     }
 
-    public Task HandleAsync(UnityInbound message, UnityConnection connection, CancellationToken ct) => message.Type switch
+    /// <summary>今のステップ(デバッグ表示用)</summary>
+    public (SessionPhase Phase, long Sid, IReadOnlyCollection<long> PodIds) State
+    {
+        get { lock (gate) return (phase, sid, podIds.ToArray()); }
+    }
+
+    /// <summary>セッションを破棄して待機状態に戻す(デバッグ用)。mantle・Unityには何も送らない</summary>
+    public void Reset()
+    {
+        lock (gate)
+        {
+            phase = SessionPhase.Idle;
+            udp.Target = null;
+        }
+        Log.Info("session reset (debug)");
+    }
+
+    public Task HandleAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct) => message.Type switch
     {
         MessageType.SessionCreate => OnSessionCreateAsync(message, connection, ct),
         MessageType.SessionReady => OnSessionReady(message),
@@ -52,7 +69,7 @@ public sealed class SessionManager : IUnityMessageHandler
     };
 
     // ゲーム前: Podに装填する特殊弾頭を調べ、mantleにセッション開始を通知してUnityに返す
-    async Task OnSessionCreateAsync(UnityInbound message, UnityConnection connection, CancellationToken ct)
+    async Task OnSessionCreateAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct)
     {
         // TODO: mantleへの問い合わせに失敗したときにUnityへ何を返すか(仕様未定)
         var reservation = await mantle.GetReservationAsync(message.Sid, ct);
@@ -71,7 +88,7 @@ public sealed class SessionManager : IUnityMessageHandler
             podIds = pods.Select(p => long.Parse(p.Id)).ToHashSet();
             seqs = [];
             shotId = 0;
-            udp.Target = new IPEndPoint(connection.RemoteAddress, options.UnityUdpPort);
+            udp.Target = connection.RemoteAddress is { } address ? new IPEndPoint(address, options.UnityUdpPort) : null;
         }
 
         await connection.SendAsync(new SessionPrepare(message.Sid, pods), ct);
@@ -95,7 +112,7 @@ public sealed class SessionManager : IUnityMessageHandler
     }
 
     // ゲーム後: 結果をmantleに登録してUnityに返す
-    async Task OnSessionEndAsync(UnityInbound message, UnityConnection connection, CancellationToken ct)
+    async Task OnSessionEndAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct)
     {
         // 前のセッションのsession_endが遅れて届くことがあるので、今のセッションのときだけ終了させる。
         // 送信先の変更もsession_createと同じロックの中で行い、新しいセッションの送信先を消さないようにする

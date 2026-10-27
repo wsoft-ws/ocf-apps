@@ -1,3 +1,4 @@
+using shuttle.Emulation;
 using shuttle.Mantle;
 using shuttle.Pods;
 using shuttle.Session;
@@ -19,14 +20,20 @@ namespace shuttle
             Console.SetOut(Log.CreateConsoleWriter("WiimoteApi"));
 
             var options = ShuttleOptions.FromEnvironment();
-            using var http = new HttpClient { BaseAddress = options.MantleBaseUrl, Timeout = TimeSpan.FromSeconds(5) };
+            // デバッグ画面から切り替えられるよう、mantleへのHTTPは常にエミュレーターを通す(無効の間は素通し)
+            var mantleEmulator = new MantleEmulator
+            {
+                Pods = options.PodIds.Select((id, i) => new EmulatedPod(id, (short)(i + 1))).ToList(),
+            };
+            using var http = new HttpClient(mantleEmulator) { BaseAddress = options.MantleBaseUrl, Timeout = TimeSpan.FromSeconds(5) };
             using var udp = new UnityUdpSender(options.UdpPort);
             using var wiimotes = new WiimoteHub(options.PodIds);
             var session = new SessionManager(new MantleClient(http), udp, wiimotes, options);
             var tcp = new UnityTcpServer(options.TcpPort, session);
+            var unityEmulator = new UnityEmulator(session, udp);
             using var cts = new CancellationTokenSource();
 
-            var form = new Form1(wiimotes);
+            var form = new Form1(new DebugTools(wiimotes, session, mantleEmulator, unityEmulator));
             // ログを画面に出せるようになってから通信・Wiiリモコンを開始する
             form.Shown += (_, _) =>
             {

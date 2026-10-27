@@ -33,6 +33,11 @@ dotnet run
 
 - **照準**: 1Podを1行にし、上から見たリモコンの向き(コンパス)、3画面(左側面・中央・右側面。狙っている画面を青枠)の中のaimで送る照準(左下原点の0~1、赤の十字)とIRだけから求めた位置(灰色の丸)、照準の出どころ・向きの角度・ジャイロの学習係数、IRカメラが捉えている点の生データを表示する
 - **ボタン**: 押されているボタン(Bはトリガー)
+- **エミュレーター**: mantleとUnityをエミュレートし、セッションのステップ(待機→準備→ゲーム中→終了)を手で進める
+  - mantle: 「mantleをエミュレートする」にすると本物のmantleへは送らず、表で決めたPod構成(PodIDと特殊弾頭ID)の予約を返す。「エラーを返す」でmantleの障害も試せる
+  - Unity: ボタンでsession_create/session_ready/session_endをshuttleへ送り、返信(session_prepare等)を表示する。shuttleが送るaim/shotはネットワークには送らずに表示する
+  - 「リセット」でセッションを破棄して待機に戻す(mantle・Unityには何も送らない)
+  - 本物のUnityがつながっていても使える(セッションは1つなので、後から来たほうで上書きされる)
 
 ## 設定(環境変数)
 
@@ -53,5 +58,6 @@ dotnet run
 | `Unity/` | UnityとのTCPサーバー・UDP送信 |
 | `Protocol/` | Unityとやりとりするメッセージ(ND-JSON)の定義 |
 | `Pods/WiimoteHub.cs` | Wiiリモコンの検出・ポーリング・振動。デバッグ表示用の最新状態(`PodStatus`)も持つ |
-| `DebugViews/` | デバッグ画面(照準・ボタン) |
+| `DebugViews/` | デバッグ画面(照準・ボタン・エミュレーター) |
+| `Emulation/` | デバッグ用のmantle・Unityのエミュレーター |
 | `WiimoteApi/` | Wiiリモコンのライブラリ([Unity-Wiimote](https://github.com/Flafla2/Unity-Wiimote)の移植、MIT)と[hidapi](https://github.com/libusb/hidapi).dll(BSD)。ライセンスは`WiimoteApi/LICENSE.txt`・`WiimoteApi/native/win-x64/LICENSE-hidapi.txt`で、ビルド出力の`licenses/`にもコピーされる |
