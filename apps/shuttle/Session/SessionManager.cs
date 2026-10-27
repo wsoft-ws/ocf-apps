@@ -20,14 +20,14 @@ public enum SessionPhase
 public sealed class SessionManager : IUnityMessageHandler
 {
     // 1発ごとの振動。連射の間隔より短くして、連射中も1発ずつの手応えが分かるようにする
-    static readonly TimeSpan ShotRumble = TimeSpan.FromMilliseconds(60);
+    static readonly TimeSpan ShotRumble = TimeSpan.FromMilliseconds(200);
 
     // 連射の間隔。トリガーを引きっぱなしにすると、この間隔でshotを送り続ける。
     // 特殊弾頭ごとに変える場合はFireIntervalByWarheadに書く(ないものはFireInterval)
-    static readonly TimeSpan FireInterval = TimeSpan.FromMilliseconds(150);
+    static readonly TimeSpan FireInterval = TimeSpan.FromMilliseconds(1000);
     static readonly Dictionary<int, TimeSpan> FireIntervalByWarhead = new()
     {
-        [2] = TimeSpan.FromMilliseconds(100),
+        [2] = TimeSpan.FromMilliseconds(500),
     };
 
     readonly MantleClient mantle;

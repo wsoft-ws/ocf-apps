@@ -35,7 +35,7 @@ TCP/5001・UDP/5001とも1行1メッセージのJSON(ND-JSON)。定義は`Protoc
 ## 連射
 
 トリガーを引いた瞬間に1発撃ち、引きっぱなしの間は連射の間隔ごとに撃ち続ける(素早く連打したときは、引いた分だけすぐに撃つ)。
-間隔は撃つときの特殊弾頭で決まり、`Session/SessionManager.cs`の`FireInterval`(通常150ms)と`FireIntervalByWarhead`(弾頭2は100ms)で調整する。
+間隔は撃つときの特殊弾頭で決まり、`Session/SessionManager.cs`の`FireInterval`(通常1000ms)と`FireIntervalByWarhead`(弾頭2は500ms)で調整する。
 引きっぱなしの途中でelementarioにより弾頭が変わると、その時点から新しい間隔になる。
 
 ## 照準の決め方
