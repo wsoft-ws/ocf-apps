@@ -24,6 +24,12 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
     /// <summary>トリガー(Bボタン)が押された(ポーリングスレッドから呼ばれる)</summary>
     public event Action<long, PodPointer>? Fired;
 
+    /// <summary>
+    /// トリガーを引き続けている。押された直後から、離すまでポーリングのたびに呼ばれる(ポーリングスレッドから呼ばれる)。
+    /// 連射の間隔は受け取る側で決める。Wiiリモコンとの通信が途切れている間は呼ばれない
+    /// </summary>
+    public event Action<long, PodPointer>? TriggerHeld;
+
     readonly List<PodRemote> remotes = [];
     readonly CancellationTokenSource cts = new();
     Thread? thread;
@@ -137,6 +143,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
             remote.LastPointer = pointer;
             Aimed?.Invoke(remote.PodId, pointer);
         }
+        if (ret == 0 && remote.LastTrigger) TriggerHeld?.Invoke(remote.PodId, pointer);
 
         // RumbleOnは次の出力レポートで反映されるので、状態が変わったときだけ空のレポートを送る
         var rumble = DateTime.UtcNow < remote.RumbleUntil;

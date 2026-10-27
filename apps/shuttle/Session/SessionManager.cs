@@ -19,7 +19,16 @@ public enum SessionPhase
 /// </summary>
 public sealed class SessionManager : IUnityMessageHandler
 {
-    static readonly TimeSpan ShotRumble = TimeSpan.FromMilliseconds(150);
+    // 1発ごとの振動。連射の間隔より短くして、連射中も1発ずつの手応えが分かるようにする
+    static readonly TimeSpan ShotRumble = TimeSpan.FromMilliseconds(200);
+
+    // 連射の間隔。トリガーを引きっぱなしにすると、この間隔でshotを送り続ける。
+    // 特殊弾頭ごとに変える場合はFireIntervalByWarheadに書く(ないものはFireInterval)
+    static readonly TimeSpan FireInterval = TimeSpan.FromMilliseconds(1000);
+    static readonly Dictionary<int, TimeSpan> FireIntervalByWarhead = new()
+    {
+        [2] = TimeSpan.FromMilliseconds(500),
+    };
 
     readonly MantleClient mantle;
     readonly UnityUdpSender udp;
@@ -31,6 +40,8 @@ public sealed class SessionManager : IUnityMessageHandler
     long sid;
     Dictionary<long, int> warheads = [];    // セッションのPod。podId -> 今装填している特殊弾頭のID
     Dictionary<long, long> seqs = [];       // podId -> 直前に使ったseq
+    Dictionary<long, TimeSpan> lastShotAt = [];     // podId -> 最後に撃った時刻(Stopwatchの経過時間)
+    readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
     long shotId;
 
     public SessionManager(MantleClient mantle, UnityUdpSender udp, WiimoteHub wiimotes, ShuttleOptions options)
@@ -41,6 +52,7 @@ public sealed class SessionManager : IUnityMessageHandler
         this.options = options;
         wiimotes.Aimed += OnAimed;
         wiimotes.Fired += OnFired;
+        wiimotes.TriggerHeld += OnTriggerHeld;
     }
 
     /// <summary>今のステップ(デバッグ表示用)</summary>
@@ -88,6 +100,7 @@ public sealed class SessionManager : IUnityMessageHandler
             sid = message.Sid;
             warheads = pods.ToDictionary(p => long.Parse(p.Id), p => p.WarheadId);
             seqs = [];
+            lastShotAt = [];
             shotId = 0;
             udp.Target = connection.RemoteAddress is { } address ? new IPEndPoint(address, options.UnityUdpPort) : null;
         }
@@ -182,13 +195,33 @@ public sealed class SessionManager : IUnityMessageHandler
         udp.Send(message);
     }
 
-    // ゲーム中: 撃ったらshotを送り、振動とSEでフィードバックする(WiimoteHubのスレッドから呼ばれる)
-    void OnFired(long podId, PodPointer pointer)
+    // ゲーム中: トリガーを引いた瞬間は、連射の間隔にかかわらずすぐに撃つ(WiimoteHubのスレッドから呼ばれる)
+    void OnFired(long podId, PodPointer pointer) => Shoot(podId, pointer, onlyWhenReady: false);
+
+    // ゲーム中: 引きっぱなしの間は、連射の間隔が空くたびに撃つ(WiimoteHubのスレッドから呼ばれる)
+    void OnTriggerHeld(long podId, PodPointer pointer) => Shoot(podId, pointer, onlyWhenReady: true);
+
+    // shotを送り、振動とSEでフィードバックする。
+    // 間隔は撃つときの特殊弾頭で決めるので、引きっぱなしの途中でelementarioが来ればすぐに変わる
+    void Shoot(long podId, PodPointer pointer, bool onlyWhenReady)
     {
         ShotMessage message;
         lock (gate)
         {
             if (phase != SessionPhase.Playing || !warheads.TryGetValue(podId, out var warheadId)) return;
+
+            var now = clock.Elapsed;
+            if (onlyWhenReady)
+            {
+                var due = lastShotAt.GetValueOrDefault(podId) + FireIntervalOf(warheadId);
+                if (now < due) return;
+                // ポーリングの粒度(約10ms)の分だけ間隔が伸びないよう、予定時刻を撃った時刻とする。遅れすぎていれば今にする
+                lastShotAt[podId] = now - due < FireIntervalOf(warheadId) ? due : now;
+            }
+            else
+            {
+                lastShotAt[podId] = now;
+            }
             message = new ShotMessage(sid, podId, NextSeq(podId), ++shotId, warheadId, pointer.Valid, pointer.X, pointer.Y, pointer.Screen);
         }
         udp.Send(message);
@@ -197,6 +230,8 @@ public sealed class SessionManager : IUnityMessageHandler
         wiimotes.Rumble(podId, ShotRumble);
         // TODO: SEの再生
     }
+
+    static TimeSpan FireIntervalOf(int warheadId) => FireIntervalByWarhead.GetValueOrDefault(warheadId, FireInterval);
 
     // aim/shotで共通のPodごとの連番
     long NextSeq(long podId)
