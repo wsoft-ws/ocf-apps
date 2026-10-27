@@ -26,30 +26,6 @@ TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=
 
 ## API
 
-| Method | Path                              | 説明                               |
-| ------ | ---------------------------------- | ---------------------------------- |
-| GET    | `/healthz`                         | ヘルスチェック(DB疎通確認)        |
-| POST   | `/api/reservations`                | 予約作成 `{visit_at, issuer}`      |
-| GET    | `/api/reservations`                | 予約一覧                           |
-| GET    | `/api/reservations/{id}`           | 予約詳細(予約者一覧を含む)        |
-| PATCH  | `/api/reservations/{id}`           | 予約更新 `{visit_at?, issuer?, state?}` |
-| DELETE | `/api/reservations/{id}`           | 予約削除(予約者も連動削除)        |
-| POST   | `/api/reservations/{id}/attendees` | 予約者を1件追加                    |
-| PATCH  | `/api/attendees/{id}`              | 予約者にユーザーを割り当て `{user_id}` |
-| DELETE | `/api/attendees/{id}`              | 予約者を1件削除                    |
-| POST   | `/api/users`                       | ユーザー作成 `{nickname, high_score?, ranked?, warhead?, icon?}` |
-| GET    | `/api/users`                       | ユーザー一覧                       |
-| GET    | `/api/users/{id}`                  | ユーザー詳細                       |
-| PATCH  | `/api/users/{id}`                  | ユーザー更新 `{nickname?, high_score?, ranked?, warhead?, icon?}` |
-| GET    | `/api/users/{id}/ranking`          | ランキング(上位15人・自分の周囲15人・知り合い・今日のベスト15人・掲載人数) |
-| POST   | `/api/users/{id}/acquaintances`    | 知り合いコードで知り合いを追加 `{code}` |
-| GET    | `/api/users/{id}/reservation`      | ユーザーが入っているチーム(予約、キャンセル済みは除く)。形は予約詳細と同じ |
-| GET    | `/api/friend-codes/{code}`         | 知り合いコードの持ち主(追加前の確認用) |
-
-`visit_at` / `issued_at` は RFC3339 形式(例: `2026-11-01T10:00:00Z`)。`high_score` は bigint を精度保持するため文字列で送受信する(例: `"123456789012"`)。
-
-ユーザーには登録時に4文字の知り合いコード(`friend_code`)が払い出される。`warhead`(特殊弾頭)は0〜3、`icon`(ランキングに出すPodアイコン)は0〜9。
+エンドポイント一覧・リクエスト/レスポンスの形は [`openapi.yaml`](./openapi.yaml) を参照([Swagger Editor](https://editor.swagger.io/)に貼ると見やすい)。`routes()`(`reservations.go`)と内容がずれていないか、ハンドラを変更したときはあわせて更新すること。
 
 ユーザーは複数のチーム(予約)のクルーに割り当てられるが、同じチーム内で同じユーザーを複数のクルーに割り当てることはできない(`attendees (reservation_id, user_id)` のユニーク制約)。
-
-`state`(チームの進行状況)は `ready`(デフォルト) / `playing` / `completed` / `cancelled` のいずれか。
