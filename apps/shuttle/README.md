@@ -17,6 +17,14 @@ dotnet build
 dotnet run
 ```
 
+## テスト
+
+```sh
+dotnet test shuttle.Tests
+```
+
+CI(`.github/workflows/ci-shuttle.yml`)はLinuxのarcランナーで動く。WinFormsに依存しないロジックは`shuttle.Core`に置き、テストはそれに対して行う。
+
 ## 設定(環境変数)
 
 | 変数 | デフォルト | 説明 |
@@ -31,9 +39,11 @@ dotnet run
 
 | パス | 内容 |
 | --- | --- |
-| `Session/SessionManager.cs` | ゲーム前→ゲーム中→ゲーム後の流れ。Unity・mantle・Wiiリモコンの中継 |
-| `Mantle/` | mantleのHTTP APIクライアント |
-| `Unity/` | UnityとのTCPサーバー・UDP送信 |
-| `Protocol/` | Unityとやりとりするメッセージ(ND-JSON)の定義 |
-| `Pods/WiimoteHub.cs` | Wiiリモコンの検出・ポーリング・振動 |
+| `Program.cs` / `Form1` | WinFormsの画面(ログ表示)と起動処理 |
+| `shuttle.Core/Session/SessionManager.cs` | ゲーム前→ゲーム中→ゲーム後の流れ。Unity・mantle・Wiiリモコンの中継 |
+| `shuttle.Core/Mantle/` | mantleのHTTP APIクライアント |
+| `shuttle.Core/Unity/` | UnityとのTCPサーバー・UDP送信 |
+| `shuttle.Core/Protocol/` | Unityとやりとりするメッセージ(ND-JSON)の定義 |
+| `shuttle.Core/Pods/` | Podの入力(`IPodInput`)と、その実機実装`WiimoteHub`(Wiiリモコンの検出・ポーリング・振動) |
+| `shuttle.Tests/` | `shuttle.Core`のテスト(xUnit) |
 | `WiimoteApi/` | Wiiリモコンのライブラリ([Unity-Wiimote](https://github.com/Flafla2/Unity-Wiimote)の移植、MIT)と[hidapi](https://github.com/libusb/hidapi).dll(BSD)。ライセンスは`WiimoteApi/LICENSE.txt`・`WiimoteApi/native/win-x64/LICENSE-hidapi.txt`で、ビルド出力の`licenses/`にもコピーされる |

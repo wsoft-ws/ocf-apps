@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="shuttle.csproj" />
+  <Project Path="shuttle.Core/shuttle.Core.csproj" />
+  <Project Path="shuttle.Tests/shuttle.Tests.csproj" />
   <Project Path="WiimoteApi/WiimoteApi.csproj" />
 </Solution>
