@@ -1,5 +1,16 @@
 # Changelog
 
+## [v0.0.13](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.12...v0.0.13) - 2026-10-27
+
+- 予約詳細画面にstate変更UIを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/144
+- mantle/geofrontにOpenTelemetryトレース計装を追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/147
+- chore(deps): update dependency knip to v6.42.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/148
+- build-and-pushのdetectジョブがpnpm-lock.yaml更新時に無言で落ちるのを修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/149
+- chore(deps): update dependency baseline-browser-mapping to v2.11.30 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/150
+- デイリーランキングを実装 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/152
+- chore(deps): update dependency lucide-react to v1.60.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/151
+- fix(geofront): 知り合い追加・採用通知・勤務予定・Pod設定をデザインの修正に合わせる by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/146
+
 ## [v0.0.12](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.11...v0.0.12) - 2026-10-26
 
 - fix: geofrontでスクロール領域外のドラッグで画面全体が動くのを防ぐ by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/138
