@@ -88,3 +88,8 @@ ALTER TABLE attendees ADD COLUMN IF NOT EXISTS pod_id BIGINT;
 -- チーム(予約)内では同じPodを複数のクルーに割り当てられない(user_idと同様)。
 CREATE UNIQUE INDEX IF NOT EXISTS attendees_reservation_id_pod_id_key
     ON attendees (reservation_id, pod_id);
+
+-- daily_high_score: その日(JST)のベストスコア。daily_score_date(JST)が今日でなければ
+-- 実質0として扱う(更新時にアプリ層で日替わりリセットする。バッチ処理は不要)。
+ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_high_score BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_score_date DATE;

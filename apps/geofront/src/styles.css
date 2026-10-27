@@ -1791,21 +1791,6 @@ input {
   color: var(--muted);
 }
 
-.ranking-pending {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px;
-  border: 2px dashed var(--orbit-haze);
-  border-radius: 14px;
-  text-align: center;
-}
-
-.ranking-pending__title {
-  font-size: 15px;
-  font-weight: 700;
-}
-
 /* 一覧の下に固定する自分の順位 */
 .my-rank-bar {
   flex-shrink: 0;

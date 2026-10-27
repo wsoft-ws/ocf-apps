@@ -164,12 +164,20 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 
 	var u User
 	err := scanUser(s.db.QueryRow(r.Context(),
+		// daily_high_scoreは「今日(JST)のベストスコア」。日付がまだ今日でなければ
+		// 古い値を捨てて今回のスコアで始め、今日ならGREATESTで更新する。
 		`UPDATE users SET
 		   nickname = COALESCE($1, nickname),
 		   high_score = COALESCE($2, high_score),
 		   ranked = COALESCE($3, ranked),
 		   warhead = COALESCE($4, warhead),
-		   icon = COALESCE($5, icon)
+		   icon = COALESCE($5, icon),
+		   daily_high_score = CASE
+		     WHEN $2::BIGINT IS NULL THEN daily_high_score
+		     WHEN daily_score_date IS DISTINCT FROM (now() AT TIME ZONE 'Asia/Tokyo')::date THEN $2::BIGINT
+		     ELSE GREATEST(daily_high_score, $2::BIGINT)
+		   END,
+		   daily_score_date = CASE WHEN $2::BIGINT IS NULL THEN daily_score_date ELSE (now() AT TIME ZONE 'Asia/Tokyo')::date END
 		 WHERE id = $6
 		 RETURNING `+userColumns,
 		in.Nickname, in.HighScore, in.Ranked, in.Warhead, in.Icon, id), &u)
@@ -198,6 +206,8 @@ type Ranking struct {
 	Top     []RankingEntry `json:"top"`
 	Nearby  []RankingEntry `json:"nearby"`
 	Friends []RankingEntry `json:"friends"`
+	// Daily は今日(JST)のベストスコアだけで集計した上位15人
+	Daily []RankingEntry `json:"daily"`
 	// Total はランキングに掲載されている人数
 	Total int64 `json:"total"`
 }
@@ -259,13 +269,29 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	daily, err := s.queryRanking(r.Context(),
+		`WITH daily_ranked AS (
+		   SELECT id, nickname, daily_high_score AS high_score, icon,
+		          ROW_NUMBER() OVER (ORDER BY daily_high_score DESC, id ASC) AS rank
+		   FROM users
+		   WHERE ranked = true AND daily_high_score > 0
+		         AND daily_score_date = (now() AT TIME ZONE 'Asia/Tokyo')::date
+		 )
+		 SELECT id, nickname, high_score, icon, rank, false FROM daily_ranked
+		 WHERE rank <= $1
+		 ORDER BY rank`, rankingSize)
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to get ranking")
+		return
+	}
+
 	var total int64
 	if err := s.db.QueryRow(r.Context(), `SELECT count(*) FROM users WHERE ranked = true`).Scan(&total); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to get ranking")
 		return
 	}
 
-	writeJSON(w, http.StatusOK, Ranking{Top: top, Nearby: nearby, Friends: friends, Total: total})
+	writeJSON(w, http.StatusOK, Ranking{Top: top, Nearby: nearby, Friends: friends, Daily: daily, Total: total})
 }
 
 // addAcquaintance は相手の知り合いコードを指定して知り合いを手動追加する

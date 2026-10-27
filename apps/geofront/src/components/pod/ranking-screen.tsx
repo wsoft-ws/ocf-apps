@@ -70,11 +70,15 @@ export function RankingScreen() {
 
   useEffect(load, []);
 
-  const entries = ranking ? (view === "friends" ? ranking.friends : mergeRanking(ranking)) : [];
+  const entries = ranking ? (view === "friends" ? ranking.friends : view === "daily" ? ranking.daily : mergeRanking(ranking)) : [];
   const myIndex = entries.findIndex((e) => e.id === myId);
   const me = myIndex >= 0 ? entries[myIndex] : null;
-  // 全体は全掲載者の中での順位、知り合いは知り合いの中での順位
-  const myPlace = me ? (view === "friends" ? { rank: myIndex + 1, of: entries.length } : { rank: me.rank, of: ranking?.total ?? null }) : null;
+  // 全体は全掲載者の中での順位、知り合いは知り合いの中での順位、デイリーは今日の掲載人数が別物なので出さない
+  const myPlace = me
+    ? view === "friends"
+      ? { rank: myIndex + 1, of: entries.length }
+      : { rank: me.rank, of: view === "daily" ? null : ranking?.total ?? null }
+    : null;
 
   return (
     <Screen
@@ -96,7 +100,7 @@ export function RankingScreen() {
         <>
           <ScreenBar />
           <h1 className="screen-heading">{active.title}</h1>
-          {state === "ready" && view !== "daily" && myPlace && (
+          {state === "ready" && myPlace && (
             <span className="screen-count screen-count--rank">
               {myPlace.rank}
               <span className="screen-count__total">位{myPlace.of !== null && ` / ${myPlace.of}人`}</span>
@@ -126,12 +130,7 @@ export function RankingScreen() {
         </div>
 
         <div className="ranking-body">
-          {view === "daily" ? (
-            <div className="ranking-pending">
-              <span className="ranking-pending__title">デイリーランキングは準備中です</span>
-              <span className="hint">1回ごとのスコアを記録できるようになったら、ここに今日の順位が出ます。</span>
-            </div>
-          ) : state === "loading" ? (
+          {state === "loading" ? (
             <span className="hint hint--center">読み込み中…</span>
           ) : state === "failed" ? (
             <>
@@ -175,7 +174,7 @@ export function RankingScreen() {
           </Link>
         </div>
 
-        {view !== "daily" && state === "ready" && (
+        {state === "ready" && (
           <div className="my-rank-bar">
             {me && myPlace ? (
               <>
