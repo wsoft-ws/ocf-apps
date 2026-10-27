@@ -25,6 +25,10 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
     readonly List<PodRemote> remotes = [];
     readonly CancellationTokenSource cts = new();
     Thread? thread;
+    volatile IReadOnlyList<PodStatus> statuses = [];
+
+    /// <summary>Podに割り当てたWiiリモコンの最新状態(デバッグ表示用)。任意のスレッドから読める</summary>
+    public IReadOnlyList<PodStatus> Statuses => statuses;
 
     public void Start()
     {
@@ -53,6 +57,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
                 lock (remotes)
                 {
                     foreach (var remote in remotes) Poll(remote);
+                    statuses = remotes.Select(r => r.Status!).ToArray();
                 }
                 Thread.Sleep(PollInterval);
             }
@@ -67,6 +72,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
             {
                 foreach (var remote in remotes) WiimoteManager.Cleanup(remote.Wiimote);
                 remotes.Clear();
+                statuses = [];
             }
             HIDapi.hid_exit();
         }
@@ -119,6 +125,28 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
             wiimote.RumbleOn = rumble;
             wiimote.SendStatusInfoRequest();
         }
+
+        remote.Status = new PodStatus(
+            remote.PodId, $"{wiimote.Type} {wiimote.hidapi_path}", ret == 0, pointer,
+            ReadButtons(wiimote), ReadIrDots(wiimote), wiimote.Status.battery_level);
+    }
+
+    static WiimoteButtons ReadButtons(Wiimote wiimote)
+    {
+        var b = wiimote.Button;
+        return new(b.a, b.b, b.one, b.two, b.plus, b.minus, b.home, b.d_up, b.d_down, b.d_left, b.d_right);
+    }
+
+    // IRカメラの生データ。見えていない点は-1になっている
+    static IrDot[] ReadIrDots(Wiimote wiimote)
+    {
+        var ir = wiimote.Ir.ir;
+        var dots = new List<IrDot>(4);
+        for (var i = 0; i < ir.GetLength(0); i++)
+        {
+            if (ir[i, 0] >= 0 && ir[i, 1] >= 0) dots.Add(new IrDot(ir[i, 0], ir[i, 1]));
+        }
+        return [.. dots];
     }
 
     static PodPointer ReadPointer(Wiimote wiimote, bool connected)
@@ -146,5 +174,6 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
         public PodPointer? LastPointer { get; set; }
         public bool LastTrigger { get; set; }
         public DateTime RumbleUntil { get; set; }
+        public PodStatus? Status { get; set; }
     }
 }

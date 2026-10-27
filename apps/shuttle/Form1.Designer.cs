@@ -29,20 +29,51 @@
         private void InitializeComponent()
         {
             logTextBox = new TextBox();
+            menuStrip = new MenuStrip();
+            debugMenuItem = new ToolStripMenuItem();
+            aimDebugMenuItem = new ToolStripMenuItem();
+            buttonDebugMenuItem = new ToolStripMenuItem();
+            menuStrip.SuspendLayout();
             SuspendLayout();
             //
             // logTextBox
             //
             logTextBox.Dock = DockStyle.Fill;
             logTextBox.Font = new Font("Consolas", 9F);
-            logTextBox.Location = new Point(0, 0);
+            logTextBox.Location = new Point(0, 24);
             logTextBox.Multiline = true;
             logTextBox.Name = "logTextBox";
             logTextBox.ReadOnly = true;
             logTextBox.ScrollBars = ScrollBars.Both;
-            logTextBox.Size = new Size(800, 450);
+            logTextBox.Size = new Size(800, 426);
             logTextBox.TabIndex = 0;
             logTextBox.WordWrap = false;
+            //
+            // menuStrip
+            //
+            menuStrip.Items.AddRange(new ToolStripItem[] { debugMenuItem });
+            menuStrip.Location = new Point(0, 0);
+            menuStrip.Name = "menuStrip";
+            menuStrip.Size = new Size(800, 24);
+            menuStrip.TabIndex = 1;
+            //
+            // debugMenuItem
+            //
+            debugMenuItem.DropDownItems.AddRange(new ToolStripItem[] { aimDebugMenuItem, buttonDebugMenuItem });
+            debugMenuItem.Name = "debugMenuItem";
+            debugMenuItem.Text = "デバッグ(&D)";
+            //
+            // aimDebugMenuItem
+            //
+            aimDebugMenuItem.Name = "aimDebugMenuItem";
+            aimDebugMenuItem.Text = "照準(&A)";
+            aimDebugMenuItem.Click += aimDebugMenuItem_Click;
+            //
+            // buttonDebugMenuItem
+            //
+            buttonDebugMenuItem.Name = "buttonDebugMenuItem";
+            buttonDebugMenuItem.Text = "ボタン(&B)";
+            buttonDebugMenuItem.Click += buttonDebugMenuItem_Click;
             //
             // Form1
             //
@@ -50,8 +81,12 @@
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
             Controls.Add(logTextBox);
+            Controls.Add(menuStrip);
+            MainMenuStrip = menuStrip;
             Name = "Form1";
             Text = "shuttle";
+            menuStrip.ResumeLayout(false);
+            menuStrip.PerformLayout();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -59,5 +94,9 @@
         #endregion
 
         private TextBox logTextBox;
+        private MenuStrip menuStrip;
+        private ToolStripMenuItem debugMenuItem;
+        private ToolStripMenuItem aimDebugMenuItem;
+        private ToolStripMenuItem buttonDebugMenuItem;
     }
 }

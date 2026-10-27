@@ -17,6 +17,13 @@ dotnet build
 dotnet run
 ```
 
+## デバッグ画面
+
+メイン画面(ログ表示)のメニュー「デバッグ」から開く。どちらもPodに割り当てたWiiリモコンを横に並べて表示する。
+
+- **照準**: aimで送る照準(左下原点の0~1)と、IRカメラが捉えている点の生データ
+- **ボタン**: 押されているボタン(Bはトリガー)
+
 ## 設定(環境変数)
 
 | 変数 | デフォルト | 説明 |
@@ -35,5 +42,6 @@ dotnet run
 | `Mantle/` | mantleのHTTP APIクライアント |
 | `Unity/` | UnityとのTCPサーバー・UDP送信 |
 | `Protocol/` | Unityとやりとりするメッセージ(ND-JSON)の定義 |
-| `Pods/WiimoteHub.cs` | Wiiリモコンの検出・ポーリング・振動 |
+| `Pods/WiimoteHub.cs` | Wiiリモコンの検出・ポーリング・振動。デバッグ表示用の最新状態(`PodStatus`)も持つ |
+| `DebugViews/` | デバッグ画面(照準・ボタン) |
 | `WiimoteApi/` | Wiiリモコンのライブラリ([Unity-Wiimote](https://github.com/Flafla2/Unity-Wiimote)の移植、MIT)と[hidapi](https://github.com/libusb/hidapi).dll(BSD)。ライセンスは`WiimoteApi/LICENSE.txt`・`WiimoteApi/native/win-x64/LICENSE-hidapi.txt`で、ビルド出力の`licenses/`にもコピーされる |
