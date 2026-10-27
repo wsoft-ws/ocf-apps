@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.0.15](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.14...v0.0.15) - 2026-10-27
+
+- docs(mantle): APIをOpenAPI仕様(openapi.yaml)に起こす by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/156
+- feat(shuttle): Unity・mantle・Wiiリモコンを中継する枠組みを作る by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/157
+- feat(shuttle): デバッグ画面と、IRを基準にモーションセンサーで補う照準 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/160
+
 ## [v0.0.14](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.13...v0.0.14) - 2026-10-27
 
 - feat(geofront): 特殊弾頭をHeavy・Spread・Rapid・Homingに入れ替える by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/153
