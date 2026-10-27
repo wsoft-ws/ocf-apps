@@ -20,8 +20,13 @@ public sealed record ShuttleOptions
     /// <summary>検出順のWiiリモコンに割り当てるPodID</summary>
     public IReadOnlyList<long> PodIds { get; init; } = [1, 2, 3];
 
-    public static ShuttleOptions FromEnvironment()
+    public static ShuttleOptions FromEnvironment() => From(Environment.GetEnvironmentVariable);
+
+    // テストでプロセスの環境変数を書き換えずに済むよう、読み取り元を差し替えられるようにしている
+    internal static ShuttleOptions From(Func<string, string?> getenv)
     {
+        string? Env(string key) => getenv(key) is { Length: > 0 } v ? v : null;
+
         var o = new ShuttleOptions();
         return o with
         {
@@ -32,6 +37,4 @@ public sealed record ShuttleOptions
             PodIds = Env("POD_IDS") is { } pods ? pods.Split(',', StringSplitOptions.TrimEntries).Select(long.Parse).ToList() : o.PodIds,
         };
     }
-
-    static string? Env(string key) => Environment.GetEnvironmentVariable(key) is { Length: > 0 } v ? v : null;
 }

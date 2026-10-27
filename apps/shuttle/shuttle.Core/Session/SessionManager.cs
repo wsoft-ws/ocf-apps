@@ -23,7 +23,7 @@ public sealed class SessionManager : IUnityMessageHandler
 
     readonly MantleClient mantle;
     readonly UnityUdpSender udp;
-    readonly WiimoteHub wiimotes;
+    readonly IPodInput pods;
     readonly ShuttleOptions options;
 
     readonly Lock gate = new();
@@ -33,14 +33,14 @@ public sealed class SessionManager : IUnityMessageHandler
     Dictionary<long, long> seqs = [];   // podId -> 直前に使ったseq
     long shotId;
 
-    public SessionManager(MantleClient mantle, UnityUdpSender udp, WiimoteHub wiimotes, ShuttleOptions options)
+    public SessionManager(MantleClient mantle, UnityUdpSender udp, IPodInput pods, ShuttleOptions options)
     {
         this.mantle = mantle;
         this.udp = udp;
-        this.wiimotes = wiimotes;
+        this.pods = pods;
         this.options = options;
-        wiimotes.Aimed += OnAimed;
-        wiimotes.Fired += OnFired;
+        pods.Aimed += OnAimed;
+        pods.Fired += OnFired;
     }
 
     public Task HandleAsync(UnityInbound message, UnityConnection connection, CancellationToken ct) => message.Type switch
@@ -153,7 +153,7 @@ public sealed class SessionManager : IUnityMessageHandler
         udp.Send(message);
         Log.Info($"shot pod={podId} shotId={message.ShotId}");
 
-        wiimotes.Rumble(podId, ShotRumble);
+        pods.Rumble(podId, ShotRumble);
         // TODO: SEの再生
     }
 

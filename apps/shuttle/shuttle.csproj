@@ -6,12 +6,12 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- WiimoteApiは別プロジェクトなのでこちらのglobから外す -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);WiimoteApi\**</DefaultItemExcludes>
+    <!-- サブフォルダのプロジェクトはそれぞれ別プロジェクトなのでこちらのglobから外す -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);WiimoteApi\**;shuttle.Core\**;shuttle.Tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="WiimoteApi\WiimoteApi.csproj" />
+    <ProjectReference Include="shuttle.Core\shuttle.Core.csproj" />
   </ItemGroup>
 
 </Project>

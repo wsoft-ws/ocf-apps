@@ -12,7 +12,7 @@ public readonly record struct PodPointer(bool Valid, double X, double Y, string 
 /// 接続済みのWiiリモコンを検出順にPodIDへ割り当て、専用スレッドでポーリングする。
 /// WiimoteApiはスレッドセーフではないので、HIDの読み書きはすべてポーリングスレッドで行う。
 /// </summary>
-public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
+public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IPodInput, IDisposable
 {
     static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(10);
 
@@ -32,7 +32,6 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
         thread.Start();
     }
 
-    /// <summary>指定したPodのWiiリモコンを一定時間振動させる</summary>
     public void Rumble(long podId, TimeSpan duration)
     {
         lock (remotes)
