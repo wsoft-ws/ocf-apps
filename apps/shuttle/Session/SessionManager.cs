@@ -29,8 +29,8 @@ public sealed class SessionManager : IUnityMessageHandler
     readonly Lock gate = new();
     SessionPhase phase = SessionPhase.Idle;
     long sid;
-    HashSet<long> podIds = [];
-    Dictionary<long, long> seqs = [];   // podId -> 直前に使ったseq
+    Dictionary<long, int> warheads = [];    // セッションのPod。podId -> 今装填している特殊弾頭のID
+    Dictionary<long, long> seqs = [];       // podId -> 直前に使ったseq
     long shotId;
 
     public SessionManager(MantleClient mantle, UnityUdpSender udp, WiimoteHub wiimotes, ShuttleOptions options)
@@ -44,9 +44,9 @@ public sealed class SessionManager : IUnityMessageHandler
     }
 
     /// <summary>今のステップ(デバッグ表示用)</summary>
-    public (SessionPhase Phase, long Sid, IReadOnlyCollection<long> PodIds) State
+    public (SessionPhase Phase, long Sid, IReadOnlyCollection<long> PodIds, IReadOnlyDictionary<long, int> Warheads) State
     {
-        get { lock (gate) return (phase, sid, podIds.ToArray()); }
+        get { lock (gate) return (phase, sid, warheads.Keys.ToArray(), new Dictionary<long, int>(warheads)); }
     }
 
     /// <summary>セッションを破棄して待機状態に戻す(デバッグ用)。mantle・Unityには何も送らない</summary>
@@ -65,6 +65,7 @@ public sealed class SessionManager : IUnityMessageHandler
         MessageType.SessionCreate => OnSessionCreateAsync(message, connection, ct),
         MessageType.SessionReady => OnSessionReady(message),
         MessageType.SessionEnd => OnSessionEndAsync(message, connection, ct),
+        MessageType.Elementario => OnElementario(message),
         _ => Unknown(message),
     };
 
@@ -85,7 +86,7 @@ public sealed class SessionManager : IUnityMessageHandler
         {
             phase = SessionPhase.Preparing;
             sid = message.Sid;
-            podIds = pods.Select(p => long.Parse(p.Id)).ToHashSet();
+            warheads = pods.ToDictionary(p => long.Parse(p.Id), p => p.WarheadId);
             seqs = [];
             shotId = 0;
             udp.Target = connection.RemoteAddress is { } address ? new IPEndPoint(address, options.UnityUdpPort) : null;
@@ -140,6 +141,29 @@ public sealed class SessionManager : IUnityMessageHandler
         await connection.SendAsync(new SessionEndAck(message.Sid, success), ct);
     }
 
+    // ゲーム中の特殊弾頭の変更。以降のshotに載せる弾頭IDを差し替える。Unityへの返信はしない
+    Task OnElementario(UnityInbound message)
+    {
+        if (message is not { PodId: { } podId, WarheadId: { } warheadId })
+        {
+            Log.Error($"elementario without podId or warheadId: sid={message.Sid}");
+            return Task.CompletedTask;
+        }
+
+        int previous;
+        lock (gate)
+        {
+            if (phase == SessionPhase.Idle || sid != message.Sid || !warheads.TryGetValue(podId, out previous))
+            {
+                Log.Error($"unexpected elementario: sid={message.Sid} pod={podId} (current sid={sid}, phase={phase})");
+                return Task.CompletedTask;
+            }
+            warheads[podId] = warheadId;
+        }
+        Log.Info($"warhead changed: pod={podId} {previous} -> {warheadId}");
+        return Task.CompletedTask;
+    }
+
     static Task Unknown(UnityInbound message)
     {
         Log.Error($"unknown message type: {message.Type}");
@@ -152,7 +176,7 @@ public sealed class SessionManager : IUnityMessageHandler
         AimMessage message;
         lock (gate)
         {
-            if (phase != SessionPhase.Playing || !podIds.Contains(podId)) return;
+            if (phase != SessionPhase.Playing || !warheads.ContainsKey(podId)) return;
             message = new AimMessage(sid, podId, NextSeq(podId), pointer.Valid, pointer.X, pointer.Y, pointer.Screen);
         }
         udp.Send(message);
@@ -164,11 +188,11 @@ public sealed class SessionManager : IUnityMessageHandler
         ShotMessage message;
         lock (gate)
         {
-            if (phase != SessionPhase.Playing || !podIds.Contains(podId)) return;
-            message = new ShotMessage(sid, podId, NextSeq(podId), ++shotId, pointer.Valid, pointer.X, pointer.Y, pointer.Screen);
+            if (phase != SessionPhase.Playing || !warheads.TryGetValue(podId, out var warheadId)) return;
+            message = new ShotMessage(sid, podId, NextSeq(podId), ++shotId, warheadId, pointer.Valid, pointer.X, pointer.Y, pointer.Screen);
         }
         udp.Send(message);
-        Log.Info($"shot pod={podId} shotId={message.ShotId}");
+        Log.Info($"shot pod={podId} shotId={message.ShotId} warhead={message.WarheadId}");
 
         wiimotes.Rumble(podId, ShotRumble);
         // TODO: SEの再生

@@ -43,6 +43,11 @@ public sealed class UnityEmulator : IUnityConnection
         new UnityInbound(MessageType.SessionReady, sid, success, null, null),
         new { type = MessageType.SessionReady, sid, success });
 
+    /// <summary>ゲーム中の特殊弾頭の変更を送る(shuttleからの返信はない)</summary>
+    public Task ElementarioAsync(long sid, long podId, int warheadId) => SendToShuttleAsync(
+        new UnityInbound(MessageType.Elementario, sid, false, null, null, podId, warheadId),
+        new { type = MessageType.Elementario, sid, podId, warheadId });
+
     /// <summary>session_endを送る。結果は受け取ったshotの数だけ入れる(当たり判定はUnityの仕事なので0)</summary>
     public Task EndAsync(long sid, string reason, IEnumerable<long> podIds)
     {

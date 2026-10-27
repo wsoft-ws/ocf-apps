@@ -8,6 +8,7 @@ public static class MessageType
     public const string SessionCreate = "session_create";
     public const string SessionReady = "session_ready";
     public const string SessionEnd = "session_end";
+    public const string Elementario = "elementario";    // ゲーム中の特殊弾頭の変更。返信はしない
 
     // Shuttle→Unity (TCP)
     public const string SessionPrepare = "session_prepare";
@@ -34,7 +35,9 @@ public sealed record UnityInbound(
     long Sid,
     bool Success,                       // session_ready
     string? Reason,                     // session_end: completed|error
-    IReadOnlyList<PodResult>? Pods);    // session_end
+    IReadOnlyList<PodResult>? Pods,     // session_end
+    long? PodId = null,                 // elementario
+    int? WarheadId = null);             // elementario: 変更後の特殊弾頭のID
 
 public sealed record PodResult(
     long PodId,
@@ -65,7 +68,8 @@ public sealed record AimMessage(long Sid, long PodId, long Seq, bool Valid, doub
 }
 
 /// <param name="ShotId">発射識別ID</param>
-public sealed record ShotMessage(long Sid, long PodId, long Seq, long ShotId, bool Valid, double X, double Y, string Screen)
+/// <param name="WarheadId">撃ったときに装填していた特殊弾頭のID(session_prepareで渡したもの、elementarioで変わる)</param>
+public sealed record ShotMessage(long Sid, long PodId, long Seq, long ShotId, int WarheadId, bool Valid, double X, double Y, string Screen)
 {
     [JsonPropertyOrder(-1)] public string Type => MessageType.Shot;
 }
