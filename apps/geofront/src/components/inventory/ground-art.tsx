@@ -20,9 +20,11 @@ export function BreakRoomArt() {
       <rect x="116" y="146" width="18" height="24" rx="3" fill="#FBF8F4" />
       <path className="steam" d="M46 138 q4 -6 0 -12 q-4 -6 0 -12" stroke="#FBF8F4" strokeWidth="2" fill="none" />
       <path className="steam steam--late" d="M88 140 q4 -6 0 -12" stroke="#FBF8F4" strokeWidth="2" fill="none" />
-      <rect x="152" y="130" width="22" height="40" rx="4" fill="#6A6264" />
-      <circle cx="163" cy="124" r="12" fill="#7FA39A" />
-      <circle cx="154" cy="116" r="8" fill="#6E9289" />
+      <g transform="translate(36 10)">
+        <rect x="152" y="130" width="22" height="30" rx="4" fill="#6A6264" />
+        <circle cx="163" cy="124" r="11" fill="#7FA39A" />
+        <circle cx="155" cy="119" r="7" fill="#6E9289" />
+      </g>
     </svg>
   );
 }
@@ -35,6 +37,8 @@ export function ShelfArt() {
       <rect width="390" height="230" fill="#DCC3B4" />
       <rect width="390" height="44" fill="#D2B6A8" />
       <path d="M190 0 L210 0 L270 230 L130 230 Z" fill="#F4E6D8" opacity="0.28" />
+      {/* 見出しが大きくなったぶん、棚を下にずらす */}
+      <g transform="translate(0 56)">
       <rect x="20" y="96" width="6" height="134" fill="#8A7B75" />
       <rect x="364" y="96" width="6" height="134" fill="#8A7B75" />
       <rect x="20" y="140" width="350" height="7" fill="#8A7B75" />
@@ -49,6 +53,7 @@ export function ShelfArt() {
       <path d="M215 188 a8 6 0 0 1 16 0 v3 a8 4 0 0 1 -16 0 z" fill="#3E3836" />
       <rect x="252" y="170" width="40" height="30" fill="#9C8C85" />
       <rect x="300" y="178" width="58" height="22" fill="#C9A27E" />
+      </g>
     </svg>
   );
 }

@@ -356,6 +356,8 @@ function AddFriendSheet({
   return (
     <div
       className="sheet-backdrop"
+      // コード入力中はキーボードが下半分を覆うので、シートを上に出す
+      data-placement={state.step === "input" ? "top" : "bottom"}
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}

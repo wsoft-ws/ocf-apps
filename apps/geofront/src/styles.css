@@ -60,6 +60,11 @@ input {
   color: inherit;
 }
 
+/* iOSは16px未満の入力欄にフォーカスすると画面を拡大し、キーボードと合わせて画面がずれるので16px以上にする */
+input {
+  font-size: max(16px, 1em);
+}
+
 /* ---------- ステージ(1画面ぶんの枠) ---------- */
 
 .stage-wrap {
@@ -135,8 +140,47 @@ input {
   transition: opacity 0.4s;
 }
 
-.stage[data-phase="rest"][data-side="orbit"] .scenery-tether {
+.stage[data-phase="rest"][data-side="orbit"] .scenery-tether:not(.scenery-tether--setup) {
   opacity: 1;
+}
+
+/* Pod設定では母船が右下に寄り、つなぐ線も差し替える */
+.scenery-mothership {
+  transition: transform 0.4s var(--ease);
+}
+
+/* CSSのtransformはSVGのtransform属性を置き換えるので、位置はデザインの座標そのものを書く */
+.scenery-mothership {
+  transform: translate(246px, 158px);
+}
+
+.stage[data-phase="rest"]:has(.screen[data-scene="setup"]) .scenery-mothership {
+  transform: translate(262px, 188px);
+}
+
+.stage[data-phase="rest"][data-side="orbit"]:has(.screen[data-scene="setup"]) .scenery-tether {
+  opacity: 0;
+}
+
+.stage[data-phase="rest"][data-side="orbit"]:has(.screen[data-scene="setup"]) .scenery-tether--setup {
+  opacity: 1;
+}
+
+/* ヘッダーを低くした画面は、風景を上から切り詰めて見せる(Podも同じだけ上げる) */
+.stage[data-phase="rest"][data-side="orbit"]:has(.screen[data-crop="40"]) .scenery-strip {
+  transform: translateY(calc(-600 * var(--u)));
+}
+
+.stage[data-phase="rest"][data-side="orbit"]:has(.screen[data-crop="40"]) .pod-capsule {
+  top: calc(143 * var(--u));
+}
+
+.stage[data-phase="rest"][data-side="ground"]:has(.screen[data-crop="34"]) .scenery-strip {
+  transform: translateY(calc(-1894 * var(--u)));
+}
+
+.stage[data-phase="rest"][data-side="ground"]:has(.screen[data-crop="34"]) .pod-capsule {
+  top: calc(166 * var(--u));
 }
 
 /* ---------- Pod(カプセル) ---------- */
@@ -156,7 +200,7 @@ input {
 }
 
 .stage[data-phase="rest"][data-side="ground"] .pod-capsule {
-  left: calc(307 * var(--u));
+  left: calc(47 * var(--u));
   top: calc(200 * var(--u));
 }
 
@@ -166,7 +210,7 @@ input {
 }
 
 .stage:not([data-phase="rest"])[data-side="ground"] .pod-capsule {
-  left: calc(307 * var(--u));
+  left: calc(47 * var(--u));
   top: calc(100cqh - 96 * var(--u));
 }
 
@@ -264,6 +308,10 @@ input {
   height: calc(270 * var(--u));
 }
 
+.stage[data-phase="rest"]:has(.screen[data-head="256"]) .scenery-clip {
+  height: calc(256 * var(--u));
+}
+
 .stage[data-phase="rest"]:has(.screen[data-head="250"]) .scenery-clip {
   height: calc(250 * var(--u));
 }
@@ -337,7 +385,7 @@ input {
   border: 2px solid currentColor;
   border-radius: 999px;
   background: transparent;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -361,25 +409,23 @@ input {
   background: var(--paper);
   box-shadow: 0 3px 0 var(--ink);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   text-decoration: none;
 }
 
 /* ホームの大きな見出し(Pod No.16・日付) */
-.screen-title {
-  margin: 6px 0 0;
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 200;
-  line-height: 1;
-}
-
-/* タブ画面の見出し(本日のミッション・見取り図など) */
-.screen-heading {
+/* 画面の見出し。英字はOutfit、日本語はZen Maru Gothicの細字(300)で、全画面同じ大きさにそろえる */
+.screen-title,
+.screen-heading,
+.screen-no {
   margin: 8px 0 0;
-  font-size: 20px;
-  font-weight: 700;
+  font-family: "Outfit", "Zen Maru Gothic", sans-serif;
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .screen-heading--tight {
@@ -388,7 +434,7 @@ input {
 
 .screen-progress__label {
   margin-bottom: 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -419,12 +465,12 @@ input {
 }
 
 .screen-row__main .screen-heading {
-  margin-top: 8px;
+  margin-top: 0;
 }
 
 .screen-count {
   font-family: var(--font-display);
-  font-size: 52px;
+  font-size: 44px;
   font-weight: 200;
   line-height: 0.9;
 }
@@ -453,14 +499,11 @@ input {
 }
 
 .screen-aside {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .screen-no {
-  font-family: var(--font-display);
-  font-size: 44px;
-  font-weight: 200;
-  line-height: 1;
+  margin: 0;
 }
 
 .dept-chip {
@@ -499,7 +542,7 @@ input {
   border: 2px solid currentColor;
   border-radius: 999px;
   color: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   text-decoration: none;
 }
@@ -508,16 +551,10 @@ input {
   background: #e9dccf;
 }
 
-.screen-title__sub {
-  font-size: 22px;
-  font-weight: 300;
-  opacity: 0.75;
-}
-
 .dept-chip--small {
   margin-top: 0;
   padding: 3px 10px 3px 7px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .dept-chip__dept {
@@ -612,6 +649,11 @@ input {
   overflow-y: auto;
 }
 
+/* 下端欄がある画面は、本文の下の余白を詰める */
+.app-window__body:has(+ .app-window__footer) {
+  padding-bottom: 12px;
+}
+
 .app-tabs {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -640,7 +682,7 @@ input {
 
 /* 軌道側はタブが4つで文字が長いので少し詰める */
 .stage[data-side="orbit"] .app-tabs__tab {
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -649,9 +691,22 @@ input {
   color: var(--paper);
 }
 
-.field-label {
+.field-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field-row__hint {
   font-size: 12px;
+  color: var(--muted);
+}
+
+.field-label {
+  font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 /* ---------- Pod設定.app ---------- */
@@ -687,7 +742,7 @@ input {
 
 .pod-name__status,
 .pod-name__retry {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .pod-name__retry {
@@ -792,7 +847,7 @@ input {
 }
 
 .warhead__effect {
-  font-size: 11px;
+  font-size: 12px;
   opacity: 0.85;
 }
 
@@ -878,6 +933,12 @@ input {
   animation: sheet-in 0.3s ease-out;
 }
 
+/* 入力中はキーボードに隠れないよう、シートを画面の上側に出す */
+.sheet-backdrop[data-placement="top"] {
+  justify-content: flex-start;
+  padding-top: 72px;
+}
+
 .sheet {
   margin: 0 12px 14px;
   overflow: hidden;
@@ -918,7 +979,7 @@ input {
 }
 
 .icon-preview__caption {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -956,8 +1017,10 @@ input {
 }
 
 .icon-choice__name {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .icon-choice--locked {
@@ -983,7 +1046,7 @@ input {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 
@@ -1040,7 +1103,7 @@ input {
 }
 
 .add-friend__lead {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--muted);
 }
@@ -1068,7 +1131,7 @@ input {
 }
 
 .code-boxes:focus-within .code-boxes__box[data-active="true"] {
-  box-shadow: inset 0 0 0 3px var(--orbit-accent);
+  box-shadow: 0 0 0 3px var(--orbit-accent);
 }
 
 .code-boxes__input {
@@ -1090,7 +1153,7 @@ input {
   padding: 8px 12px;
   border: 2px dashed var(--ink);
   border-radius: 12px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -1136,7 +1199,7 @@ input {
 }
 
 .friend-card__rank {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -1148,7 +1211,7 @@ input {
 
 .friend-card__code {
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   color: var(--muted);
 }
@@ -1220,7 +1283,7 @@ input {
 }
 
 .hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -1275,7 +1338,7 @@ input {
 }
 
 .intro__lead {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--muted);
 }
@@ -1284,7 +1347,7 @@ input {
   margin: 0;
   padding-left: 10px;
   border-left: 3px solid var(--chip);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
 }
 
@@ -1299,7 +1362,7 @@ input {
 /* もぎり線の左右の切り欠き */
 .ticket__notch {
   position: absolute;
-  top: 81px;
+  top: 69px;
   width: 18px;
   height: 18px;
   border: 2.5px solid var(--ink);
@@ -1322,12 +1385,12 @@ input {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  height: 92px;
-  padding: 14px 18px 18px;
+  height: 80px;
+  padding: 12px 18px 14px;
 }
 
 .ticket__label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -1358,8 +1421,8 @@ input {
 .ticket__bottom {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px 18px;
+  gap: 8px;
+  padding: 12px 18px 14px;
 }
 
 .ticket__time-row {
@@ -1373,13 +1436,13 @@ input {
   border: 2px solid var(--ink);
   border-radius: 999px;
   background: var(--wait-bg);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .ticket__time {
   font-family: var(--font-display);
-  font-size: 56px;
+  font-size: 48px;
   font-weight: 200;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -1388,7 +1451,7 @@ input {
 .ticket__meta {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -1401,12 +1464,15 @@ input {
 }
 
 /* 予約確認の一番下(カウントダウンとボタン) */
-.ticket-actions {
+/* ウィンドウ下端に固定する欄(予約確認のカウントダウンと開始ボタン) */
+.app-window__footer {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: auto;
+  padding: 10px 14px 12px;
+  border-top: 2.5px solid var(--ink);
+  background: var(--paper);
 }
 
 .open-countdown {
@@ -1423,7 +1489,7 @@ input {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -1438,7 +1504,7 @@ input {
 
 .open-countdown__caption,
 .wait-card__caption {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 
@@ -1483,12 +1549,12 @@ input {
 }
 
 .wait-card__title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .wait-card__note {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 
@@ -1514,7 +1580,7 @@ input {
 }
 
 .score__label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -1556,7 +1622,7 @@ input {
 }
 
 .mission__note {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -1577,7 +1643,7 @@ input {
 }
 
 .ranking-tools__caption {
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
   color: var(--muted);
 }
@@ -1689,7 +1755,7 @@ input {
 
 .podium__nickname {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1774,7 +1840,7 @@ input {
   border: 1.5px solid var(--ink);
   border-radius: 999px;
   background: #ffffff;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -1782,12 +1848,12 @@ input {
 .team-tag {
   padding: 0 5px;
   background: var(--orbit-bg);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .ranking-setting-link {
   align-self: center;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -1813,7 +1879,7 @@ input {
 }
 
 .my-rank-bar__place small {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .my-rank-bar__name {
@@ -1833,7 +1899,7 @@ input {
 }
 
 .my-rank-bar__off {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -1853,7 +1919,7 @@ input {
 }
 
 .friend-code__label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -1952,13 +2018,13 @@ input {
 
 .debris-detail__rarity {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 1px;
   color: #d9915f;
 }
 
 .debris-detail__note {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -1966,7 +2032,7 @@ input {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -1985,7 +2051,7 @@ input {
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2008,7 +2074,7 @@ input {
   border-radius: 999px;
   background: #ffffff;
   color: var(--ink);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2084,14 +2150,14 @@ input {
   top: 4px;
   left: 8px;
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--muted);
 }
 
 .debris-detail__art .debris__no {
   top: 6px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 [data-tone="dark"] > .debris__no {
@@ -2101,7 +2167,7 @@ input {
 .debris__name {
   overflow: hidden;
   padding: 6px 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -2162,7 +2228,7 @@ input {
 }
 
 .stat__label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -2218,7 +2284,7 @@ input {
 
 .notice__meta {
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -2276,7 +2342,7 @@ input {
 
 .hive-link__preview {
   overflow: hidden;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -2288,7 +2354,7 @@ input {
   background: var(--ink);
   color: var(--paper);
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 /* ---------- Hive.app ---------- */
@@ -2327,7 +2393,7 @@ input {
 }
 
 .chat__who {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -2356,7 +2422,7 @@ input {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -2445,7 +2511,7 @@ input {
   padding: 6px 14px;
   border-bottom: 1.5px solid #c9b9ac;
   background: #f3ece4;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -2487,7 +2553,7 @@ input {
   border-radius: 999px;
   background: #ffffff;
   box-shadow: 0 2px 0 var(--ink);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2561,7 +2627,7 @@ input {
 
 .ledger-row__code {
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -2569,7 +2635,7 @@ input {
 
 .ledger-footer {
   padding: 10px 0 4px;
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
   color: var(--muted);
 }
@@ -2619,11 +2685,11 @@ input {
 }
 
 .stamp[data-size="sm"] {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .stamp[data-size="sm"] .stamp__date {
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .stamp[data-size="sm"][data-kind="missing"] {
@@ -2636,11 +2702,11 @@ input {
 }
 
 .stamp[data-size="md"] {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .stamp[data-size="md"] .stamp__date {
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .stamp[data-size="md"][data-kind="missing"] {
@@ -2656,11 +2722,11 @@ input {
 
 .stamp[data-size="lg"] {
   padding: 3px 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .stamp[data-size="lg"] .stamp__date {
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .item-title {
@@ -2677,7 +2743,7 @@ input {
 }
 
 .item-title__lead {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -2704,7 +2770,7 @@ input {
 }
 
 .fact dt {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -2728,7 +2794,7 @@ input {
 .check-log__title {
   margin: 0;
   padding-bottom: 2px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -2771,7 +2837,7 @@ input {
 }
 
 .check-log__note {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -2793,7 +2859,7 @@ input {
   border: 1.5px solid currentColor;
   border-radius: 999px;
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.08em;
 }

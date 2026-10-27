@@ -109,8 +109,10 @@ export function PodSetupScreen() {
 
   return (
     <Screen
-      headHeight={290}
+      headHeight={250}
       overlap={64}
+      crop={40}
+      scene="setup"
       overlay={
         pickerOpen && (
           <IconPicker current={settings.icon} onCancel={() => setPickerOpen(false)} onApply={changeIcon} />
@@ -119,9 +121,7 @@ export function PodSetupScreen() {
       head={
         <>
           <ScreenBar />
-          <h1 className="screen-title">
-            Pod {waiting ? <span className="screen-title__sub">未割当</span> : "No.16"}
-          </h1>
+          <h1 className="screen-title">Pod設定</h1>
           <span className="chip-row">
             <DeptChip />
             {team && (
@@ -140,7 +140,7 @@ export function PodSetupScreen() {
             <ClockIcon />
             <span className="wait-card__text">
               <span className="wait-card__title">受付前・集合 {formatClock(team.meetAt)}</span>
-              <span className="wait-card__note">受付で採用通知を見せると Pod が割り当てられます</span>
+              <span className="wait-card__note">受付で採用通知を見せてください</span>
             </span>
             <span className="wait-card__left">
               <span className="wait-card__caption">受付まで</span>
@@ -217,7 +217,10 @@ export function PodSetupScreen() {
           </div>
         </div>
 
-        <span className="field-label">特殊弾頭</span>
+        <span className="field-row">
+          <span className="field-label">特殊弾頭</span>
+          <span className="field-row__hint">タップした弾頭がそのまま装填されます</span>
+        </span>
         <div className="warheads">
           {WARHEADS.map((w) => (
             <button
@@ -235,7 +238,6 @@ export function PodSetupScreen() {
             </button>
           ))}
         </div>
-        {waiting && <span className="hint hint--center">受付で Pod が割り当てられたら、この装備で出撃します</span>}
       </AppWindow>
       <AppTabs label="Pod設定" tabs={POD_TABS} />
     </Screen>

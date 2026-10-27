@@ -48,7 +48,7 @@ export function Scenery() {
             <circle cx="195" cy="972" r="736" fill="#8C9BC0" />
             <circle cx="195" cy="986" r="736" fill="#6476A3" />
             {/* 母船 */}
-            <g transform="translate(246 158)">
+            <g className="scenery-mothership" transform="translate(246 158)">
               <rect y="6" width="74" height="12" fill="#C9D1E6" />
               <rect x="10" width="30" height="6" fill="#EEF0F5" />
               <path d="M74 6 L92 12 L74 18 Z" fill="#EEF0F5" />
@@ -60,6 +60,16 @@ export function Scenery() {
               y1="196"
               x2="244"
               y2="176"
+              stroke="#C9D1E6"
+              strokeDasharray="2 4"
+            />
+            {/* Pod設定では母船が右下に寄るので、つなぐ線も別に引く */}
+            <line
+              className="scenery-tether scenery-tether--setup"
+              x1="172"
+              y1="198"
+              x2="260"
+              y2="200"
               stroke="#C9D1E6"
               strokeDasharray="2 4"
             />
@@ -84,9 +94,9 @@ export function Scenery() {
             <rect y="1470" width="390" height="40" fill="#D2B6A8" />
             <rect y="1510" width="390" height="640" fill="#9C8C85" />
             <rect y="1560" width="390" height="590" fill="#8A7B75" />
-            <circle cx="320" cy="1356" r="16" fill="#F4E6D8" />
+            <circle cx="352" cy="1404" r="12" fill="#F4E6D8" />
             <Warehouse />
-            <rect x="284" y="1514" width="86" height="8" rx="4" fill="#8A7B75" />
+            <rect x="24" y="1514" width="86" height="8" rx="4" fill="#8A7B75" />
             <rect y="1522" width="390" height="4" fill="#5E5456" />
           </g>
         </svg>
@@ -104,29 +114,30 @@ function Warehouse() {
   const lit = "#F2C89B";
   const dark = "#6A6264";
   const windows: [number, number, string][] = [
-    [58, 1466, lit],
-    [84, 1466, dark],
-    [110, 1466, lit],
-    [136, 1466, dark],
-    [250, 1466, dark],
-    [276, 1466, lit],
-    [302, 1466, dark],
-    [58, 1492, dark],
-    [84, 1492, lit],
-    [276, 1492, dark],
-    [302, 1492, lit],
+    [58, 166, lit],
+    [84, 166, dark],
+    [110, 166, lit],
+    [136, 166, dark],
+    [250, 166, dark],
+    [276, 166, lit],
+    [302, 166, dark],
+    [58, 192, dark],
+    [84, 192, lit],
+    [276, 192, dark],
+    [302, 192, lit],
   ];
+  // 座標はヘッダー(390×290)基準。風景の中では地上のヘッダーが y=1300 から始まる
   return (
-    <g transform="translate(8 0) scale(0.78 1)">
-      <rect x="40" y="1450" width="300" height="72" fill="#4A4547" />
-      <path d="M40 1450 L190 1428 L340 1450 Z" fill="#3E3A3C" />
-      <rect x="300" y="1412" width="3" height="38" fill="#3E3A3C" />
-      <circle cx="301.5" cy="1410" r="3" fill="#E8742A" />
+    <g transform="translate(240 1352) scale(0.44 0.85)">
+      <rect x="40" y="150" width="300" height="72" fill="#4A4547" />
+      <path d="M40 150 L190 128 L340 150 Z" fill="#3E3A3C" />
+      <rect x="300" y="112" width="3" height="38" fill="#3E3A3C" />
+      <circle cx="301.5" cy="110" r="3" fill="#E8742A" />
       {windows.map(([x, y, fill]) => (
         <rect key={`${x}-${y}`} x={x} y={y} width="16" height="12" fill={fill} />
       ))}
-      <rect x="170" y="1462" width="60" height="60" fill="#433E40" />
-      <rect x="196" y="1506" width="8" height="2" fill="#E8742A" />
+      <rect x="170" y="162" width="60" height="60" fill="#433E40" />
+      <rect x="196" y="206" width="8" height="2" fill="#E8742A" />
     </g>
   );
 }
