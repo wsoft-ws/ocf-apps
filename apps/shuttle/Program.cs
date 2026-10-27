@@ -16,6 +16,7 @@ namespace shuttle
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
+            Console.SetOut(Log.CreateConsoleWriter("WiimoteApi"));
 
             var options = ShuttleOptions.FromEnvironment();
             using var http = new HttpClient { BaseAddress = options.MantleBaseUrl, Timeout = TimeSpan.FromSeconds(5) };

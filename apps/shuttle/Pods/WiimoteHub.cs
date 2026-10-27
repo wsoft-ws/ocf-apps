@@ -95,9 +95,11 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
                 // BASICのIRはレポートに6バイトの拡張データが付くので、モーションプラスの値も一緒に届く
                 wiimote.SetupIRCamera(IRDataType.BASIC);
                 wiimote.SendPlayerLED(i == 0, i == 1, i == 2, i == 3);
-                // モーションプラスが付いているかを問い合わせる。結果はwmp_attachedに反映され、Pollで有効化する
-                wiimote.RequestIdentifyWiiMotionPlus();
-                remotes.Add(new PodRemote(podIds[i], wiimote));
+                // モーションプラスの検出はIRの設定が送り終わってから、Pollで行う
+                remotes.Add(new PodRemote(podIds[i], wiimote)
+                {
+                    NextMotionPlusCheck = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2,
+                });
                 Log.Info($"pod {podIds[i]} <- {wiimote.Type} {wiimote.hidapi_path}");
             }
         }
@@ -107,7 +109,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
     {
         var wiimote = remote.Wiimote;
         var now = Stopwatch.GetTimestamp();
-        ActivateMotionPlusIfAttached(remote, now);
+        SetupMotionPlus(remote, now);
 
         // ポーリングの間に複数のレポートが溜まることがあるので、トリガーの押下と照準の推定はレポートごとに行う。
         // 最後の状態だけを見ると、溜まっていた押下→離しや連続した押下、その間の動きを取りこぼす
@@ -145,39 +147,68 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
         }
 
         var rawIr = remote.LastReport?.Ir is { } ir ? new PodPointer(true, ir.X, ir.Y, pointer.Screen) : ToPointer(default);
-        var detail = new AimDetail(rawIr, remote.Aim.Source, remote.LastReport?.Gyro is not null, remote.Estimator.GyroGain);
+        var gyro = remote.LastReport?.Gyro is null ? GyroState.None
+            : remote.Estimator.GyroCalibrated ? GyroState.Active : GyroState.Calibrating;
+        var detail = new AimDetail(rawIr, remote.Aim.Source, remote.Aim.Screen, remote.Aim.Heading,
+            gyro, remote.Estimator.YawRate, remote.Estimator.GyroGain);
         remote.Status = new PodStatus(
             remote.PodId, $"{wiimote.Type} {wiimote.hidapi_path}", ret == 0, pointer, detail,
             ReadButtons(wiimote), ReadIrDots(wiimote), wiimote.Status.battery_level);
     }
 
-    // モーションプラスが付いていれば1度だけ有効化する。有効化の直後は値が安定しないので少し待ってから使う
-    static void ActivateMotionPlusIfAttached(PodRemote remote, long now)
+    // モーションプラスを検出して1度だけ有効化する。
+    // 問い合わせ(レジスタの読み出し)には応答が返らないことがあるので、見つかるまで1秒おきに問い合わせ直す。
+    // 内蔵型(WIIMOTEPLUS)なら必ず付いているので、何度か問い合わせても応答がなければそのまま有効化する
+    const int MotionPlusChecks = 5;
+    const int MotionPlusChecksBeforeForce = 3;
+
+    static void SetupMotionPlus(PodRemote remote, long now)
     {
-        if (remote.MotionPlusActivated || !remote.Wiimote.wmp_attached) return;
-        remote.Wiimote.ActivateWiiMotionPlus();
-        remote.MotionPlusActivated = true;
-        remote.GyroReadyAt = now + Stopwatch.Frequency;
-        Log.Info($"pod {remote.PodId}: Wii MotionPlus activated");
+        if (remote.MotionPlusActivated || remote.MotionPlusChecks > MotionPlusChecks || now < remote.NextMotionPlusCheck) return;
+        var wiimote = remote.Wiimote;
+
+        var force = wiimote.Type == WiimoteType.WIIMOTEPLUS && remote.MotionPlusChecks >= MotionPlusChecksBeforeForce;
+        if (wiimote.wmp_attached || force)
+        {
+            wiimote.ActivateWiiMotionPlus();
+            remote.MotionPlusActivated = true;
+            // 有効化の直後は値が安定しないので少し待ってから使う
+            remote.GyroReadyAt = now + Stopwatch.Frequency;
+            Log.Info($"pod {remote.PodId}: Wii MotionPlus activated{(force ? " (内蔵型のため応答なしで有効化)" : "")}");
+            return;
+        }
+
+        remote.MotionPlusChecks++;
+        if (remote.MotionPlusChecks > MotionPlusChecks)
+        {
+            Log.Info($"pod {remote.PodId}: Wii MotionPlus not found ({wiimote.Type})。照準はIRのみ、画面は常に中央とみなす");
+            return;
+        }
+        wiimote.RequestIdentifyWiiMotionPlus();
+        remote.NextMotionPlusCheck = now + Stopwatch.Frequency;
     }
 
     // 1レポート分の、照準とトリガーに使う値
-    readonly record struct Report(Vector2? Ir, GyroRates? Gyro, Vector3 Accel, bool Trigger);
+    readonly record struct Report(Vector2? Ir, GyroSample? Gyro, Vector3 Accel, bool Trigger);
 
     static Report Capture(Wiimote wiimote, bool gyroReady)
     {
         var pos = wiimote.Ir.GetPointingPosition();
         Vector2? ir = pos[0] >= 0 && pos[1] >= 0 ? new(pos[0], pos[1]) : null;
         var mp = gyroReady ? wiimote.MotionPlus : null;
-        GyroRates? gyro = mp is null ? null : new(mp.YawSpeed, mp.PitchSpeed, mp.RollSpeed);
+        GyroSample? gyro = mp is null ? null : new(mp.YawSpeedRaw, mp.PitchSpeedRaw, mp.YawSlow, mp.PitchSlow);
         var accel = wiimote.Accel.GetCalibratedAccelData();
         return new(ir, gyro, new Vector3(accel[0], accel[1], accel[2]), wiimote.Button.b);
     }
 
     static PodPointer ToPointer(AimEstimate aim)
     {
-        // TODO: どのスクリーン(left|center|right)を狙っているかの判定方法
-        const string screen = ScreenName.Center;
+        var screen = aim.Screen switch
+        {
+            ScreenSide.Left => ScreenName.Left,
+            ScreenSide.Right => ScreenName.Right,
+            _ => ScreenName.Center,
+        };
         return aim.Valid ? new(true, aim.X, aim.Y, screen) : new(false, 0, 0, screen);
     }
 
@@ -219,6 +250,8 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
         public Report? LastReport { get; set; }
         public long LastPoll { get; set; }
         public bool MotionPlusActivated { get; set; }
+        public int MotionPlusChecks { get; set; }
+        public long NextMotionPlusCheck { get; set; }
         public long GyroReadyAt { get; set; } = long.MaxValue;
     }
 }

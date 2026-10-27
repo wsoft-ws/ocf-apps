@@ -60,6 +60,11 @@
         public bool ExtensionConnected { get { return _ExtensionConnected; } }
         private bool _ExtensionConnected = false;
 
+        // shuttleでの追加: ゼロ点の校正をこちらで行うため、倍率を掛ける前の生の値を公開する(0~16383)
+        public int PitchSpeedRaw { get { return _PitchSpeedRaw; } }
+        public int YawSpeedRaw { get { return _YawSpeedRaw; } }
+        public int RollSpeedRaw { get { return _RollSpeedRaw; } }
+
         private int _PitchZero = 8063;
         private int _YawZero = 8063;
         private int _RollZero = 8063;

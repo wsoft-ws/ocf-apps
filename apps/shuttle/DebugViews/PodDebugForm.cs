@@ -29,6 +29,9 @@ public abstract class PodDebugForm : Form
     /// <summary>ヘッダーより下の領域にPodの状態を描く</summary>
     protected abstract void DrawPod(Graphics g, Rectangle bounds, PodStatus status);
 
+    /// <summary>trueならPodを縦に(1Podを1行に)並べる。横長の表示をする画面で使う</summary>
+    protected virtual bool CellsAsRows => false;
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
@@ -43,12 +46,16 @@ public abstract class PodDebugForm : Form
             return;
         }
 
-        var cellWidth = ClientSize.Width / statuses.Count;
+        var cellWidth = CellsAsRows ? ClientSize.Width : ClientSize.Width / statuses.Count;
+        var cellHeight = CellsAsRows ? ClientSize.Height / statuses.Count : ClientSize.Height;
         for (var i = 0; i < statuses.Count; i++)
         {
-            var cell = new Rectangle(i * cellWidth, 0, cellWidth, ClientSize.Height);
+            var cell = CellsAsRows
+                ? new Rectangle(0, i * cellHeight, cellWidth, cellHeight)
+                : new Rectangle(i * cellWidth, 0, cellWidth, cellHeight);
+            if (i > 0 && CellsAsRows) g.DrawLine(SystemPens.ControlLight, 0, cell.Top, ClientSize.Width, cell.Top);
+            if (i > 0 && !CellsAsRows) g.DrawLine(SystemPens.ControlLight, cell.Left, 0, cell.Left, ClientSize.Height);
             cell.Inflate(-CellPadding, -CellPadding);
-            if (i > 0) g.DrawLine(SystemPens.ControlLight, cell.Left - CellPadding, 0, cell.Left - CellPadding, ClientSize.Height);
 
             var headerHeight = DrawHeader(g, cell, statuses[i]);
             DrawPod(g, Rectangle.FromLTRB(cell.Left, cell.Top + headerHeight, cell.Right, cell.Bottom), statuses[i]);
