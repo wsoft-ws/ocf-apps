@@ -37,12 +37,16 @@ func validReservationState(state string) bool {
 }
 
 type Attendee struct {
-	ID            int64   `json:"id"`
-	ReservationID int64   `json:"reservation_id"`
-	Nickname      *string `json:"nickname,omitempty"`
-	UserID        *int64  `json:"user_id,omitempty"`
-	PodID         *int64  `json:"pod_id,omitempty"`
-	User          *User   `json:"user,omitempty"`
+	ID            int64            `json:"id"`
+	ReservationID int64            `json:"reservation_id"`
+	Nickname      *string          `json:"nickname,omitempty"`
+	UserID        *int64           `json:"user_id,omitempty"`
+	PodID         *int64           `json:"pod_id,omitempty"`
+	Score         int64            `json:"score"`
+	ShotsFired    int32            `json:"shots_fired"`
+	ShotsHit      int32            `json:"shots_hit"`
+	Hits          map[string]int64 `json:"hits"`
+	User          *User            `json:"user,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -148,7 +152,7 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := s.db.Query(r.Context(),
-		`SELECT a.id, a.reservation_id, a.nickname, a.user_id, a.pod_id, u.id, u.nickname, u.high_score, u.ranked, u.warhead
+		`SELECT a.id, a.reservation_id, a.nickname, a.user_id, a.pod_id, a.score, a.shots_fired, a.shots_hit, a.hits, u.id, u.nickname, u.high_score, u.ranked, u.warhead
 		 FROM attendees a
 		 LEFT JOIN users u ON u.id = a.user_id
 		 WHERE a.reservation_id = $1
@@ -167,7 +171,7 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 		var userHighScore *int64
 		var userRanked *bool
 		var userWarhead *int16
-		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &a.PodID, &userID, &userNickname, &userHighScore, &userRanked, &userWarhead); err != nil {
+		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &a.PodID, &a.Score, &a.ShotsFired, &a.ShotsHit, &a.Hits, &userID, &userNickname, &userHighScore, &userRanked, &userWarhead); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to get attendees")
 			return
 		}
@@ -289,15 +293,19 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in struct {
-		UserID *int64 `json:"user_id"`
-		PodID  *int64 `json:"pod_id"`
+		UserID     *int64           `json:"user_id"`
+		PodID      *int64           `json:"pod_id"`
+		Score      *int64           `json:"score"`
+		ShotsFired *int32           `json:"shots_fired"`
+		ShotsHit   *int32           `json:"shots_hit"`
+		Hits       map[string]int64 `json:"hits"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if in.UserID == nil && in.PodID == nil {
-		writeError(w, r, http.StatusBadRequest, "user_id or pod_id is required")
+	if in.UserID == nil && in.PodID == nil && in.Score == nil && in.ShotsFired == nil && in.ShotsHit == nil && in.Hits == nil {
+		writeError(w, r, http.StatusBadRequest, "no fields to update")
 		return
 	}
 
@@ -308,12 +316,26 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 
+	// in.Hitsがnilのままpgxに渡すとjson null(SQL NULLではない)としてCOALESCEに渡り、
+	// 既存の値を消してしまうため、nilのときはSQL NULLになる素のnilを渡す。
+	var hitsArg any
+	if in.Hits != nil {
+		hitsArg = in.Hits
+	}
+
 	var a Attendee
 	err = tx.QueryRow(r.Context(),
-		`UPDATE attendees SET user_id = COALESCE($1, user_id), pod_id = COALESCE($2, pod_id) WHERE id = $3
-		 RETURNING id, reservation_id, nickname, user_id, pod_id`,
-		in.UserID, in.PodID, id).
-		Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &a.PodID)
+		`UPDATE attendees SET
+		   user_id = COALESCE($1, user_id),
+		   pod_id = COALESCE($2, pod_id),
+		   score = COALESCE($3, score),
+		   shots_fired = COALESCE($4, shots_fired),
+		   shots_hit = COALESCE($5, shots_hit),
+		   hits = COALESCE($6, hits)
+		 WHERE id = $7
+		 RETURNING id, reservation_id, nickname, user_id, pod_id, score, shots_fired, shots_hit, hits`,
+		in.UserID, in.PodID, in.Score, in.ShotsFired, in.ShotsHit, hitsArg, id).
+		Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &a.PodID, &a.Score, &a.ShotsFired, &a.ShotsHit, &a.Hits)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
 		writeError(w, r, http.StatusNotFound, "user not found")
