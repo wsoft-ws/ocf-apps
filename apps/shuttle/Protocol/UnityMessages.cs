@@ -1,0 +1,71 @@
+using System.Text.Json.Serialization;
+
+namespace shuttle.Protocol;
+
+public static class MessageType
+{
+    // Unity→Shuttle (TCP)
+    public const string SessionCreate = "session_create";
+    public const string SessionReady = "session_ready";
+    public const string SessionEnd = "session_end";
+
+    // Shuttle→Unity (TCP)
+    public const string SessionPrepare = "session_prepare";
+    public const string SessionEndAck = "session_end_ack";
+
+    // Shuttle→Unity (UDP)
+    public const string Aim = "aim";
+    public const string Shot = "shot";
+}
+
+// System.Windows.Forms.Screenと衝突しないようにScreenNameにしている
+public static class ScreenName
+{
+    public const string Left = "left";
+    public const string Center = "center";
+    public const string Right = "right";
+}
+
+/// <summary>
+/// Unity→Shuttleの全メッセージ共通の受信用型。typeによって使う項目が変わる。
+/// </summary>
+public sealed record UnityInbound(
+    string Type,
+    long Sid,
+    bool Success,                       // session_ready
+    string? Reason,                     // session_end: completed|error
+    IReadOnlyList<PodResult>? Pods);    // session_end
+
+public sealed record PodResult(
+    long PodId,
+    long Score,
+    int ShotsFired,
+    int ShotsHit,
+    IReadOnlyList<Dictionary<string, int>>? Hits);  // [{ "種類名": ヒット回数 }]
+
+public sealed record SessionPrepare(long Sid, IReadOnlyList<PreparedPod> Pods)
+{
+    [JsonPropertyOrder(-1)] public string Type => MessageType.SessionPrepare;
+}
+
+/// <param name="Id">PodID。仕様では文字列</param>
+/// <param name="WarheadId">装填する特殊弾頭のID</param>
+public sealed record PreparedPod(string Id, int WarheadId);
+
+public sealed record SessionEndAck(long Sid, bool Success)
+{
+    [JsonPropertyOrder(-1)] public string Type => MessageType.SessionEndAck;
+}
+
+/// <param name="Seq">Podごとのシーケンス番号(数字が大きいほうを信頼)</param>
+/// <param name="Valid">Wiiリモコンが異常なときはfalse。falseなら座標は無視してよい</param>
+public sealed record AimMessage(long Sid, long PodId, long Seq, bool Valid, double X, double Y, string Screen)
+{
+    [JsonPropertyOrder(-1)] public string Type => MessageType.Aim;
+}
+
+/// <param name="ShotId">発射識別ID</param>
+public sealed record ShotMessage(long Sid, long PodId, long Seq, long ShotId, bool Valid, double X, double Y, string Screen)
+{
+    [JsonPropertyOrder(-1)] public string Type => MessageType.Shot;
+}

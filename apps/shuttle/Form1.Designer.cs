@@ -28,12 +28,36 @@
         /// </summary>
         private void InitializeComponent()
         {
-            components = new System.ComponentModel.Container();
+            logTextBox = new TextBox();
+            SuspendLayout();
+            //
+            // logTextBox
+            //
+            logTextBox.Dock = DockStyle.Fill;
+            logTextBox.Font = new Font("Consolas", 9F);
+            logTextBox.Location = new Point(0, 0);
+            logTextBox.Multiline = true;
+            logTextBox.Name = "logTextBox";
+            logTextBox.ReadOnly = true;
+            logTextBox.ScrollBars = ScrollBars.Both;
+            logTextBox.Size = new Size(800, 450);
+            logTextBox.TabIndex = 0;
+            logTextBox.WordWrap = false;
+            //
+            // Form1
+            //
+            AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
-            Text = "Form1";
+            Controls.Add(logTextBox);
+            Name = "Form1";
+            Text = "shuttle";
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
+
+        private TextBox logTextBox;
     }
 }

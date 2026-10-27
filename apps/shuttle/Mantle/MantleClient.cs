@@ -1,0 +1,41 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace shuttle.Mantle;
+
+/// <summary>
+/// mantleのHTTP APIクライアント。HttpClient.BaseAddressにmantleのベースURLを設定して渡す。
+/// </summary>
+public sealed class MantleClient(HttpClient http)
+{
+    static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+    };
+
+    /// <summary>予約(=セッション)を参加者・ユーザー込みで取得する</summary>
+    public async Task<Reservation> GetReservationAsync(long id, CancellationToken ct = default)
+    {
+        using var res = await http.GetAsync($"api/reservations/{id}", ct);
+        await EnsureSuccessAsync(res, ct);
+        return await res.Content.ReadFromJsonAsync<Reservation>(JsonOptions, ct)
+            ?? throw new MantleException($"reservation {id}: empty response");
+    }
+
+    /// <summary>予約の状態を更新する(ready|playing|completed|cancelled)</summary>
+    public async Task UpdateReservationStateAsync(long id, string state, CancellationToken ct = default)
+    {
+        using var res = await http.PatchAsJsonAsync($"api/reservations/{id}", new { state }, JsonOptions, ct);
+        await EnsureSuccessAsync(res, ct);
+    }
+
+    // mantleはエラー時に{"error": "..."}を返すので、それを例外メッセージに含める
+    static async Task EnsureSuccessAsync(HttpResponseMessage res, CancellationToken ct)
+    {
+        if (res.IsSuccessStatusCode) return;
+        var body = await res.Content.ReadAsStringAsync(ct);
+        throw new MantleException($"{res.RequestMessage?.Method} {res.RequestMessage?.RequestUri} failed: {(int)res.StatusCode} {body}");
+    }
+}
+
+public sealed class MantleException(string message) : Exception(message);
