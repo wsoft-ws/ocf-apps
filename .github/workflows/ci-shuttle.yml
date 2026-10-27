@@ -1,0 +1,35 @@
+name: ci-shuttle
+
+on:
+  pull_request:
+    paths: ["apps/shuttle/**", ".github/workflows/ci-shuttle.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/shuttle/**", ".github/workflows/ci-shuttle.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: apps/shuttle
+
+jobs:
+  ci:
+    runs-on: arc
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # shuttle本体はWinForms(net10.0-windows)なので、Linuxでビルドするために
+      # EnableWindowsTargetingを付ける。テストはWinFormsに依存しないshuttle.Coreに対して行う。
+      - name: Build
+        run: dotnet build shuttle.slnx -warnaserror -p:EnableWindowsTargeting=true
+
+      - name: Test
+        run: dotnet test shuttle.Tests --no-build
