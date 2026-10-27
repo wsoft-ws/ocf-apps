@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unity-Wiimote(https://github.com/Flafla2/Unity-Wiimote)のコードを.NET向けに移植したもの。ConsoleApp1で動作確認済み -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS0162;CS0168;CS0219;CS0414;CS0649</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- hidapi 0.15.0 (libusb/hidapi) x64。Unity-Wiimote 同梱版は MSVCR120.dll に依存するため差し替え -->
+    <None Update="native\win-x64\hidapi.dll">
+      <Link>hidapi.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- 配布物にライセンス表記を含める -->
+    <None Update="LICENSE.txt">
+      <Link>licenses\Unity-Wiimote-LICENSE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="native\win-x64\LICENSE-hidapi.txt">
+      <Link>licenses\hidapi-LICENSE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

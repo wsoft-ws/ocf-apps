@@ -1,11 +1,12 @@
 # shuttle
 
-[unity]と[mantle]の間でゲーム状況を同期するWindows Formsアプリ。
+[unity]と[mantle]の間でゲーム状況を同期するWindows Formsアプリ。Unityとは TCP/5001・UDP/5001 で ND-JSON をやりとりする。
 
 ## 必要なもの
 
 - Windows
 - .NET 10 SDK
+- Bluetoothでペアリング済みのWiiリモコン(Podごとに1台)
 
 ## ビルド・起動
 
@@ -15,3 +16,24 @@ Visual Studioで`shuttle.slnx`を開くか、以下を実行する。
 dotnet build
 dotnet run
 ```
+
+## 設定(環境変数)
+
+| 変数 | デフォルト | 説明 |
+| --- | --- | --- |
+| `MANTLE_URL` | `http://localhost/` | mantleのベースURL |
+| `TCP_PORT` | `5001` | Unityからの接続を待ち受けるポート |
+| `UDP_PORT` | `5001` | aim/shot送信に使う自分側のポート |
+| `UNITY_UDP_PORT` | `5001` | aim/shotの送信先ポート(送信先IPはTCP接続してきたUnity) |
+| `POD_IDS` | `1,2,3` | 検出順のWiiリモコンに割り当てるPodID(カンマ区切り) |
+
+## 構成
+
+| パス | 内容 |
+| --- | --- |
+| `Session/SessionManager.cs` | ゲーム前→ゲーム中→ゲーム後の流れ。Unity・mantle・Wiiリモコンの中継 |
+| `Mantle/` | mantleのHTTP APIクライアント |
+| `Unity/` | UnityとのTCPサーバー・UDP送信 |
+| `Protocol/` | Unityとやりとりするメッセージ(ND-JSON)の定義 |
+| `Pods/WiimoteHub.cs` | Wiiリモコンの検出・ポーリング・振動 |
+| `WiimoteApi/` | Wiiリモコンのライブラリ([Unity-Wiimote](https://github.com/Flafla2/Unity-Wiimote)の移植、MIT)と[hidapi](https://github.com/libusb/hidapi).dll(BSD)。ライセンスは`WiimoteApi/LICENSE.txt`・`WiimoteApi/native/win-x64/LICENSE-hidapi.txt`で、ビルド出力の`licenses/`にもコピーされる |
