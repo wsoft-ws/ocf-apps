@@ -93,3 +93,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS attendees_reservation_id_pod_id_key
 -- 実質0として扱う(更新時にアプリ層で日替わりリセットする。バッチ処理は不要)。
 ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_high_score BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_score_date DATE;
+
+-- score/shots_fired/shots_hit/hits: ゲーム終了時にshuttleから送られるプレイ結果。
+-- hitsは何を何回撃ったか(デブリ・小惑星・コレクション等)をname→countで保持する。
+ALTER TABLE attendees ADD COLUMN IF NOT EXISTS score BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE attendees ADD COLUMN IF NOT EXISTS shots_fired INT NOT NULL DEFAULT 0;
+ALTER TABLE attendees ADD COLUMN IF NOT EXISTS shots_hit INT NOT NULL DEFAULT 0;
+ALTER TABLE attendees ADD COLUMN IF NOT EXISTS hits JSONB NOT NULL DEFAULT '{}'::jsonb;

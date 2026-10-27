@@ -176,6 +176,28 @@ func TestReservationCRUD(t *testing.T) {
 		t.Fatalf("unexpected attendee after pod assignment: %+v", withPod)
 	}
 
+	// Record game result
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", attendee.ID), map[string]any{
+		"score":       12500,
+		"shots_fired": 120,
+		"shots_hit":   97,
+		"hits":        map[string]int64{"debris": 85, "asteroid": 12},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("record result: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var withResult Attendee
+	if err := json.Unmarshal(rec.Body.Bytes(), &withResult); err != nil {
+		t.Fatalf("decode record result response: %v", err)
+	}
+	if withResult.Score != 12500 || withResult.ShotsFired != 120 || withResult.ShotsHit != 97 || withResult.Hits["debris"] != 85 || withResult.Hits["asteroid"] != 12 {
+		t.Fatalf("unexpected attendee after recording result: %+v", withResult)
+	}
+	// pod_id set earlier must survive an update that doesn't touch it
+	if withResult.PodID == nil || *withResult.PodID != 5 {
+		t.Fatalf("expected pod_id to be preserved, got %+v", withResult)
+	}
+
 	// Delete attendee
 	rec = doJSON(t, mux, http.MethodDelete, fmt.Sprintf("/api/attendees/%d", attendee.ID), nil)
 	if rec.Code != http.StatusNoContent {
