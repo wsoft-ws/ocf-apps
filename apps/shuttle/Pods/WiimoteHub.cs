@@ -95,8 +95,15 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
     void Poll(PodRemote remote)
     {
         var wiimote = remote.Wiimote;
+        // ポーリングの間に複数のレポートが溜まることがあるので、トリガーの押下はレポートごとに判定する。
+        // 最後の状態だけを見ると、溜まっていた押下→離しや連続した押下を取りこぼす
         int ret;
-        do { ret = wiimote.ReadWiimoteData(); } while (ret > 0);
+        while ((ret = wiimote.ReadWiimoteData()) > 0)
+        {
+            var trigger = wiimote.Button.b;
+            if (trigger && !remote.LastTrigger) Fired?.Invoke(remote.PodId, ReadPointer(wiimote, connected: true));
+            remote.LastTrigger = trigger;
+        }
 
         var pointer = ReadPointer(wiimote, connected: ret == 0);
         if (pointer != remote.LastPointer)
@@ -104,10 +111,6 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
             remote.LastPointer = pointer;
             Aimed?.Invoke(remote.PodId, pointer);
         }
-
-        var trigger = wiimote.Button.b;
-        if (trigger && !remote.LastTrigger) Fired?.Invoke(remote.PodId, pointer);
-        remote.LastTrigger = trigger;
 
         // RumbleOnは次の出力レポートで反映されるので、状態が変わったときだけ空のレポートを送る
         var rumble = DateTime.UtcNow < remote.RumbleUntil;

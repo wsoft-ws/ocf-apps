@@ -71,8 +71,8 @@ public sealed class SessionManager : IUnityMessageHandler
             podIds = pods.Select(p => long.Parse(p.Id)).ToHashSet();
             seqs = [];
             shotId = 0;
+            udp.Target = new IPEndPoint(connection.RemoteAddress, options.UnityUdpPort);
         }
-        udp.Target = new IPEndPoint(connection.RemoteAddress, options.UnityUdpPort);
 
         await connection.SendAsync(new SessionPrepare(message.Sid, pods), ct);
     }
@@ -97,11 +97,16 @@ public sealed class SessionManager : IUnityMessageHandler
     // ゲーム後: 結果をmantleに登録してUnityに返す
     async Task OnSessionEndAsync(UnityInbound message, UnityConnection connection, CancellationToken ct)
     {
+        // 前のセッションのsession_endが遅れて届くことがあるので、今のセッションのときだけ終了させる。
+        // 送信先の変更もsession_createと同じロックの中で行い、新しいセッションの送信先を消さないようにする
         lock (gate)
         {
-            if (sid == message.Sid) phase = SessionPhase.Idle;
+            if (sid == message.Sid && phase != SessionPhase.Idle)
+            {
+                phase = SessionPhase.Idle;
+                udp.Target = null;
+            }
         }
-        udp.Target = null;
 
         var success = true;
         try
