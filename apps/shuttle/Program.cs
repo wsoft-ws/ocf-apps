@@ -25,7 +25,7 @@ namespace shuttle
             var tcp = new UnityTcpServer(options.TcpPort, session);
             using var cts = new CancellationTokenSource();
 
-            var form = new Form1();
+            var form = new Form1(wiimotes);
             // ログを画面に出せるようになってから通信・Wiiリモコンを開始する
             form.Shown += (_, _) =>
             {

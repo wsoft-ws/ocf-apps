@@ -17,6 +17,22 @@ dotnet build
 dotnet run
 ```
 
+## 照準の決め方
+
+`Pods/AimEstimator.cs`。IR(センサーバー)から求めた照準を基準に、モーションセンサーで補う。
+
+- **IR**: 照準の基準。見えている間は、推定した照準を常にIRの値へ寄せる(大きくずれていればIRの値へ飛ぶ)
+- **ジャイロ(Wii MotionPlus)**: 付いていれば自動で有効化し、IRの更新の合間の動きを角速度で補って滑らかにする。IRが一時的に見えなくなっても1秒間は照準を保つ
+- **加速度**: リモコンのひねり(ロール)の補正と、ジャイロがないときの上下の補完に使う
+- ジャイロの向き・倍率はIRが見えている間の動きから自動で学習し、ゼロ点のずれは静止中(IRの照準も加速度も止まっているとき)に合わせる
+
+## デバッグ画面
+
+メイン画面(ログ表示)のメニュー「デバッグ」から開く。どちらもPodに割り当てたWiiリモコンを横に並べて表示する。
+
+- **照準**: aimで送る照準(左下原点の0~1、赤の十字)とIRだけから求めた位置(灰色の丸)、照準の出どころ・ジャイロの学習係数、IRカメラが捉えている点の生データ
+- **ボタン**: 押されているボタン(Bはトリガー)
+
 ## 設定(環境変数)
 
 | 変数 | デフォルト | 説明 |
@@ -35,5 +51,6 @@ dotnet run
 | `Mantle/` | mantleのHTTP APIクライアント |
 | `Unity/` | UnityとのTCPサーバー・UDP送信 |
 | `Protocol/` | Unityとやりとりするメッセージ(ND-JSON)の定義 |
-| `Pods/WiimoteHub.cs` | Wiiリモコンの検出・ポーリング・振動 |
+| `Pods/WiimoteHub.cs` | Wiiリモコンの検出・ポーリング・振動。デバッグ表示用の最新状態(`PodStatus`)も持つ |
+| `DebugViews/` | デバッグ画面(照準・ボタン) |
 | `WiimoteApi/` | Wiiリモコンのライブラリ([Unity-Wiimote](https://github.com/Flafla2/Unity-Wiimote)の移植、MIT)と[hidapi](https://github.com/libusb/hidapi).dll(BSD)。ライセンスは`WiimoteApi/LICENSE.txt`・`WiimoteApi/native/win-x64/LICENSE-hidapi.txt`で、ビルド出力の`licenses/`にもコピーされる |
