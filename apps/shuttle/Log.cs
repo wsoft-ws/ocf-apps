@@ -20,4 +20,30 @@ public static class Log
         Debug.WriteLine(line);
         Written?.Invoke(line);
     }
+
+    /// <summary>
+    /// Consoleへの出力をこのログに流すTextWriterを返す。
+    /// WiimoteApiはエラーや警告をConsoleに書くが、WinFormsアプリにはコンソールがなく捨てられてしまうため。
+    /// </summary>
+    public static TextWriter CreateConsoleWriter(string source) => TextWriter.Synchronized(new LineWriter(source));
+
+    sealed class LineWriter(string source) : TextWriter
+    {
+        readonly System.Text.StringBuilder line = new();
+
+        public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+
+        public override void Write(char value)
+        {
+            if (value == '\n')
+            {
+                Info($"[{source}] {line.ToString().TrimEnd('\r')}");
+                line.Clear();
+            }
+            else
+            {
+                line.Append(value);
+            }
+        }
+    }
 }

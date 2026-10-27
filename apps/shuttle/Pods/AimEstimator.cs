@@ -10,17 +10,19 @@ public enum AimSource
     Motion,         // IRが一時的に見えず、動きのセンサーだけで保っている
 }
 
-/// <param name="Yaw">左右の角速度(deg/s)</param>
-/// <param name="Pitch">上下の角速度(deg/s)</param>
-/// <param name="Roll">ひねりの角速度(deg/s)</param>
-public readonly record struct GyroRates(double Yaw, double Pitch, double Roll);
+/// <summary>モーションプラスの1レポート分の値</summary>
+/// <param name="YawRaw">左右の角速度の生の値(0~16383)</param>
+/// <param name="PitchRaw">上下の角速度の生の値(0~16383)</param>
+/// <param name="YawSlow">左右が低速(高精度)モードか。速く回すと高速モードになり、1あたりの角速度が変わる</param>
+/// <param name="PitchSlow">上下が低速(高精度)モードか</param>
+public readonly record struct GyroSample(int YawRaw, int PitchRaw, bool YawSlow, bool PitchSlow);
 
 /// <summary>1レポート分の入力</summary>
 /// <param name="Dt">前のレポートからの経過時間(秒)</param>
 /// <param name="Ir">IRから求めた照準(0~1、左下原点)。センサーバーが見えていなければnull</param>
-/// <param name="Gyro">モーションプラスの角速度。モーションプラスがなければnull</param>
+/// <param name="Gyro">モーションプラスの値。モーションプラスがなければnull</param>
 /// <param name="Accel">加速度(g)。WiimoteApiの座標系(上下+Z/-Z、左右+X/-X、前後-Y/+Y)</param>
-public readonly record struct AimSample(double Dt, Vector2? Ir, GyroRates? Gyro, Vector3 Accel);
+public readonly record struct AimSample(double Dt, Vector2? Ir, GyroSample? Gyro, Vector3 Accel);
 
 /// <summary>
 /// プレイヤーを囲む3画面。中央の画面を正面に、左右の側面の画面が90度ずつ離れて置かれている。
@@ -44,7 +46,8 @@ public readonly record struct AimEstimate(bool Valid, double X, double Y, Screen
 /// そのためジャイロでリモコンの水平方向の向きを追い、一番近い画面を狙っているとみなす。
 /// IRが見えている間は、その画面の中の照準から向きを補正してドリフトを打ち消す</item>
 /// </list>
-/// ジャイロがないリモコンは向きを追えないので、常に中央の画面を狙っているとみなす。
+/// ジャイロはゼロ点を校正するまで(起動後、一度静止するまで)使わない。
+/// ジャイロがない・校正前のリモコンは向きを追えないので、中央の画面を狙っているとみなす。
 /// </summary>
 public sealed class AimEstimator
 {
@@ -68,41 +71,55 @@ public sealed class AimEstimator
     // 予測とIRがこれ以上ずれていたら、寄せずにIRの値へ飛ぶ(IRの見失い・再捕捉直後など)
     const double SnapDistance = 0.08;
 
-    // IRの照準がこの範囲に収まったまま続いたら、リモコンは静止しているとみなす
-    const double StillIrRange = 0.005;
-    const int StillReports = 20;
+    // IRの照準がこの範囲(約1度)を超えて動いたら、リモコンは静止していないとみなす。手ぶれ程度は静止に含める
+    const double StillIrRange = 0.03;
 
     // 加速度の大きさが1gからこれ以上ずれているときは、振っている最中なので傾きを信用しない
     const double AccelTolerance = 0.15;
 
+    readonly GyroCalibrator gyroCalibrator = new();
     readonly GainLearner gyroGainX = new();
     readonly GainLearner gyroGainY = new();
     readonly GainLearner accelGainY = new();
 
     double x, y;
     bool tracking;              // 有効な推定値を持っているか
-    double heading;             // 水平方向の向き(度)。起動時は中央の画面を向いているとみなす
-    ScreenSide screen = ScreenSide.Center;
     double sinceIr = double.PositiveInfinity;
     Vector2? lastIr;
+    double heading;             // 水平方向の向き(度)。起動時は中央の画面を向いているとみなす
+    ScreenSide screen = ScreenSide.Center;
 
-    // ジャイロのゼロ点のずれ。最初に静止したときに合わせ、その後も静止しているときに少しずつ合わせる
-    double biasYaw, biasPitch;
-    bool biasInitialized;
+    // 静止の判定に使う、加速度とIRの照準の平均
     Vector3 accelAverage;
-    Vector2 irAverage;
-    int stillCount;
+    Vector2? irAverage;
     double? lastAccelPitch;
 
-    /// <summary>学習した、動きのセンサーからの移動量に掛ける係数(デバッグ表示用)</summary>
+    /// <summary>学習した、ジャイロからの移動量に掛ける係数(デバッグ表示用)</summary>
     public (double X, double Y) GyroGain => (gyroGainX.Gain, gyroGainY.Gain);
+
+    /// <summary>ジャイロのゼロ点を校正済みで、照準に使っているか(デバッグ表示用)</summary>
+    public bool GyroCalibrated => gyroCalibrator.Calibrated;
+
+    /// <summary>直近の左右の角速度(deg/s、校正後)。静止しているのに0から離れていればドリフトしている(デバッグ表示用)</summary>
+    public double YawRate { get; private set; }
 
     public AimEstimate Update(in AimSample s)
     {
         var dt = Math.Clamp(s.Dt, 0, 0.1);
-        UpdateStillness(s);
-        var (mx, my) = s.Gyro is { } gyro ? PredictFromGyro(gyro, s.Accel, dt) : PredictFromAccel(s.Accel);
-        var (gainX, gainY) = s.Gyro is null ? (0, accelGainY.Gain) : (gyroGainX.Gain, gyroGainY.Gain);
+        var (accelStill, irMoving) = UpdateStillness(s);
+
+        // ゼロ点の校正が済むまでは、ジャイロはないものとして扱う
+        double? yawRate = null, pitchRate = null;
+        if (s.Gyro is { } raw)
+        {
+            gyroCalibrator.Observe(raw, accelStill && !irMoving);
+            if (gyroCalibrator.Calibrated) (yawRate, pitchRate) = gyroCalibrator.Rates(raw);
+        }
+        var useGyro = yawRate is not null;
+        YawRate = yawRate ?? 0;
+
+        var (mx, my) = useGyro ? PredictFromGyro(yawRate!.Value, pitchRate!.Value, s.Accel, dt) : PredictFromAccel(s.Accel);
+        var (gainX, gainY) = useGyro ? (gyroGainX.Gain, gyroGainY.Gain) : (0, accelGainY.Gain);
 
         if (tracking)
         {
@@ -110,7 +127,7 @@ public sealed class AimEstimator
             y += my * gainY;
         }
 
-        if (s.Gyro is not null)
+        if (useGyro)
         {
             // 向きは度で追う。照準の倍率(gainX)は画面内の見え方を合わせるためのものなので、ここでは符号だけ使う
             heading = Math.Clamp(heading + mx * CameraFovX * Math.Sign(gainX), -180, 180);
@@ -121,34 +138,34 @@ public sealed class AimEstimator
         {
             if (lastIr is { } prev)
             {
-                if (s.Gyro is null)
-                {
-                    accelGainY.Observe(my, ir.Y - prev.Y);
-                }
-                else
+                if (useGyro)
                 {
                     gyroGainX.Observe(mx, ir.X - prev.X);
                     gyroGainY.Observe(my, ir.Y - prev.Y);
+                }
+                else
+                {
+                    accelGainY.Observe(my, ir.Y - prev.Y);
                 }
             }
             lastIr = ir;
             sinceIr = 0;
 
             // ジャイロがないときはIRをそのまま使う(加速度だけでは左右が分からず、滑らかにする役に立たない)
-            var k = s.Gyro is null ? 1 : 1 - Math.Exp(-dt / CorrectionTau);
+            var k = useGyro ? 1 - Math.Exp(-dt / CorrectionTau) : 1;
             if (!tracking || Math.Abs(ir.X - x) > SnapDistance || Math.Abs(ir.Y - y) > SnapDistance) k = 1;
             x += k * (ir.X - x);
             y += k * (ir.Y - y);
             tracking = true;
 
             // IRが見えているのは今の画面のセンサーバーなので、画面内の照準から向きを決め直してドリフトを打ち消す
-            if (s.Gyro is not null) heading = ScreenCenter(screen) + (x - 0.5) * CameraFovX;
-            return Estimate(true, s.Gyro is null ? AimSource.Ir : AimSource.IrWithMotion);
+            if (useGyro) heading = ScreenCenter(screen) + (x - 0.5) * CameraFovX;
+            return Estimate(true, useGyro ? AimSource.IrWithMotion : AimSource.Ir);
         }
 
         lastIr = null;
         sinceIr += dt;
-        var hold = s.Gyro is null ? HoldWithAccel : HoldWithGyro;
+        var hold = useGyro ? HoldWithGyro : HoldWithAccel;
         if (tracking && sinceIr <= hold) return Estimate(true, AimSource.Motion);
 
         tracking = false;
@@ -173,27 +190,11 @@ public sealed class AimEstimator
     }
 
     // ジャイロの角速度から、このレポートの間に照準がどれだけ動いたかを予測する
-    (double X, double Y) PredictFromGyro(GyroRates gyro, Vector3 accel, double dt)
+    static (double X, double Y) PredictFromGyro(double yawRate, double pitchRate, Vector3 accel, double dt)
     {
-        // 静止していればゼロ点を合わせる(静止中の角速度はドリフトそのもの)。
-        // 念のため、合わせた後は大きな差(=実際に回している)を無視する
-        if (stillCount >= StillReports)
-        {
-            if (!biasInitialized)
-            {
-                (biasYaw, biasPitch) = (gyro.Yaw, gyro.Pitch);
-                biasInitialized = true;
-            }
-            else if (Math.Abs(gyro.Yaw - biasYaw) < 20 && Math.Abs(gyro.Pitch - biasPitch) < 20)
-            {
-                biasYaw += 0.01 * (gyro.Yaw - biasYaw);
-                biasPitch += 0.01 * (gyro.Pitch - biasPitch);
-            }
-        }
-
         // リモコン基準の移動量。向き(符号)は実機でずれていても学習で吸収する
-        var rx = -(gyro.Yaw - biasYaw) * dt / CameraFovX;
-        var ry = (gyro.Pitch - biasPitch) * dt / CameraFovY;
+        var rx = -yawRate * dt / CameraFovX;
+        var ry = pitchRate * dt / CameraFovY;
 
         // リモコンをひねって持っていると上下左右が混ざるので、IRの照準と同じ方法で傾きを打ち消す
         var rotation = Math.Atan2(accel.Z, accel.X) - Math.PI / 2;
@@ -217,47 +218,113 @@ public sealed class AimEstimator
         return (0, dy);
     }
 
-    // 静止の判定。加速度(重力の向き)では左右の回転が分からないので、IRの照準が止まっていることも条件にする。
-    // IRが見えていないときは静止とみなさない
-    void UpdateStillness(in AimSample s)
+    // 静止の判定材料。加速度(重力の向き)では左右の回転が分からないので、IRが見えていればその照準が動いていないかも返す
+    (bool AccelStill, bool IrMoving) UpdateStillness(in AimSample s)
     {
         accelAverage += 0.1f * (s.Accel - accelAverage);
         var accelStill = Math.Abs(s.Accel.Length() - 1) < 0.05 && (s.Accel - accelAverage).Length() < 0.03;
 
         if (s.Ir is not { } ir)
         {
-            stillCount = 0;
-            return;
+            irAverage = null;
+            return (accelStill, false);
         }
-        var irStill = stillCount > 0 && (ir - irAverage).Length() < StillIrRange;
-        irAverage = irStill ? irAverage + 0.1f * (ir - irAverage) : ir;
-        stillCount = accelStill && (irStill || stillCount == 0) ? stillCount + 1 : 0;
+        var irMoving = irAverage is not { } average || (ir - average).Length() >= StillIrRange;
+        irAverage = irMoving ? ir : irAverage + 0.1f * (ir - irAverage);
+        return (accelStill, irMoving);
+    }
+
+    /// <summary>
+    /// ジャイロのゼロ点(静止しているときの生の値)を校正し、角速度に変換する。
+    /// 高速モードでは1あたりの角速度が変わるので、ゼロ点は倍率を掛ける前の生の値で持つ。
+    /// </summary>
+    sealed class GyroCalibrator
+    {
+        const double DegPerUnit = 0.05;             // 低速モードでの生の値1あたりの角速度(deg/s)
+        const double FastScale = 2000.0 / 440.0;    // 高速モードでの倍率
+        // 静止とみなすのに必要な連続レポート数(約0.5秒)と、その間の生の値のばらつきの上限(10deg/s相当)。
+        // 手で持っていると手ぶれで完全には止まらないので、ばらつきはある程度許し、平均をゼロ点にする
+        const int StillReports = 50;
+        const int MaxSpread = 200;
+        const double MaxDriftUpdate = 60;           // 校正後は、ゼロ点からこれ以上離れた値(3deg/s相当)は回しているとみなして使わない
+
+        int count, minYaw, maxYaw, minPitch, maxPitch;
+        double sumYaw, sumPitch;
+        double zeroYaw, zeroPitch;
+
+        public bool Calibrated { get; private set; }
+
+        /// <param name="mayBeStill">加速度・IRから見て静止している可能性があるか</param>
+        public void Observe(GyroSample g, bool mayBeStill)
+        {
+            if (!mayBeStill || !g.YawSlow || !g.PitchSlow)
+            {
+                count = 0;
+                return;
+            }
+
+            if (count == 0)
+            {
+                (minYaw, maxYaw, minPitch, maxPitch) = (g.YawRaw, g.YawRaw, g.PitchRaw, g.PitchRaw);
+                (sumYaw, sumPitch) = (0, 0);
+            }
+            (minYaw, maxYaw) = (Math.Min(minYaw, g.YawRaw), Math.Max(maxYaw, g.YawRaw));
+            (minPitch, maxPitch) = (Math.Min(minPitch, g.PitchRaw), Math.Max(maxPitch, g.PitchRaw));
+            if (maxYaw - minYaw > MaxSpread || maxPitch - minPitch > MaxSpread)
+            {
+                count = 0;
+                return;
+            }
+            sumYaw += g.YawRaw;
+            sumPitch += g.PitchRaw;
+            if (++count < StillReports) return;
+
+            var (meanYaw, meanPitch) = (sumYaw / count, sumPitch / count);
+            count = 0;
+            if (!Calibrated)
+            {
+                (zeroYaw, zeroPitch) = (meanYaw, meanPitch);
+                Calibrated = true;
+            }
+            else if (Math.Abs(meanYaw - zeroYaw) < MaxDriftUpdate && Math.Abs(meanPitch - zeroPitch) < MaxDriftUpdate)
+            {
+                zeroYaw += 0.2 * (meanYaw - zeroYaw);
+                zeroPitch += 0.2 * (meanPitch - zeroPitch);
+            }
+        }
+
+        public (double Yaw, double Pitch) Rates(GyroSample g) => (
+            (g.YawRaw - zeroYaw) * DegPerUnit * (g.YawSlow ? 1 : FastScale),
+            (g.PitchRaw - zeroPitch) * DegPerUnit * (g.PitchSlow ? 1 : FastScale));
     }
 
     /// <summary>
     /// 予測した移動量と、IRで実際に動いた量を比べて、予測に掛ける係数を最小二乗で学習する。
     /// 古い観測ほど効きを弱くし、持ち方が変わっても追従できるようにする。
+    /// ノイズで係数(特に符号)が暴れないよう、予測と実際の動きの相関がはっきりしているときだけ更新する。
     /// </summary>
     sealed class GainLearner
     {
         const double Forget = 0.995;
-        const double MinPredicted = 0.0005;     // 動きが小さすぎる観測はノイズなので使わない
+        const double MinMove = 0.001;           // 予測・実際どちらかの動きが小さすぎる観測はノイズなので使わない
         const double MaxActual = 0.2;           // IRの飛び(点の取り違えなど)は使わない
-        const double MinEnergy = 1e-4;          // 十分な観測が貯まるまでは初期値のまま
-        const double MinGain = 0.3;
-        const double MaxGain = 3;
+        const double MinEnergy = 1e-3;          // 十分な観測が貯まるまでは更新しない
+        const double MinCorrelation = 0.7;
+        const double MinGain = 0.5;
+        const double MaxGain = 2;
 
-        double sxx, sxy;
+        double sxx, sxy, syy;
 
         public double Gain { get; private set; } = 1;
 
         public void Observe(double predicted, double actual)
         {
-            if (Math.Abs(predicted) < MinPredicted || Math.Abs(actual) > MaxActual) return;
+            if (Math.Abs(predicted) < MinMove || Math.Abs(actual) < MinMove || Math.Abs(actual) > MaxActual) return;
 
             sxx = sxx * Forget + predicted * predicted;
             sxy = sxy * Forget + predicted * actual;
-            if (sxx < MinEnergy) return;
+            syy = syy * Forget + actual * actual;
+            if (sxx < MinEnergy || Math.Abs(sxy) < MinCorrelation * Math.Sqrt(sxx * syy)) return;
 
             var gain = sxy / sxx;
             Gain = Math.CopySign(Math.Clamp(Math.Abs(gain), MinGain, MaxGain), gain);

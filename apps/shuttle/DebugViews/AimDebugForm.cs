@@ -37,7 +37,12 @@ public sealed class AimDebugForm : PodDebugForm
 
         // 1行目: 照準の出どころと向き、ジャイロ
         var (gainX, gainY) = aimDetail.GyroGain;
-        var gyroText = aimDetail.HasGyro ? $"ジャイロ: あり (係数 {gainX:F2}, {gainY:F2})" : "ジャイロ: なし (常に中央とみなす)";
+        var gyroText = aimDetail.Gyro switch
+        {
+            GyroState.Active => $"ジャイロ: 使用中 (左右 {aimDetail.YawRate:+0.0;-0.0;0.0}°/s  係数 {gainX:F2}, {gainY:F2})",
+            GyroState.Calibrating => "ジャイロ: 校正待ち (リモコンを少し静止させてください。それまでは中央とみなす)",
+            _ => "ジャイロ: なし (常に中央とみなす)",
+        };
         DrawLine(g, $"{SourceText(aimDetail)}  向き {aimDetail.Heading:+0.0;-0.0;0.0}°  {gyroText}  ○=IRのみ",
             new Rectangle(bounds.Left, bounds.Top, bounds.Width, Font.Height), SystemColors.WindowText);
 
@@ -128,9 +133,10 @@ public sealed class AimDebugForm : PodDebugForm
         }
 
         var heading = aim.Heading * Math.PI / 180;
-        using (var pen = new Pen(aim.HasGyro ? Color.Crimson : SystemColors.GrayText, 2) { EndCap = LineCap.ArrowAnchor })
+        var active = aim.Gyro == GyroState.Active;
+        using (var pen = new Pen(active ? Color.Crimson : SystemColors.GrayText, 2) { EndCap = LineCap.ArrowAnchor })
         {
-            if (!aim.HasGyro) pen.DashStyle = DashStyle.Dash;
+            if (!active) pen.DashStyle = DashStyle.Dash;
             g.DrawLine(pen, cx, cy, cx + (float)Math.Sin(heading) * radius * 0.7f, cy - (float)Math.Cos(heading) * radius * 0.7f);
         }
         g.FillEllipse(SystemBrushes.ControlText, cx - 4, cy - 4, 8, 8);
