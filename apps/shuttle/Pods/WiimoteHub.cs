@@ -145,7 +145,8 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
         }
 
         var rawIr = remote.LastReport?.Ir is { } ir ? new PodPointer(true, ir.X, ir.Y, pointer.Screen) : ToPointer(default);
-        var detail = new AimDetail(rawIr, remote.Aim.Source, remote.LastReport?.Gyro is not null, remote.Estimator.GyroGain);
+        var detail = new AimDetail(rawIr, remote.Aim.Source, remote.Aim.Screen, remote.Aim.Heading,
+            remote.LastReport?.Gyro is not null, remote.Estimator.GyroGain);
         remote.Status = new PodStatus(
             remote.PodId, $"{wiimote.Type} {wiimote.hidapi_path}", ret == 0, pointer, detail,
             ReadButtons(wiimote), ReadIrDots(wiimote), wiimote.Status.battery_level);
@@ -176,8 +177,12 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
 
     static PodPointer ToPointer(AimEstimate aim)
     {
-        // TODO: どのスクリーン(left|center|right)を狙っているかの判定方法
-        const string screen = ScreenName.Center;
+        var screen = aim.Screen switch
+        {
+            ScreenSide.Left => ScreenName.Left,
+            ScreenSide.Right => ScreenName.Right,
+            _ => ScreenName.Center,
+        };
         return aim.Valid ? new(true, aim.X, aim.Y, screen) : new(false, 0, 0, screen);
     }
 

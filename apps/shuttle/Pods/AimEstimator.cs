@@ -22,7 +22,17 @@ public readonly record struct GyroRates(double Yaw, double Pitch, double Roll);
 /// <param name="Accel">加速度(g)。WiimoteApiの座標系(上下+Z/-Z、左右+X/-X、前後-Y/+Y)</param>
 public readonly record struct AimSample(double Dt, Vector2? Ir, GyroRates? Gyro, Vector3 Accel);
 
-public readonly record struct AimEstimate(bool Valid, double X, double Y, AimSource Source);
+/// <summary>
+/// プレイヤーを囲む3画面。中央の画面を正面に、左右の側面の画面が90度ずつ離れて置かれている。
+/// 値は中央からの位置(-1:左、0:中央、1:右)。
+/// </summary>
+public enum ScreenSide { Left = -1, Center = 0, Right = 1 }
+
+/// <param name="X">画面内の照準(0~1、左下原点)</param>
+/// <param name="Y">画面内の照準(0~1、左下原点)</param>
+/// <param name="Screen">狙っている画面</param>
+/// <param name="Heading">リモコンの水平方向の向き(度)。中央の画面の中心を0とし、右が正</param>
+public readonly record struct AimEstimate(bool Valid, double X, double Y, ScreenSide Screen, double Heading, AimSource Source);
 
 /// <summary>
 /// IRで求めた照準を基準に、ジャイロ・加速度で動きを補って照準を決める。
@@ -30,13 +40,23 @@ public readonly record struct AimEstimate(bool Valid, double X, double Y, AimSou
 /// <item>IRが見えている間は、動きのセンサーで予測した位置をIRの値へ寄せ続ける(ずれが大きければIRへ飛ぶ)</item>
 /// <item>IRが一時的に見えなくなっても、少しの間は動きのセンサーだけで照準を保つ</item>
 /// <item>センサーの向きや倍率は実機ごとに違いうるので、IRが見えている間の動きから学習する</item>
+/// <item>3画面すべてにセンサーバーがあり、IRではどの画面のものか区別できない。
+/// そのためジャイロでリモコンの水平方向の向きを追い、一番近い画面を狙っているとみなす。
+/// IRが見えている間は、その画面の中の照準から向きを補正してドリフトを打ち消す</item>
 /// </list>
+/// ジャイロがないリモコンは向きを追えないので、常に中央の画面を狙っているとみなす。
 /// </summary>
 public sealed class AimEstimator
 {
     // IRカメラの視野角(度)。照準の0~1がおおよそこの角度に対応するので、角度→照準の移動量の初期値に使う
     const double CameraFovX = 33;
     const double CameraFovY = 23;
+
+    // 画面どうしの角度(度)。左側面・中央・右側面がプレイヤーを囲むように90度ずつ離れている
+    const double ScreenSpacing = 90;
+
+    // 画面の切り替えに持たせる余裕(度)。境目(45度)を越えてからさらにこれだけ回ったら隣の画面に切り替える
+    const double ScreenSwitchMargin = 10;
 
     // IRが見えなくなってから、動きのセンサーだけで照準を保つ時間(秒)。ジャイロはドリフトするので長くはしない
     const double HoldWithGyro = 1.0;
@@ -61,6 +81,8 @@ public sealed class AimEstimator
 
     double x, y;
     bool tracking;              // 有効な推定値を持っているか
+    double heading;             // 水平方向の向き(度)。起動時は中央の画面を向いているとみなす
+    ScreenSide screen = ScreenSide.Center;
     double sinceIr = double.PositiveInfinity;
     Vector2? lastIr;
 
@@ -88,6 +110,13 @@ public sealed class AimEstimator
             y += my * gainY;
         }
 
+        if (s.Gyro is not null)
+        {
+            // 向きは度で追う。照準の倍率(gainX)は画面内の見え方を合わせるためのものなので、ここでは符号だけ使う
+            heading = Math.Clamp(heading + mx * CameraFovX * Math.Sign(gainX), -180, 180);
+            UpdateScreen();
+        }
+
         if (s.Ir is { } ir)
         {
             if (lastIr is { } prev)
@@ -111,16 +140,36 @@ public sealed class AimEstimator
             x += k * (ir.X - x);
             y += k * (ir.Y - y);
             tracking = true;
-            return new(true, x, y, s.Gyro is null ? AimSource.Ir : AimSource.IrWithMotion);
+
+            // IRが見えているのは今の画面のセンサーバーなので、画面内の照準から向きを決め直してドリフトを打ち消す
+            if (s.Gyro is not null) heading = ScreenCenter(screen) + (x - 0.5) * CameraFovX;
+            return Estimate(true, s.Gyro is null ? AimSource.Ir : AimSource.IrWithMotion);
         }
 
         lastIr = null;
         sinceIr += dt;
         var hold = s.Gyro is null ? HoldWithAccel : HoldWithGyro;
-        if (tracking && sinceIr <= hold) return new(true, x, y, AimSource.Motion);
+        if (tracking && sinceIr <= hold) return Estimate(true, AimSource.Motion);
 
         tracking = false;
-        return new(false, x, y, AimSource.None);
+        return Estimate(false, AimSource.None);
+    }
+
+    AimEstimate Estimate(bool valid, AimSource source) => new(valid, x, y, screen, heading, source);
+
+    static double ScreenCenter(ScreenSide side) => (int)side * ScreenSpacing;
+
+    // 向きが今の画面から境目を越えて十分離れたら、隣の画面に切り替える。
+    // 画面内の照準は画面ごとの座標なので、切り替えた分だけずらす
+    void UpdateScreen()
+    {
+        var offset = heading - ScreenCenter(screen);
+        var limit = ScreenSpacing / 2 + ScreenSwitchMargin;
+        var next = offset > limit ? screen + 1 : offset < -limit ? screen - 1 : screen;
+        if (next == screen || next < ScreenSide.Left || next > ScreenSide.Right) return;
+
+        x -= (next - screen) * ScreenSpacing / CameraFovX;
+        screen = next;
     }
 
     // ジャイロの角速度から、このレポートの間に照準がどれだけ動いたかを予測する
