@@ -215,6 +215,48 @@ func TestRanking(t *testing.T) {
 	}
 }
 
+func TestDailyRanking(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{"nickname": "player"})
+	var u User
+	_ = json.Unmarshal(rec.Body.Bytes(), &u)
+
+	// 初回のスコア更新がそのまま今日のベストになる
+	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", u.ID), map[string]any{"high_score": "100"})
+	// 低いスコアでは更新されない(GREATEST)
+	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", u.ID), map[string]any{"high_score": "50"})
+	// 高いスコアなら更新される
+	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", u.ID), map[string]any{"high_score": "200"})
+
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/ranking", u.ID), nil)
+	var ranking Ranking
+	if err := json.Unmarshal(rec.Body.Bytes(), &ranking); err != nil {
+		t.Fatalf("decode ranking response: %v", err)
+	}
+	if len(ranking.Daily) != 1 || ranking.Daily[0].ID != u.ID || ranking.Daily[0].HighScore != 200 {
+		t.Fatalf("expected today's best score of 200, got %+v", ranking.Daily)
+	}
+
+	// 全体のhigh_scoreは置き換えなので、今日のベスト(daily)より低い値に戻っても
+	// dailyは変わらない(直前のプレイのほうが良かった記録として残る)
+	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", u.ID), map[string]any{"high_score": "10"})
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/ranking", u.ID), nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &ranking)
+	if len(ranking.Daily) != 1 || ranking.Daily[0].HighScore != 200 {
+		t.Fatalf("expected daily best to stay at 200, got %+v", ranking.Daily)
+	}
+
+	// ranked=falseのユーザーはdailyにも載らない
+	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", u.ID), map[string]any{"ranked": false})
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/ranking", u.ID), nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &ranking)
+	if len(ranking.Daily) != 0 {
+		t.Fatalf("expected unranked user excluded from daily, got %+v", ranking.Daily)
+	}
+}
+
 func TestUserReservation(t *testing.T) {
 	s := testServer(t)
 	mux := s.routes()

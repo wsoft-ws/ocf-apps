@@ -196,7 +196,14 @@ export type RankingEntry = {
   /** friendsでのみ付く。自分と同じチームのクルーならtrue */
   same_team?: boolean;
 };
-export type Ranking = { top: RankingEntry[]; nearby: RankingEntry[]; friends: RankingEntry[]; total: number | null };
+export type Ranking = {
+  top: RankingEntry[];
+  nearby: RankingEntry[];
+  friends: RankingEntry[];
+  /** 今日(JST)のベストスコアだけで集計した上位15人 */
+  daily: RankingEntry[];
+  total: number | null;
+};
 
 /** ランキング掲載ユーザーのハイスコア上位15人、自分の周囲15人、自分と知り合い全員、掲載人数をmantleから取得する */
 export async function fetchRanking(id: number): Promise<Ranking> {
@@ -204,8 +211,8 @@ export async function fetchRanking(id: number): Promise<Ranking> {
   if (!res.ok) throw new Error("failed to fetch ranking");
   const r = (await res.json()) as Partial<Ranking>;
   // ロールアウト中はgeofrontとmantleのバージョンがずれることがあり、古いmantleの
-  // レスポンスにはfriendsやtotalが含まれないため、欠けていれば空として扱う。
-  return { top: r.top ?? [], nearby: r.nearby ?? [], friends: r.friends ?? [], total: r.total ?? null };
+  // レスポンスにはfriendsやtotal、dailyが含まれないため、欠けていれば空として扱う。
+  return { top: r.top ?? [], nearby: r.nearby ?? [], friends: r.friends ?? [], daily: r.daily ?? [], total: r.total ?? null };
 }
 
 export class AcquaintanceNotFoundError extends Error {}
