@@ -13,9 +13,9 @@ import { LockIcon, PodIcon } from "./pod-icon";
 
 const WARHEADS: { id: WarheadId; name: string; effect: string }[] = [
   { id: "heavy", name: "Heavy", effect: "高ダメージ" },
-  { id: "spread", name: "Spread", effect: "広範囲" },
-  { id: "linear", name: "Linear", effect: "貫通" },
-  { id: "magnetic", name: "Magnetic", effect: "回転停止" },
+  { id: "spread", name: "Spread", effect: "着弾で拡散" },
+  { id: "rapid", name: "Rapid", effect: "連射" },
+  { id: "homing", name: "Homing", effect: "追尾" },
 ];
 
 type RegistrationStatus = "loading" | "failed" | "ready";
@@ -335,6 +335,17 @@ function IconPicker({
   );
 }
 
+// Spreadのアイコンの破片: 線の始点・終点と、先の丸の位置・色
+const SPREAD_SHARDS: [number, number, number, number, number, number, string][] = [
+  [40, 22, 40, 13, 40, 9, "#2B3550"],
+  [45.7, 24.3, 52, 18, 54.8, 15.2, "#5B6B93"],
+  [48, 30, 57, 30, 61, 30, "#2B3550"],
+  [45.7, 35.7, 52, 42, 54.8, 44.8, "#5B6B93"],
+  [40, 38, 40, 47, 40, 51, "#2B3550"],
+  [34.3, 35.7, 28, 42, 25.2, 44.8, "#5B6B93"],
+  [34.3, 24.3, 28, 18, 25.2, 15.2, "#2B3550"],
+];
+
 function WarheadIcon({ id }: { id: WarheadId }) {
   switch (id) {
     case "heavy":
@@ -351,34 +362,45 @@ function WarheadIcon({ id }: { id: WarheadId }) {
     case "spread":
       return (
         <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M4 46 L23 37" stroke="#8C9BC0" strokeWidth="2.5" strokeDasharray="2 3" strokeLinecap="round" />
+          <circle cx="25" cy="36" r="4" fill="#2B3550" />
+          {/* 着弾点(40,30)から8方向に弾ける */}
+          {SPREAD_SHARDS.map(([x1, y1, x2, y2, cx, cy, fill]) => (
+            <g key={`${cx}-${cy}`}>
+              <path d={`M${x1} ${y1} L${x2} ${y2}`} stroke="#8C9BC0" strokeWidth="2.2" strokeLinecap="round" />
+              <circle cx={cx} cy={cy} r="3.2" fill={fill} />
+            </g>
+          ))}
+          <circle cx="40" cy="30" r="5.5" fill="#F2B79A" />
+        </svg>
+      );
+    case "rapid":
+      return (
+        <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="3" y="25" width="12" height="14" rx="3" fill="#2B3550" />
+          <rect x="13" y="28" width="5" height="8" rx="1.5" fill="#5B6B93" />
+          <path d="M19 32 l3 -3.5 l0 7 z" fill="#F2B79A" />
+          <circle cx="27" cy="32" r="3.4" fill="#2B3550" />
+          <circle cx="38" cy="32" r="3.4" fill="#2B3550" />
+          <circle cx="49" cy="32" r="3.4" fill="#2B3550" />
+          <circle cx="60" cy="32" r="3.4" fill="#2B3550" />
+        </svg>
+      );
+    case "homing":
+      return (
+        <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
           <path
-            d="M10 32 L44 12 M10 32 L52 26 M10 32 L52 40 M10 32 L44 54"
+            d="M10 52 C 14 20, 34 10, 46 22"
+            fill="none"
             stroke="#8C9BC0"
-            strokeWidth="2"
-            strokeDasharray="2 4"
+            strokeWidth="2.5"
+            strokeDasharray="3 4"
+            strokeLinecap="round"
           />
-          <circle cx="10" cy="32" r="5" fill="#2B3550" />
-          <circle cx="44" cy="12" r="6" fill="#5B6B93" />
-          <circle cx="52" cy="26" r="6" fill="#2B3550" />
-          <circle cx="52" cy="40" r="6" fill="#5B6B93" />
-          <circle cx="44" cy="54" r="6" fill="#2B3550" />
-        </svg>
-      );
-    case "linear":
-      return (
-        <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
-          <polygon points="16,18 28,13 33,25 25,34 14,30" fill="#5B6B93" />
-          <polygon points="38,31 50,27 55,39 47,48 36,44" fill="#2B3550" />
-          <rect x="2" y="29" width="60" height="5" rx="2.5" fill="#F2B79A" />
-        </svg>
-      );
-    case "magnetic":
-      return (
-        <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
-          <path d="M16 8 h10 v22 a6 6 0 0 0 12 0 V8 h10 v22 a16 16 0 0 1 -32 0 z" fill="#2B3550" />
-          <rect x="16" y="8" width="10" height="7" fill="#F2B79A" />
-          <rect x="38" y="8" width="10" height="7" fill="#F2B79A" />
-          <path d="M8 52 a26 8 0 0 0 48 0" stroke="#8C9BC0" strokeWidth="3" fill="none" />
+          <circle cx="10" cy="52" r="5" fill="#2B3550" />
+          <circle cx="48" cy="30" r="11" fill="none" stroke="#2B3550" strokeWidth="3" />
+          <path d="M48 15 v6 M48 39 v6 M33 30 h6 M57 30 h6" stroke="#2B3550" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="48" cy="30" r="3.5" fill="#F2B79A" />
         </svg>
       );
   }

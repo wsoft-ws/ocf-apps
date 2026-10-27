@@ -2,7 +2,12 @@ import { useSyncExternalStore } from "react";
 
 import type { PodIconId } from "./pod-icons";
 
-export type WarheadId = "heavy" | "spread" | "linear" | "magnetic";
+/** 特殊弾頭。並び順がゲーム側の内部ID(mantleのwarhead、0〜3)になる */
+const WARHEAD_IDS = ["heavy", "spread", "rapid", "homing"] as const;
+export type WarheadId = (typeof WARHEAD_IDS)[number];
+
+// 弾頭の入れ替え前にこの端末へ保存された値。番号は同じなので、同じ番号の新しい弾頭に読み替える
+const LEGACY_WARHEADS: Record<string, WarheadId> = { linear: "rapid", magnetic: "homing" };
 
 type PodSettings = { name: string; ranked: boolean; warhead: WarheadId; icon: PodIconId };
 
@@ -20,7 +25,14 @@ function load() {
   loaded = true;
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) current = { ...DEFAULTS, ...(JSON.parse(saved) as Partial<PodSettings>) };
+    if (saved) {
+      const parsed = JSON.parse(saved) as Partial<Record<keyof PodSettings, string>>;
+      current = { ...DEFAULTS, ...(parsed as Partial<PodSettings>) };
+      const warhead = parsed.warhead ?? "";
+      if (!(WARHEAD_IDS as readonly string[]).includes(warhead)) {
+        current = { ...current, warhead: LEGACY_WARHEADS[warhead] ?? DEFAULTS.warhead };
+      }
+    }
   } catch {
     // プライベートブラウズなどで読めないときは既定値のまま
   }
