@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.0.14](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.13...v0.0.14) - 2026-10-27
+
+- feat(geofront): 特殊弾頭をHeavy・Spread・Rapid・Homingに入れ替える by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/153
+- feat(mantle): attendeeにゲーム結果(score/shots/hits)を保存 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/155
+
 ## [v0.0.13](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.12...v0.0.13) - 2026-10-27
 
 - 予約詳細画面にstate変更UIを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/144
