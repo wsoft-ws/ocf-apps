@@ -29,6 +29,14 @@ public sealed class MantleClient(HttpClient http)
         await EnsureSuccessAsync(res, ct);
     }
 
+    /// <summary>予約者のゲーム結果(スコア等)を登録する</summary>
+    public async Task UpdateAttendeeResultAsync(long attendeeId, long score, int shotsFired, int shotsHit, IReadOnlyDictionary<string, long>? hits, CancellationToken ct = default)
+    {
+        using var res = await http.PatchAsJsonAsync($"api/attendees/{attendeeId}",
+            new { Score = score, ShotsFired = shotsFired, ShotsHit = shotsHit, Hits = hits }, JsonOptions, ct);
+        await EnsureSuccessAsync(res, ct);
+    }
+
     // mantleはエラー時に{"error": "..."}を返すので、それを例外メッセージに含める
     static async Task EnsureSuccessAsync(HttpResponseMessage res, CancellationToken ct)
     {

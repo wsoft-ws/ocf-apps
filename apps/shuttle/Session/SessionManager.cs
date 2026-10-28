@@ -38,6 +38,7 @@ public sealed class SessionManager : IUnityMessageHandler
     readonly Lock gate = new();
     SessionPhase phase = SessionPhase.Idle;
     long sid;
+    Dictionary<long, long> attendeeIds = [];    // セッションのPod。podId -> mantleのattendee ID(結果登録に使う)
     Dictionary<long, int> warheads = [];    // セッションのPod。podId -> 今装填している特殊弾頭のID
     Dictionary<long, long> seqs = [];       // podId -> 直前に使ったseq
     Dictionary<long, TimeSpan> lastShotAt = [];     // podId -> 最後に撃った時刻(Stopwatchの経過時間)
@@ -86,10 +87,9 @@ public sealed class SessionManager : IUnityMessageHandler
     {
         // TODO: mantleへの問い合わせに失敗したときにUnityへ何を返すか(仕様未定)
         var reservation = await mantle.GetReservationAsync(message.Sid, ct);
-        var pods = (reservation.Attendees ?? [])
+        var attendees = (reservation.Attendees ?? [])
             .Where(a => a.PodId is not null)
             .Take(3)
-            .Select(a => new PreparedPod(a.PodId!.Value.ToString(), a.User?.Warhead ?? 0))  // TODO: ユーザー未登録のPodの弾頭ID
             .ToList();
 
         await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Playing, ct);
@@ -98,13 +98,15 @@ public sealed class SessionManager : IUnityMessageHandler
         {
             phase = SessionPhase.Preparing;
             sid = message.Sid;
-            warheads = pods.ToDictionary(p => long.Parse(p.Id), p => p.WarheadId);
+            attendeeIds = attendees.ToDictionary(a => a.PodId!.Value, a => a.Id);
+            warheads = attendees.ToDictionary(a => a.PodId!.Value, a => a.User?.Warhead ?? 0);  // TODO: ユーザー未登録のPodの弾頭ID
             seqs = [];
             lastShotAt = [];
             shotId = 0;
             udp.Target = connection.RemoteAddress is { } address ? new IPEndPoint(address, options.UnityUdpPort) : null;
         }
 
+        var pods = attendees.Select(a => new PreparedPod(a.PodId!.Value.ToString(), a.User?.Warhead ?? 0)).ToList();
         await connection.SendAsync(new SessionPrepare(message.Sid, pods), ct);
     }
 
@@ -129,20 +131,34 @@ public sealed class SessionManager : IUnityMessageHandler
     async Task OnSessionEndAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct)
     {
         // 前のセッションのsession_endが遅れて届くことがあるので、今のセッションのときだけ終了させる。
-        // 送信先の変更もsession_createと同じロックの中で行い、新しいセッションの送信先を消さないようにする
+        // 送信先の変更もsession_createと同じロックの中で行い、新しいセッションの送信先を消さないようにする。
+        // attendeeIdsも今のセッションのものだけ使う(遅れて届いた場合は別のセッションのPod対応表のため使えない)
+        Dictionary<long, long>? attendeeIdsForThisSession = null;
         lock (gate)
         {
-            if (sid == message.Sid && phase != SessionPhase.Idle)
+            if (sid == message.Sid)
             {
-                phase = SessionPhase.Idle;
-                udp.Target = null;
+                attendeeIdsForThisSession = attendeeIds;
+                if (phase != SessionPhase.Idle)
+                {
+                    phase = SessionPhase.Idle;
+                    udp.Target = null;
+                }
             }
         }
 
         var success = true;
         try
         {
-            // TODO: スコア(message.Pods)のmantleへの登録
+            foreach (var pod in message.Pods ?? [])
+            {
+                if (attendeeIdsForThisSession is null || !attendeeIdsForThisSession.TryGetValue(pod.PodId, out var attendeeId))
+                {
+                    Log.Error($"session {message.Sid}: unknown pod in session_end result: pod={pod.PodId}");
+                    continue;
+                }
+                await mantle.UpdateAttendeeResultAsync(attendeeId, pod.Score, pod.ShotsFired, pod.ShotsHit, MergeHits(pod.Hits), ct);
+            }
             await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Completed, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -232,6 +248,17 @@ public sealed class SessionManager : IUnityMessageHandler
     }
 
     static TimeSpan FireIntervalOf(int warheadId) => FireIntervalByWarhead.GetValueOrDefault(warheadId, FireInterval);
+
+    // Unityはhitsを[{"種類名": 回数}, ...]の配列で送ってくるので、mantleが受け付ける単一のname->countにまとめる
+    static Dictionary<string, long>? MergeHits(IReadOnlyList<Dictionary<string, int>>? hits)
+    {
+        if (hits is null) return null;
+        var merged = new Dictionary<string, long>();
+        foreach (var dict in hits)
+            foreach (var (name, count) in dict)
+                merged[name] = merged.GetValueOrDefault(name) + count;
+        return merged;
+    }
 
     // aim/shotで共通のPodごとの連番
     long NextSeq(long podId)
