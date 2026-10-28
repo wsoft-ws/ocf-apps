@@ -85,14 +85,22 @@ public sealed class SessionManager : IUnityMessageHandler
     // ゲーム前: Podに装填する特殊弾頭を調べ、mantleにセッション開始を通知してUnityに返す
     async Task OnSessionCreateAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct)
     {
-        // TODO: mantleへの問い合わせに失敗したときにUnityへ何を返すか(仕様未定)
-        var reservation = await mantle.GetReservationAsync(message.Sid, ct);
-        var attendees = (reservation.Attendees ?? [])
-            .Where(a => a.PodId is not null)
-            .Take(3)
-            .ToList();
-
-        await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Playing, ct);
+        List<Attendee> attendees;
+        try
+        {
+            var reservation = await mantle.GetReservationAsync(message.Sid, ct);
+            attendees = (reservation.Attendees ?? [])
+                .Where(a => a.PodId is not null)
+                .Take(3)
+                .ToList();
+            await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Playing, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Error($"session {message.Sid}: mantleへの問い合わせに失敗しました", ex);
+            await connection.SendAsync(new SessionPrepare(message.Sid, [], Success: false), ct);
+            return;
+        }
 
         lock (gate)
         {

@@ -24,7 +24,7 @@ TCP/5001・UDP/5001とも1行1メッセージのJSON(ND-JSON)。定義は`Protoc
 | 方向 | type | 内容 |
 | --- | --- | --- |
 | Unity→shuttle (TCP) | `session_create` | セッション開始。shuttleはmantleから各Podの特殊弾頭を取り、予約を`playing`にして`session_prepare`を返す |
-| shuttle→Unity (TCP) | `session_prepare` | セッションのPodと特殊弾頭ID |
+| shuttle→Unity (TCP) | `session_prepare` | セッションのPodと特殊弾頭ID。mantleへの問い合わせに失敗した場合は`success:false`(`pods`は空) |
 | Unity→shuttle (TCP) | `session_ready` | 準備完了。`success:true`でゲーム中になる |
 | Unity→shuttle (TCP) | `elementario` | ゲーム中の特殊弾頭の変更(`podId`・`warheadId`)。返信はしない。以降のshotの`warheadId`が変わる |
 | shuttle→Unity (UDP) | `aim` | 照準(Wiiリモコンが動いたとき) |
