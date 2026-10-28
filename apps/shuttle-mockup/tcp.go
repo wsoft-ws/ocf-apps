@@ -88,9 +88,10 @@ func handleSessionCreate(state *State, sid int, remoteHost string, enc *json.Enc
 	state.mu.Unlock()
 
 	reply := map[string]any{
-		"type": "session_prepare",
-		"sid":  sid,
-		"pods": pods,
+		"type":    "session_prepare",
+		"sid":     sid,
+		"pods":    pods,
+		"success": true,
 	}
 	sendTCP(state, enc, reply)
 }

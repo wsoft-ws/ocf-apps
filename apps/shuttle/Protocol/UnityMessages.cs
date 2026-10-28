@@ -46,7 +46,8 @@ public sealed record PodResult(
     int ShotsHit,
     IReadOnlyList<Dictionary<string, int>>? Hits);  // [{ "種類名": ヒット回数 }]
 
-public sealed record SessionPrepare(long Sid, IReadOnlyList<PreparedPod> Pods)
+/// <param name="Success">falseはmantleへの問い合わせに失敗したことを示す(このときPodsは空)</param>
+public sealed record SessionPrepare(long Sid, IReadOnlyList<PreparedPod> Pods, bool Success = true)
 {
     [JsonPropertyOrder(-1)] public string Type => MessageType.SessionPrepare;
 }
