@@ -76,7 +76,7 @@ public sealed class SessionManager : IUnityMessageHandler
     public Task HandleAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct) => message.Type switch
     {
         MessageType.SessionCreate => OnSessionCreateAsync(message, connection, ct),
-        MessageType.SessionReady => OnSessionReady(message),
+        MessageType.SessionReady => OnSessionReadyAsync(message, ct),
         MessageType.SessionEnd => OnSessionEndAsync(message, connection, ct),
         MessageType.Elementario => OnElementario(message),
         _ => Unknown(message),
@@ -110,21 +110,45 @@ public sealed class SessionManager : IUnityMessageHandler
         await connection.SendAsync(new SessionPrepare(message.Sid, pods), ct);
     }
 
-    Task OnSessionReady(UnityInbound message)
+    // Unityの準備が失敗した(success=false)場合は、mantleをreadyに戻して再試行できる状態にする
+    async Task OnSessionReadyAsync(UnityInbound message, CancellationToken ct)
     {
+        bool revert;
         lock (gate)
         {
             if (phase != SessionPhase.Preparing || sid != message.Sid)
             {
                 Log.Error($"unexpected session_ready: sid={message.Sid} (current sid={sid}, phase={phase})");
-                return Task.CompletedTask;
+                return;
             }
-            // TODO: success=falseのときの扱い(仕様未定)。今はゲーム中にしないだけ
-            if (!message.Success) return Task.CompletedTask;
-            phase = SessionPhase.Playing;
+            if (message.Success)
+            {
+                phase = SessionPhase.Playing;
+                revert = false;
+            }
+            else
+            {
+                phase = SessionPhase.Idle;
+                udp.Target = null;
+                revert = true;
+            }
         }
-        Log.Info($"session {message.Sid} playing");
-        return Task.CompletedTask;
+
+        if (!revert)
+        {
+            Log.Info($"session {message.Sid} playing");
+            return;
+        }
+
+        Log.Error($"session {message.Sid}: session_ready success=false. reverting reservation to ready");
+        try
+        {
+            await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Ready, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Error($"session {message.Sid}: mantleをreadyに戻すのに失敗しました", ex);
+        }
     }
 
     // ゲーム後: 結果をmantleに登録してUnityに返す
