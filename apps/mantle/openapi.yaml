@@ -143,6 +143,9 @@ paths:
       description: |
         指定したフィールドだけを更新する(未指定のフィールドは変更しない)。
         `user_id`/`pod_id`/`score`/`shots_fired`/`shots_hit`/`hits`のいずれか1つ以上が必要。
+        `score`を指定し、予約者にユーザーが割り当てられていれば、そのユーザーの`high_score`と
+        当日(JST)のベストスコアにも反映する(どちらも高いほうを残す)。反映した結果、当日の
+        デイリーランキングで1位になったら`crown_unlocked`をtrueにする。
       requestBody:
         required: true
         content:
@@ -226,6 +229,8 @@ paths:
                 $ref: "#/components/schemas/User"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/IconLocked"
     get:
       summary: ユーザー一覧
       responses:
@@ -257,6 +262,7 @@ paths:
       description: |
         `high_score`を指定すると、当日(JST)のベストスコア(`daily_high_score`)も
         あわせて更新される(直接代入ではなくGREATESTで維持される点に注意)。
+        `icon`にクラウン(9)を指定できるのは`crown_unlocked`がtrueのユーザーだけ。
       requestBody:
         required: true
         content:
@@ -285,6 +291,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "403":
+          $ref: "#/components/responses/IconLocked"
 
   /api/users/{id}/ranking:
     parameters:
@@ -507,6 +515,9 @@ components:
         friend_code:
           type: string
           description: 知り合いとして追加してもらうための4文字のコード
+        crown_unlocked:
+          type: boolean
+          description: デイリーランキングで1位になったことがあるか。trueならアイコンにクラウン(9)を選べる
 
     RankingEntry:
       type: object

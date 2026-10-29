@@ -351,6 +351,14 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// ゲームの結果(スコア)は、その枠に割り当てられているユーザーのハイスコアとデイリーにも反映する
+	if in.Score != nil && a.UserID != nil {
+		if err := recordScore(r.Context(), tx, *a.UserID, *in.Score); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to record score")
+			return
+		}
+	}
+
 	if in.UserID != nil {
 		if err := addTeamAcquaintances(r.Context(), tx, a.ReservationID, *in.UserID); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to update acquaintances")

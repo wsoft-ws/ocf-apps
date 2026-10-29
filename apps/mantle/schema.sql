@@ -100,3 +100,7 @@ ALTER TABLE attendees ADD COLUMN IF NOT EXISTS score BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE attendees ADD COLUMN IF NOT EXISTS shots_fired INT NOT NULL DEFAULT 0;
 ALTER TABLE attendees ADD COLUMN IF NOT EXISTS shots_hit INT NOT NULL DEFAULT 0;
 ALTER TABLE attendees ADD COLUMN IF NOT EXISTS hits JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+-- crown_unlocked: デイリーランキングで1位になったことがあるか。trueならPodアイコンのクラウン(9)を選べる。
+-- 一度trueになったら戻さない。
+ALTER TABLE users ADD COLUMN IF NOT EXISTS crown_unlocked BOOLEAN NOT NULL DEFAULT false;

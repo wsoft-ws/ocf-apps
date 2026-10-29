@@ -20,13 +20,57 @@ type User struct {
 	Warhead    int16  `json:"warhead"`
 	Icon       int16  `json:"icon"`
 	FriendCode string `json:"friend_code"`
+	// CrownUnlocked はデイリーランキングで1位になったことがあるか(アイコンのクラウンを選べる)。
+	CrownUnlocked bool `json:"crown_unlocked"`
 }
 
 // userColumns はUserをScanする列の並び(scanUserと対応する)。
-const userColumns = "id, nickname, high_score, ranked, warhead, icon, friend_code"
+const userColumns = "id, nickname, high_score, ranked, warhead, icon, friend_code, crown_unlocked"
 
 func scanUser(row pgx.Row, u *User) error {
-	return row.Scan(&u.ID, &u.Nickname, &u.HighScore, &u.Ranked, &u.Warhead, &u.Icon, &u.FriendCode)
+	return row.Scan(&u.ID, &u.Nickname, &u.HighScore, &u.Ranked, &u.Warhead, &u.Icon, &u.FriendCode, &u.CrownUnlocked)
+}
+
+// crownIcon はデイリーランキングで1位になると選べるPodアイコン(クラウン)の番号。
+const crownIcon = 9
+
+// querier はpgxpool.Poolとpgx.Txのどちらでも使えるようにするためのinterface。
+type querier interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+// recordScore はプレイ1回分のスコアをユーザーに反映する。ハイスコアと今日(JST)のベストは
+// 高いほうを残すので、同じ結果が2回届いても変わらない。反映した結果、今日のデイリーランキングで
+// 1位(ランキングと同じく同点はIDの小さいほうが上)になったらクラウンを解放する。
+func recordScore(ctx context.Context, q querier, userID, score int64) error {
+	if _, err := q.Exec(ctx,
+		`UPDATE users SET
+		   high_score = GREATEST(high_score, $2),
+		   daily_high_score = CASE
+		     WHEN daily_score_date IS DISTINCT FROM (now() AT TIME ZONE 'Asia/Tokyo')::date THEN $2
+		     ELSE GREATEST(daily_high_score, $2)
+		   END,
+		   daily_score_date = (now() AT TIME ZONE 'Asia/Tokyo')::date
+		 WHERE id = $1`, userID, score); err != nil {
+		return err
+	}
+	return unlockCrownIfDailyTop(ctx, q, userID)
+}
+
+// unlockCrownIfDailyTop は今日のデイリーランキングで1位ならクラウンを解放する(一度解放したら戻さない)。
+func unlockCrownIfDailyTop(ctx context.Context, q querier, userID int64) error {
+	_, err := q.Exec(ctx,
+		`UPDATE users me SET crown_unlocked = true
+		 WHERE me.id = $1 AND me.ranked AND me.daily_high_score > 0
+		   AND me.daily_score_date = (now() AT TIME ZONE 'Asia/Tokyo')::date
+		   AND NOT EXISTS (
+		     SELECT 1 FROM users other
+		     WHERE other.ranked AND other.id != me.id
+		       AND other.daily_score_date = me.daily_score_date
+		       AND (other.daily_high_score > me.daily_high_score
+		            OR (other.daily_high_score = me.daily_high_score AND other.id < me.id))
+		   )`, userID)
+	return err
 }
 
 func validWarhead(w int16) bool {
@@ -67,6 +111,10 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Icon != nil && !validIcon(*in.Icon) {
 		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 10")
+		return
+	}
+	if in.Icon != nil && *in.Icon == crownIcon {
+		writeError(w, r, http.StatusForbidden, "icon is locked")
 		return
 	}
 
@@ -162,8 +210,31 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var u User
-	err := scanUser(s.db.QueryRow(r.Context(),
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update user")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	// クラウンはデイリーランキングで1位になったことがある人だけ選べる
+	if in.Icon != nil && *in.Icon == crownIcon {
+		var unlocked bool
+		err := tx.QueryRow(r.Context(), `SELECT crown_unlocked FROM users WHERE id = $1 FOR UPDATE`, id).Scan(&unlocked)
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, r, http.StatusNotFound, "user not found")
+			return
+		} else if err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update user")
+			return
+		}
+		if !unlocked {
+			writeError(w, r, http.StatusForbidden, "icon is locked")
+			return
+		}
+	}
+
+	tag, err := tx.Exec(r.Context(),
 		// daily_high_scoreは「今日(JST)のベストスコア」。日付がまだ今日でなければ
 		// 古い値を捨てて今回のスコアで始め、今日ならGREATESTで更新する。
 		`UPDATE users SET
@@ -178,13 +249,29 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		     ELSE GREATEST(daily_high_score, $2::BIGINT)
 		   END,
 		   daily_score_date = CASE WHEN $2::BIGINT IS NULL THEN daily_score_date ELSE (now() AT TIME ZONE 'Asia/Tokyo')::date END
-		 WHERE id = $6
-		 RETURNING `+userColumns,
-		in.Nickname, in.HighScore, in.Ranked, in.Warhead, in.Icon, id), &u)
-	if errors.Is(err, pgx.ErrNoRows) {
+		 WHERE id = $6`,
+		in.Nickname, in.HighScore, in.Ranked, in.Warhead, in.Icon, id)
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update user")
+		return
+	}
+	if tag.RowsAffected() == 0 {
 		writeError(w, r, http.StatusNotFound, "user not found")
 		return
-	} else if err != nil {
+	}
+	if in.HighScore != nil {
+		if err := unlockCrownIfDailyTop(r.Context(), tx, id); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update user")
+			return
+		}
+	}
+
+	var u User
+	if err := scanUser(tx.QueryRow(r.Context(), `SELECT `+userColumns+` FROM users WHERE id = $1`, id), &u); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update user")
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to update user")
 		return
 	}
