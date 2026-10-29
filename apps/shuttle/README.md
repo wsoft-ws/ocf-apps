@@ -64,7 +64,7 @@ UnityがTCPで接続しておき、shuttleのメイン画面からセッショ�
 
 | 変数 | デフォルト | 説明 |
 | --- | --- | --- |
-| `MANTLE_URL` | `http://localhost/` | mantleのベースURL |
+| `MANTLE_URL` | `http://localhost/` | mantleのベースURL。メイン画面の「mantle URL」でも変更できる(起動中のみ有効) |
 | `TCP_PORT` | `5001` | Unityからの接続を待ち受けるポート |
 | `UDP_PORT` | `5001` | aim/shot送信に使う自分側のポート |
 | `UNITY_UDP_PORT` | `5001` | aim/shotの送信先ポート(送信先IPはTCP接続してきたUnity) |

@@ -25,15 +25,16 @@ namespace shuttle
             {
                 Pods = options.PodIds.Select((id, i) => new EmulatedPod(id, (short)(i + 1))).ToList(),
             };
-            using var http = new HttpClient(mantleEmulator) { BaseAddress = options.MantleBaseUrl, Timeout = TimeSpan.FromSeconds(5) };
+            using var http = new HttpClient(mantleEmulator) { Timeout = TimeSpan.FromSeconds(5) };
             using var udp = new UnityUdpSender(options.UdpPort);
             using var wiimotes = new WiimoteHub(options.PodIds);
-            var session = new SessionManager(new MantleClient(http), udp, wiimotes, options);
+            var mantle = new MantleClient(http, options.MantleBaseUrl);
+            var session = new SessionManager(mantle, udp, wiimotes, options);
             var tcp = new UnityTcpServer(options.TcpPort, session);
             var unityEmulator = new UnityEmulator(session, udp);
             using var cts = new CancellationTokenSource();
 
-            var form = new Form1(tcp, new DebugTools(wiimotes, session, mantleEmulator, unityEmulator));
+            var form = new Form1(tcp, mantle, new DebugTools(wiimotes, session, mantleEmulator, unityEmulator));
             // ログを画面に出せるようになってから通信・Wiiリモコンを開始する
             form.Shown += (_, _) =>
             {
