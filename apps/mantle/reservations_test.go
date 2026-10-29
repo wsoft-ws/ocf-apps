@@ -189,7 +189,7 @@ func TestReservationCRUD(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &withResult); err != nil {
 		t.Fatalf("decode record result response: %v", err)
 	}
-	if withResult.Score == nil || *withResult.Score != 12500 || withResult.Result["debris"] != 85 || withResult.Result["asteroid"] != 12 {
+	if withResult.Score == nil || *withResult.Score != 12500 || withResult.Result == nil || (*withResult.Result)["debris"] != 85 || (*withResult.Result)["asteroid"] != 12 {
 		t.Fatalf("unexpected attendee after recording result: %+v", withResult)
 	}
 	// pod_id set earlier must survive an update that doesn't touch it
@@ -249,6 +249,10 @@ func TestMisteryReservation(t *testing.T) {
 	if len(got.Members) != 4 {
 		t.Fatalf("expected 4 members for a mistery reservation, got %d", len(got.Members))
 	}
+	// mistery型メンバーはshooting専用フィールド(score/result)を持たない
+	if got.Members[0].Score != nil || got.Members[0].Result != nil {
+		t.Fatalf("expected a mistery member to have no score/result, got %+v", got.Members[0])
+	}
 
 	// table_id/checkpoint_idの更新
 	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", created.ID), map[string]any{
@@ -272,5 +276,20 @@ func TestMisteryReservation(t *testing.T) {
 	})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("assign pod to mistery member: expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 逆に、shooting型の予約にtable_id/checkpoint_idは設定できない(400)
+	rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC),
+		"issuer":   "staff-a",
+		"type":     "shooting",
+	})
+	var shooting Reservation
+	_ = json.Unmarshal(rec.Body.Bytes(), &shooting)
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", shooting.ID), map[string]any{
+		"table_id": 1,
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("set table_id on shooting reservation: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 }

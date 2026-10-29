@@ -187,7 +187,16 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tag, err := s.db.Exec(r.Context(),
+	// users/user_shootingへの2つのUPDATEは1:1関係を保つため同一トランザクションで
+	// 行う(createUserと同じ理由。片方だけ成功して中断すると不整合な部分更新が残る)。
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update user")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	tag, err := tx.Exec(r.Context(),
 		`UPDATE users SET name = COALESCE($1, name), icon = COALESCE($2, icon) WHERE id = $3`,
 		in.Name, in.Icon, id)
 	if err != nil {
@@ -201,7 +210,7 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 
 	// daily_high_scoreは「今日(JST)のベストスコア」。日付がまだ今日でなければ
 	// 古い値を捨てて今回のスコアで始め、今日ならGREATESTで更新する。
-	if _, err := s.db.Exec(r.Context(),
+	if _, err := tx.Exec(r.Context(),
 		`UPDATE user_shooting SET
 		   ranked = COALESCE($1, ranked),
 		   warhead = COALESCE($2, warhead),
@@ -214,6 +223,11 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		   daily_score_date = CASE WHEN $3::BIGINT IS NULL THEN daily_score_date ELSE (now() AT TIME ZONE 'Asia/Tokyo')::date END
 		 WHERE user_id = $4`,
 		in.Ranked, in.Warhead, in.HighScore, id); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update user")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to update user")
 		return
 	}

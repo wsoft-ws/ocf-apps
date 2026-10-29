@@ -125,9 +125,10 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 
 	// メンバーは常にreserv_member+reserv_shooting_memberをJOINして取得する。
 	// mistery型メンバーはreserv_shooting_memberの行が無いので、sm.*はNULL
-	// (resultはCOALESCEで空オブジェクトにし、スキャン時にSQL NULLを避ける)。
+	// (resultは*map[string]int64で受けるのでNULLはnilポインタ=omitemptyで
+	// 省略され、shooting型の空オブジェクト'{}'とは区別される)。
 	rows, err := s.db.Query(r.Context(),
-		`SELECT m.id, m.reserv_id, m.user_id, sm.pod_id, sm.score, COALESCE(sm.result, '{}'::jsonb),
+		`SELECT m.id, m.reserv_id, m.user_id, sm.pod_id, sm.score, sm.result,
 		        u.id, u.name, s.high_score, s.ranked, s.warhead
 		 FROM reserv_member m
 		 LEFT JOIN reserv_shooting_member sm ON sm.reserv_member_id = m.id
@@ -185,19 +186,25 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tag, err := s.db.Exec(r.Context(),
+	var reservType string
+	err := s.db.QueryRow(r.Context(),
 		`UPDATE reserv SET
 		   visit_at = COALESCE($1, visit_at),
 		   issuer = COALESCE($2, issuer),
 		   status = COALESCE($3, status)
-		 WHERE id = $4`,
-		in.VisitAt, in.Issuer, in.Status, id)
-	if err != nil {
+		 WHERE id = $4
+		 RETURNING type`,
+		in.VisitAt, in.Issuer, in.Status, id).Scan(&reservType)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, r, http.StatusNotFound, "reservation not found")
+		return
+	} else if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, r, http.StatusNotFound, "reservation not found")
+
+	if (in.TableID != nil || in.CheckpointID != nil) && reservType != "mistery" {
+		writeError(w, r, http.StatusBadRequest, "table_id/checkpoint_id can only be set on a mistery reservation")
 		return
 	}
 

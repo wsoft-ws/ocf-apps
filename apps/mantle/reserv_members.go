@@ -10,13 +10,16 @@ import (
 )
 
 type Member struct {
-	ID       int64            `json:"id"`
-	ReservID int64            `json:"reserv_id"`
-	UserID   *int64           `json:"user_id,omitempty"`
-	PodID    *int64           `json:"pod_id,omitempty"`
-	Score    *int64           `json:"score,omitempty"`
-	Result   map[string]int64 `json:"result,omitempty"`
-	User     *User            `json:"user,omitempty"`
+	ID       int64             `json:"id"`
+	ReservID int64             `json:"reserv_id"`
+	UserID   *int64            `json:"user_id,omitempty"`
+	PodID    *int64            `json:"pod_id,omitempty"`
+	Score    *int64            `json:"score,omitempty"`
+	// Result はポインタにして「mistery型メンバー(shooting専用情報を持たない)→nilで
+	// omitempty」と「shooting型メンバーでまだ結果がない→空マップ'{}'」を区別する
+	// (map自体はomitemptyだと空マップも省略されてしまい、仕様上区別できない)。
+	Result *map[string]int64 `json:"result,omitempty"`
+	User   *User             `json:"user,omitempty"`
 }
 
 func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
@@ -121,7 +124,7 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
 		writeError(w, r, http.StatusNotFound, "user not found")
 		return
-	} else if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
+	} else if isUniqueViolation(err, "reserv_member_reserv_id_user_id_key") {
 		writeError(w, r, http.StatusConflict, "user is already assigned to this team")
 		return
 	} else if errors.Is(err, pgx.ErrNoRows) {
@@ -148,7 +151,7 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 			 WHERE reserv_member_id = $4
 			 RETURNING pod_id, score, result`,
 			in.PodID, in.Score, resultArg, id).Scan(&m.PodID, &m.Score, &m.Result)
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
+		if isUniqueViolation(err, "reserv_shooting_member_reserv_id_pod_id_key") {
 			writeError(w, r, http.StatusConflict, "pod is already assigned to this team")
 			return
 		} else if errors.Is(err, pgx.ErrNoRows) {
