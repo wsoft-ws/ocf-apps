@@ -30,6 +30,9 @@ public sealed class SessionManager : IUnityMessageHandler
         [2] = TimeSpan.FromMilliseconds(500),
     };
 
+    // ユーザー未登録(ニックネームのみ)のゲストは弾頭の好みを保存する先がないため、標準弾頭で固定する
+    const int DefaultWarheadForGuest = 0;
+
     readonly MantleClient mantle;
     readonly UnityUdpSender udp;
     readonly WiimoteHub wiimotes;
@@ -107,14 +110,14 @@ public sealed class SessionManager : IUnityMessageHandler
             phase = SessionPhase.Preparing;
             sid = message.Sid;
             attendeeIds = attendees.ToDictionary(a => a.PodId!.Value, a => a.Id);
-            warheads = attendees.ToDictionary(a => a.PodId!.Value, a => a.User?.Warhead ?? 0);  // TODO: ユーザー未登録のPodの弾頭ID
+            warheads = attendees.ToDictionary(a => a.PodId!.Value, a => a.User?.Warhead ?? DefaultWarheadForGuest);
             seqs = [];
             lastShotAt = [];
             shotId = 0;
             udp.Target = connection.RemoteAddress is { } address ? new IPEndPoint(address, options.UnityUdpPort) : null;
         }
 
-        var pods = attendees.Select(a => new PreparedPod(a.PodId!.Value.ToString(), a.User?.Warhead ?? 0)).ToList();
+        var pods = attendees.Select(a => new PreparedPod(a.PodId!.Value.ToString(), a.User?.Warhead ?? DefaultWarheadForGuest)).ToList();
         await connection.SendAsync(new SessionPrepare(message.Sid, pods), ct);
     }
 
