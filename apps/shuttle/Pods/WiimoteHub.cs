@@ -270,14 +270,6 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
     {
         var wiimote = remote.Wiimote;
         var now = Stopwatch.GetTimestamp();
-
-        // クラシックコントローラーが挿さっている間はスティック入力を使う(IR・ジャイロは使わない)
-        if (wiimote.ClassicController is { } classic)
-        {
-            PollClassicController(remote, classic, now);
-            return;
-        }
-
         SetupMotionPlus(remote, now);
 
         // ポーリングの間に複数のレポートが溜まることがあるので、トリガーの押下と照準の推定はレポートごとに行う。
@@ -310,7 +302,15 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         }
         if (podId is { } heldPod && ret == 0 && remote.LastTrigger) TriggerHeld?.Invoke(heldPod, pointer);
 
-        UpdateRumbleAndStatus(remote, wiimote, now);
+        // RumbleOnは次の出力レポートで反映されるので、状態が変わったときだけ空のレポートを送る
+        // 電池残量はステータスの応答でしか更新されないので、一定間隔でも問い合わせる
+        var rumble = DateTime.UtcNow < remote.RumbleUntil;
+        if (rumble != wiimote.RumbleOn || now >= remote.NextStatusRequest)
+        {
+            wiimote.RumbleOn = rumble;
+            wiimote.SendStatusInfoRequest();
+            remote.NextStatusRequest = now + (long)(StatusInterval.TotalSeconds * Stopwatch.Frequency);
+        }
 
         var rawIr = remote.LastReport?.Ir is { } ir ? new PodPointer(true, ir.X, ir.Y, pointer.Screen) : ToPointer(default);
         var gyro = remote.LastReport?.Gyro is null ? GyroState.None
@@ -320,60 +320,6 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         remote.Status = new PodStatus(
             podId ?? 0, remote.Label, ret == 0, pointer, detail,
             ReadButtons(wiimote), ReadIrDots(wiimote), wiimote.Status.battery_level);
-    }
-
-    // クラシックコントローラー接続中の照準・画面選択。左スティックで照準(IR・ジャイロは使わない、常にvalid)、
-    // Y/X/Aボタンで狙う画面を左/中央/右に切り替える(ホールド不要、押した瞬間に切り替わる)。
-    // 発射(Fired/TriggerHeld)は本体のBボタンを使う(Wiiリモコンと同じ)
-    void PollClassicController(PodRemote remote, ClassicControllerData classic, long now)
-    {
-        var wiimote = remote.Wiimote;
-        while (wiimote.ReadWiimoteData() > 0) { }
-
-        if (classic.y) remote.ClassicScreen = ScreenName.Left;
-        else if (classic.x) remote.ClassicScreen = ScreenName.Center;
-        else if (classic.a) remote.ClassicScreen = ScreenName.Right;
-
-        var stick = classic.GetLeftStick01();
-        var pointer = new PodPointer(true, stick[0], stick[1], remote.ClassicScreen);
-        var podId = remote.PodId;
-        var trigger = wiimote.Button.b;
-
-        if (podId is { } firedPod && trigger && !remote.LastTrigger) Fired?.Invoke(firedPod, pointer);
-        remote.LastTrigger = trigger;
-
-        if (podId is { } aimedPod && pointer != remote.LastPointer)
-        {
-            remote.LastPointer = pointer;
-            Aimed?.Invoke(aimedPod, pointer);
-        }
-        if (podId is { } heldPod && trigger) TriggerHeld?.Invoke(heldPod, pointer);
-
-        UpdateRumbleAndStatus(remote, wiimote, now);
-
-        var screen = remote.ClassicScreen switch
-        {
-            ScreenName.Left => ScreenSide.Left,
-            ScreenName.Right => ScreenSide.Right,
-            _ => ScreenSide.Center,
-        };
-        var detail = new AimDetail(pointer, AimSource.Classic, screen, (int)screen * 90, GyroState.None, 0, (1, 1));
-        remote.Status = new PodStatus(
-            podId ?? 0, remote.Label, true, pointer, detail,
-            ReadButtons(wiimote), ReadIrDots(wiimote), wiimote.Status.battery_level);
-    }
-
-    // RumbleOnは次の出力レポートで反映されるので、状態が変わったときだけ空のレポートを送る。
-    // 電池残量はステータスの応答でしか更新されないので、一定間隔でも問い合わせる
-    void UpdateRumbleAndStatus(PodRemote remote, Wiimote wiimote, long now)
-    {
-        var rumble = DateTime.UtcNow < remote.RumbleUntil;
-        if (rumble != wiimote.RumbleOn || now >= remote.NextStatusRequest)
-        {
-            wiimote.RumbleOn = rumble;
-            wiimote.SendStatusInfoRequest();
-            remote.NextStatusRequest = now + (long)(StatusInterval.TotalSeconds * Stopwatch.Frequency);
-        }
     }
 
     // モーションプラスを検出して1度だけ有効化する。
@@ -467,8 +413,6 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         public bool Assigned { get; set; }
         /// <summary>ログ・デバッグ表示用の名前</summary>
         public string Label => $"{Wiimote.Type} {Mac ?? Wiimote.hidapi_path}";
-        /// <summary>クラシックコントローラーのY/X/Aボタンで選んでいる画面。押すまでは中央</summary>
-        public string ClassicScreen { get; set; } = ScreenName.Center;
         public PodPointer? LastPointer { get; set; }
         public bool LastTrigger { get; set; }
         public DateTime RumbleUntil { get; set; }
