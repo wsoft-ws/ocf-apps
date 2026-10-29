@@ -27,6 +27,15 @@ public interface IUnityConnection
 /// </summary>
 public sealed class UnityTcpServer(int port, IUnityMessageHandler handler)
 {
+    readonly Lock gate = new();
+    UnityConnection? current;
+
+    /// <summary>最後に接続してきたUnity。セッションを始めるときにsession_prepareを送る先。つながっていなければnull</summary>
+    public IUnityConnection? Current
+    {
+        get { lock (gate) return current; }
+    }
+
     public async Task RunAsync(CancellationToken ct)
     {
         var listener = new TcpListener(IPAddress.Any, port);
@@ -51,6 +60,7 @@ public sealed class UnityTcpServer(int port, IUnityMessageHandler handler)
     {
         using var _ = client;
         var connection = new UnityConnection(client);
+        lock (gate) current = connection;
         Log.Info($"Unity connected: {client.Client.RemoteEndPoint}");
         try
         {
@@ -86,6 +96,11 @@ public sealed class UnityTcpServer(int port, IUnityMessageHandler handler)
         catch (IOException ex)
         {
             Log.Error("TCP connection error", ex);
+        }
+        // 後から別のUnityがつながっていれば、そちらを残す
+        lock (gate)
+        {
+            if (current == connection) current = null;
         }
         Log.Info($"Unity disconnected: {connection.RemoteAddress}");
     }

@@ -6,7 +6,7 @@ namespace shuttle.DebugViews;
 
 /// <summary>
 /// mantleとUnityをエミュレートして、セッションのステップ(待機→準備→ゲーム中→終了)を手で進めるデバッグ画面。
-/// 本物のUnityがなくてもsession_create等を送れ、mantleがなくても予約の構成を自由に決められる。
+/// 本物のUnityがなくてもセッションを始めてsession_ready等を送れ、mantleがなくても予約の構成を自由に決められる。
 /// </summary>
 public sealed class EmulatorForm : Form
 {
@@ -112,7 +112,7 @@ public sealed class EmulatorForm : Form
         // Unity
         var unityBox = new GroupBox { Text = "Unity", Dock = DockStyle.Fill };
         var unityLayout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
-        var create = new Button { Text = "session_create", AutoSize = true };
+        var start = new Button { Text = "セッション開始", AutoSize = true };
         var ready = new Button { Text = "session_ready", AutoSize = true };
         var end = new Button { Text = "session_end", AutoSize = true };
         var elementario = new Button { Text = "elementario", AutoSize = true };
@@ -120,14 +120,14 @@ public sealed class EmulatorForm : Form
             await unity.ElementarioAsync((long)sidInput.Value, (long)elementarioPod.Value, (int)elementarioWarhead.Value);
         endReason.Items.AddRange(["completed", "error"]);
         endReason.SelectedIndex = 0;
-        create.Click += async (_, _) => await unity.CreateAsync((long)sidInput.Value);
+        start.Click += async (_, _) => await session.StartAsync((long)sidInput.Value, unity);
         ready.Click += async (_, _) => await unity.ReadyAsync((long)sidInput.Value, readySuccess.Checked);
         end.Click += async (_, _) => await unity.EndAsync((long)sidInput.Value, (string)endReason.SelectedItem!, session.State.PodIds);
         unityLayout.Controls.AddRange(
         [
             Row(new Label { Text = "sid", AutoSize = true, Margin = new Padding(3, 6, 3, 3) }, sidInput),
-            Row(create, new Label { Text = "→ shuttleがmantleに問い合わせてsession_prepareを返す", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) }),
-            Row(ready, readySuccess),
+            Row(start, new Label { Text = "→ shuttleがmantleに問い合わせてエミュレーターにsession_prepareを送る", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) }),
+            Row(ready, readySuccess, new Label { Text = "(successならmantleをplayingにする)", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) }),
             Row(elementario, Caption("pod"), elementarioPod, Caption("弾頭"), elementarioWarhead,
                 new Label { Text = "(返信なし。以降のshotの弾頭が変わる)", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) }),
             Row(end, endReason, new Label { Text = "(shotsFiredは受け取ったshotの数)", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 8, 3, 3) }),
@@ -182,7 +182,7 @@ public sealed class EmulatorForm : Form
         var pods = string.Join(", ", warheads.OrderBy(p => p.Key).Select(p => $"{p.Key}(弾頭{p.Value})"));
         stateLabel.Text = phase switch
         {
-            SessionPhase.Idle => "待機中 (session_create待ち)",
+            SessionPhase.Idle => "待機中 (セッション開始待ち)",
             SessionPhase.Preparing => $"準備中 sid={sid} (session_ready待ち)  pods=[{pods}]",
             SessionPhase.Playing => $"ゲーム中 sid={sid}  pods=[{pods}]",
             _ => phase.ToString(),

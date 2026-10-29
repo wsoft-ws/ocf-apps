@@ -6,15 +6,15 @@ using shuttle.Unity;
 namespace shuttle.Emulation;
 
 /// <summary>
-/// Unityのエミュレーター。本物のUnityの代わりにsession_create/session_ready/session_endをSessionManagerへ送り、
-/// shuttleからの返信(TCP)とaim/shot(UDP)を受け取る。
+/// Unityのエミュレーター。本物のUnityの代わりにsession_ready/elementario/session_endをSessionManagerへ送り、
+/// shuttleからのsession_prepare等(TCP)とaim/shot(UDP)を受け取る。
 /// aim/shotはネットワークには送らず、送ろうとしたものを横取りして表示する。
 /// </summary>
 public sealed class UnityEmulator : IUnityConnection
 {
     readonly IUnityMessageHandler session;
     readonly Lock gate = new();
-    readonly Dictionary<long, int> shotsFired = [];   // podId -> session_create以降に受け取ったshotの数
+    readonly Dictionary<long, int> shotsFired = [];   // podId -> session_prepare以降に受け取ったshotの数
 
     public UnityEmulator(IUnityMessageHandler session, UnityUdpSender udp)
     {
@@ -30,14 +30,6 @@ public sealed class UnityEmulator : IUnityConnection
 
     /// <summary>aimを受け取った(podIdとメッセージ)。WiimoteHubのスレッドから呼ばれる</summary>
     public event Action<long, AimMessage>? Aimed;
-
-    public Task CreateAsync(long sid)
-    {
-        lock (gate) shotsFired.Clear();
-        return SendToShuttleAsync(
-            new UnityInbound(MessageType.SessionCreate, sid, false, null, null),
-            new { type = MessageType.SessionCreate, sid });
-    }
 
     public Task ReadyAsync(long sid, bool success) => SendToShuttleAsync(
         new UnityInbound(MessageType.SessionReady, sid, success, null, null),
@@ -74,9 +66,13 @@ public sealed class UnityEmulator : IUnityConnection
         }
     }
 
-    // shuttleからのTCPの返信
+    // shuttleからのTCPのメッセージ。session_prepareで新しいセッションが始まる
     public Task SendAsync<T>(T message, CancellationToken ct)
     {
+        if (message is SessionPrepare)
+        {
+            lock (gate) shotsFired.Clear();
+        }
         Message?.Invoke("shuttle→unity", Encoding.UTF8.GetString(NdJson.Serialize(message)).TrimEnd());
         return Task.CompletedTask;
     }

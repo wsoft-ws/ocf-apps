@@ -15,7 +15,7 @@ public enum SessionPhase
 
 /// <summary>
 /// ゲーム前→ゲーム中→ゲーム後の流れを管理する。
-/// UnityからのTCPメッセージとWiiリモコンの入力を受け、mantle・Unityへ中継する。
+/// shuttleの画面から始め(StartAsync)、UnityからのTCPメッセージとWiiリモコンの入力を受けてmantle・Unityへ中継する。
 /// </summary>
 public sealed class SessionManager : IUnityMessageHandler
 {
@@ -78,37 +78,38 @@ public sealed class SessionManager : IUnityMessageHandler
 
     public Task HandleAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct) => message.Type switch
     {
-        MessageType.SessionCreate => OnSessionCreateAsync(message, connection, ct),
         MessageType.SessionReady => OnSessionReadyAsync(message, ct),
         MessageType.SessionEnd => OnSessionEndAsync(message, connection, ct),
         MessageType.Elementario => OnElementario(message),
         _ => Unknown(message),
     };
 
-    // ゲーム前: Podに装填する特殊弾頭を調べ、mantleにセッション開始を通知してUnityに返す
-    async Task OnSessionCreateAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct)
+    /// <summary>
+    /// ゲーム前: shuttleの画面でsidを指定して始める。Podに装填する特殊弾頭をmantleから調べ、Unityにsession_prepareを送る。
+    /// mantleの予約はUnityからsession_readyが返ってきたときにplayingにする。
+    /// </summary>
+    /// <returns>session_prepareを送れたらtrue。mantleへの問い合わせに失敗したらUnityには何も送らずfalse</returns>
+    public async Task<bool> StartAsync(long sessionId, IUnityConnection connection, CancellationToken ct = default)
     {
         List<Attendee> attendees;
         try
         {
-            var reservation = await mantle.GetReservationAsync(message.Sid, ct);
+            var reservation = await mantle.GetReservationAsync(sessionId, ct);
             attendees = (reservation.Attendees ?? [])
                 .Where(a => a.PodId is not null)
                 .Take(3)
                 .ToList();
-            await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Playing, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Log.Error($"session {message.Sid}: mantleへの問い合わせに失敗しました", ex);
-            await connection.SendAsync(new SessionPrepare(message.Sid, [], Success: false), ct);
-            return;
+            Log.Error($"session {sessionId}: mantleへの問い合わせに失敗しました", ex);
+            return false;
         }
 
         lock (gate)
         {
             phase = SessionPhase.Preparing;
-            sid = message.Sid;
+            sid = sessionId;
             attendeeIds = attendees.ToDictionary(a => a.PodId!.Value, a => a.Id);
             warheads = attendees.ToDictionary(a => a.PodId!.Value, a => (int)(a.User?.Warhead ?? DefaultWarheadForGuest));
             seqs = [];
@@ -118,13 +119,15 @@ public sealed class SessionManager : IUnityMessageHandler
         }
 
         var pods = attendees.Select(a => new PreparedPod(a.PodId!.Value.ToString(), a.User?.Warhead ?? DefaultWarheadForGuest)).ToList();
-        await connection.SendAsync(new SessionPrepare(message.Sid, pods), ct);
+        Log.Info($"session {sessionId} preparing");
+        await connection.SendAsync(new SessionPrepare(sessionId, pods), ct);
+        return true;
     }
 
-    // Unityの準備が失敗した(success=false)場合は、mantleをreadyに戻して再試行できる状態にする
+    // Unityの準備ができたらゲーム中にし、mantleの予約をplayingにする。
+    // 失敗した(success=false)場合は待機に戻す。mantleはreadyのままなので、画面からもう一度始められる
     async Task OnSessionReadyAsync(UnityInbound message, CancellationToken ct)
     {
-        bool revert;
         lock (gate)
         {
             if (phase != SessionPhase.Preparing || sid != message.Sid)
@@ -135,30 +138,29 @@ public sealed class SessionManager : IUnityMessageHandler
             if (message.Success)
             {
                 phase = SessionPhase.Playing;
-                revert = false;
             }
             else
             {
                 phase = SessionPhase.Idle;
                 udp.Target = null;
-                revert = true;
             }
         }
 
-        if (!revert)
+        if (!message.Success)
         {
-            Log.Info($"session {message.Sid} playing");
+            Log.Error($"session {message.Sid}: session_ready success=false. back to idle");
             return;
         }
 
-        Log.Error($"session {message.Sid}: session_ready success=false. reverting reservation to ready");
+        Log.Info($"session {message.Sid} playing");
+        // Unityはもう始まっているので、mantleの更新に失敗してもゲームは止めない(終了時にcompletedにする)
         try
         {
-            await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Ready, ct);
+            await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Playing, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Log.Error($"session {message.Sid}: mantleをreadyに戻すのに失敗しました", ex);
+            Log.Error($"session {message.Sid}: mantleをplayingにするのに失敗しました", ex);
         }
     }
 
@@ -166,7 +168,7 @@ public sealed class SessionManager : IUnityMessageHandler
     async Task OnSessionEndAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct)
     {
         // 前のセッションのsession_endが遅れて届くことがあるので、今のセッションのときだけ終了させる。
-        // 送信先の変更もsession_createと同じロックの中で行い、新しいセッションの送信先を消さないようにする。
+        // 送信先の変更もセッション開始と同じロックの中で行い、新しいセッションの送信先を消さないようにする。
         // attendeeIdsも今のセッションのものだけ使う(遅れて届いた場合は別のセッションのPod対応表のため使えない)
         Dictionary<long, long>? attendeeIdsForThisSession = null;
         lock (gate)
