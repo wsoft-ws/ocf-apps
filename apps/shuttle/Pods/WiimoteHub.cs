@@ -11,15 +11,16 @@ namespace shuttle.Pods;
 /// <param name="Y">0~1</param>
 public readonly record struct PodPointer(bool Valid, double X, double Y, string Screen);
 
-/// <summary>検出したWiiリモコン(Podの割り当て画面用)</summary>
-/// <param name="Mac">MACアドレス。取れなかったときはnull</param>
+/// <summary>検出したWiiリモコンと仮想デバイス(Podの割り当て画面用)</summary>
+/// <param name="Device">MACアドレスか仮想デバイスのID。MACアドレスが取れなかったときはnull</param>
 /// <param name="PodId">割り当てたPodID。割り当てていなければnull</param>
-/// <param name="Battery">電池残量(0~255)</param>
-public sealed record WiimoteDevice(string? Mac, string Type, long? PodId, byte Battery);
+/// <param name="Battery">電池残量(0~255)。仮想デバイスは常に255</param>
+public sealed record WiimoteDevice(string? Device, string Type, long? PodId, byte Battery);
 
 /// <summary>
-/// 接続済みのWiiリモコンをPodIDへ割り当て、専用スレッドでポーリングする。
-/// MACアドレスとPodIDの対応(PodAssignments)があればそれに従い、なければ検出順にfallbackPodIdsを割り当てる。
+/// 接続済みのWiiリモコンと仮想デバイスをPodIDへ割り当て、専用スレッドでポーリングする。
+/// 対応(PodAssignments)があればそれに従い、なければ検出順のWiiリモコンにfallbackPodIdsを割り当てる。
+/// 仮想デバイスは対応に書いたものだけ作り、Wiiリモコンと同じイベントを出す。
 /// WiimoteApiはスレッドセーフではないので、HIDの読み書きはすべてポーリングスレッドで行う。
 /// </summary>
 public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList<PodAssignment> assignments) : IDisposable
@@ -42,6 +43,8 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
 
     // 検出したすべてのWiiリモコン。Podに割り当てていないものもレポートを読み捨てるためにポーリングする
     readonly List<PodRemote> remotes = [];
+    // Podに割り当てた仮想デバイス。remotesのロックで守る
+    readonly List<VirtualPod> virtuals = [];
     readonly CancellationTokenSource cts = new();
     // 画面からの操作。HIDに触れるのでポーリングスレッドで実行する
     readonly ConcurrentQueue<Action> requests = new();
@@ -49,12 +52,19 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
     Thread? thread;
     volatile IReadOnlyList<PodStatus> statuses = [];
     volatile IReadOnlyList<WiimoteDevice> devices = [];
+    volatile IReadOnlyList<VirtualPod> virtualPods = [];
 
-    /// <summary>Podに割り当てたWiiリモコンの最新状態(デバッグ表示用)。任意のスレッドから読める</summary>
+    /// <summary>Podに割り当てたWiiリモコン・仮想デバイスの最新状態(デバッグ表示用)。任意のスレッドから読める</summary>
     public IReadOnlyList<PodStatus> Statuses => statuses;
 
-    /// <summary>検出したWiiリモコンの一覧(Podの割り当て画面用)。任意のスレッドから読める</summary>
+    /// <summary>検出したWiiリモコンと仮想デバイスの一覧(Podの割り当て画面用)。任意のスレッドから読める</summary>
     public IReadOnlyList<WiimoteDevice> Devices => devices;
+
+    /// <summary>Podに割り当てた仮想デバイス(PodIDの小さい順)。任意のスレッドから読める</summary>
+    public IReadOnlyList<VirtualPod> VirtualPods => virtualPods;
+
+    /// <summary>仮想デバイスの割り当てが変わった(ポーリングスレッドから呼ばれる)</summary>
+    public event Action? VirtualPodsChanged;
 
     public void Start()
     {
@@ -69,20 +79,24 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         {
             if (remotes.Find(r => r.PodId == podId) is { } remote)
                 remote.RumbleUntil = DateTime.UtcNow + duration;
+            if (virtuals.Find(v => v.PodId == podId) is { } pod)
+                pod.RumbleUntil = DateTime.UtcNow + duration;
         }
     }
 
-    /// <summary>MACアドレスで指定したWiiリモコンを振動させ、どれがどのリモコンか分かるようにする</summary>
-    public void Identify(string mac)
+    /// <summary>指定したWiiリモコン(MACアドレス)・仮想デバイスを振動させ、どれがどのリモコンか分かるようにする</summary>
+    public void Identify(string device)
     {
         lock (remotes)
         {
-            if (remotes.Find(r => r.Mac == mac) is { } remote)
+            if (remotes.Find(r => r.Mac == device) is { } remote)
                 remote.RumbleUntil = DateTime.UtcNow + IdentifyRumble;
+            if (virtuals.Find(v => v.Device == device) is { } pod)
+                pod.RumbleUntil = DateTime.UtcNow + IdentifyRumble;
         }
     }
 
-    /// <summary>MACアドレスとPodIDの対応を差し替え、検出済みのWiiリモコンを割り当て直す</summary>
+    /// <summary>デバイスとPodIDの対応を差し替え、Wiiリモコン・仮想デバイスを割り当て直す</summary>
     public void SetAssignments(IReadOnlyList<PodAssignment> value) => requests.Enqueue(() =>
     {
         assignments = value;
@@ -104,7 +118,11 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
                 lock (remotes)
                 {
                     foreach (var remote in remotes) Poll(remote);
-                    statuses = remotes.Where(r => r.PodId is not null).OrderBy(r => r.PodId).Select(r => r.Status!).ToArray();
+                    foreach (var pod in virtuals) PollVirtual(pod);
+                    statuses = remotes.Where(r => r.PodId is not null).Select(r => r.Status!)
+                        .Concat(virtuals.Select(VirtualStatus))
+                        .OrderBy(s => s.PodId)
+                        .ToArray();
                     UpdateDevices();
                 }
                 Thread.Sleep(PollInterval);
@@ -120,8 +138,10 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
             {
                 foreach (var remote in remotes) WiimoteManager.Cleanup(remote.Wiimote);
                 remotes.Clear();
+                virtuals.Clear();
                 statuses = [];
                 devices = [];
+                virtualPods = [];
             }
             HIDapi.hid_exit();
         }
@@ -151,15 +171,16 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         }
     }
 
-    // 対応があればMACアドレスで、なければ検出順にPodIDを割り当て、LEDでPodの順番を示す。remotesのロック中に呼ぶ
+    // 対応があればMACアドレスで、なければ検出順にPodIDを割り当て、LEDでPodの順番を示す。
+    // 仮想デバイスは対応に書いたものを作り直す。remotesのロック中に呼ぶ
     void Assign()
     {
-        var byMac = assignments.ToDictionary(a => a.Mac, a => a.PodId);
+        var byDevice = assignments.ToDictionary(a => a.Device, a => a.PodId);
         for (var i = 0; i < remotes.Count; i++)
         {
             var remote = remotes[i];
-            long? podId = byMac.Count > 0
-                ? remote.Mac is { } mac && byMac.TryGetValue(mac, out var id) ? id : null
+            long? podId = byDevice.Count > 0
+                ? remote.Mac is { } mac && byDevice.TryGetValue(mac, out var id) ? id : null
                 : i < fallbackPodIds.Count ? fallbackPodIds[i] : null;
             if (podId == remote.PodId && remote.Assigned) continue;
 
@@ -179,12 +200,71 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
             var n = order.IndexOf(remote);
             remote.Wiimote.SendPlayerLED(n == 0, n == 1, n == 2, n == 3);
         }
+
+        AssignVirtuals();
         UpdateDevices();
+    }
+
+    // 対応に書いた仮想デバイスを作る。PodIDが変わっただけなら同じものを使い続ける(画面の操作中の状態を保つ)
+    void AssignVirtuals()
+    {
+        var wanted = assignments.Where(a => PodAssignments.IsVirtual(a.Device)).OrderBy(a => a.PodId).ToList();
+        var changed = wanted.Count != virtuals.Count;
+        var next = new List<VirtualPod>();
+        foreach (var a in wanted)
+        {
+            var pod = virtuals.Find(v => v.Device == a.Device);
+            if (pod is null || pod.PodId != a.PodId)
+            {
+                pod ??= new VirtualPod(a.Device, a.PodId);
+                pod.PodId = a.PodId;
+                pod.LastPointer = null;
+                changed = true;
+                Log.Info($"pod {a.PodId} <- {a.Device} (仮想)");
+            }
+            next.Add(pod);
+        }
+        foreach (var removed in virtuals.Except(next)) Log.Info($"unassigned: {removed.Device} (仮想)");
+
+        virtuals.Clear();
+        virtuals.AddRange(next);
+        if (!changed) return;
+        virtualPods = virtuals.ToArray();
+        VirtualPodsChanged?.Invoke();
+    }
+
+    // 仮想デバイスの照準とトリガーを、Wiiリモコンと同じイベントにする。
+    // Firedは押された回数だけ出し、ポーリングの間に押して離しても1発撃てるようにする
+    void PollVirtual(VirtualPod pod)
+    {
+        var (pointer, held, presses) = pod.Take();
+        for (var i = 0; i < presses; i++) Fired?.Invoke(pod.PodId, pointer);
+        if (pointer != pod.LastPointer)
+        {
+            pod.LastPointer = pointer;
+            Aimed?.Invoke(pod.PodId, pointer);
+        }
+        if (held) TriggerHeld?.Invoke(pod.PodId, pointer);
+    }
+
+    static PodStatus VirtualStatus(VirtualPod pod)
+    {
+        var pointer = pod.LastPointer ?? ToPointer(default);
+        var side = pointer.Screen switch
+        {
+            ScreenName.Left => ScreenSide.Left,
+            ScreenName.Right => ScreenSide.Right,
+            _ => ScreenSide.Center,
+        };
+        var detail = new AimDetail(pointer, pointer.Valid ? AimSource.Ir : AimSource.None, side, (int)side * 90, GyroState.None, 0, (1, 1));
+        return new PodStatus(pod.PodId, $"仮想 {pod.Device}", true, pointer, detail, default, [], byte.MaxValue);
     }
 
     // remotesのロック中に呼ぶ
     void UpdateDevices() =>
-        devices = remotes.Select(r => new WiimoteDevice(r.Mac, r.Wiimote.Type.ToString(), r.PodId, r.Wiimote.Status.battery_level)).ToArray();
+        devices = remotes.Select(r => new WiimoteDevice(r.Mac, r.Wiimote.Type.ToString(), r.PodId, r.Wiimote.Status.battery_level))
+            .Concat(virtuals.Select(v => new WiimoteDevice(v.Device, "仮想", v.PodId, byte.MaxValue)))
+            .ToArray();
 
     void Poll(PodRemote remote)
     {

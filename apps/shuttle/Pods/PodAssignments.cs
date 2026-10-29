@@ -1,20 +1,26 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace shuttle.Pods;
 
-/// <param name="Mac">WiiリモコンのMACアドレス(NormalizeMacでそろえたもの)</param>
-public sealed record PodAssignment(string Mac, long PodId);
+/// <param name="Device">WiiリモコンのMACアドレスか仮想デバイスのID(NormalizeDeviceでそろえたもの)</param>
+public sealed record PodAssignment(string Device, long PodId);
 
 /// <summary>
-/// WiiリモコンのMACアドレスとPodIDの対応。画面から設定し、%LOCALAPPDATA%\shuttle\pods.jsonに保存する。
+/// デバイス(WiiリモコンのMACアドレスか仮想デバイス)とPodIDの対応。画面から設定し、%LOCALAPPDATA%\shuttle\pods.jsonに保存する。
 /// 1つも設定がなければ、従来どおり検出順のWiiリモコンにPOD_IDSを割り当てる。
 /// </summary>
-public static class PodAssignments
+public static partial class PodAssignments
 {
+    const string VirtualPrefix = "virtual-";
+
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     public static string FilePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "shuttle", "pods.json");
+
+    // 保存形式。以前はMACアドレスしかなかったので"mac"として保存していた
+    sealed record Entry(string? Device, string? Mac, long PodId);
 
     /// <summary>保存した対応を読む。ファイルがない・壊れているときは空(ログに出す)</summary>
     public static IReadOnlyList<PodAssignment> Load()
@@ -22,9 +28,9 @@ public static class PodAssignments
         try
         {
             if (!File.Exists(FilePath)) return [];
-            var loaded = JsonSerializer.Deserialize<List<PodAssignment>>(File.ReadAllText(FilePath), Json) ?? [];
+            var loaded = JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(FilePath), Json) ?? [];
             return loaded
-                .Select(a => NormalizeMac(a.Mac) is { } mac ? a with { Mac = mac } : null)
+                .Select(e => NormalizeDevice(e.Device ?? e.Mac) is { } device ? new PodAssignment(device, e.PodId) : null)
                 .OfType<PodAssignment>()
                 .ToList();
         }
@@ -41,6 +47,23 @@ public static class PodAssignments
         File.WriteAllText(FilePath, JsonSerializer.Serialize(assignments, Json));
     }
 
+    /// <summary>MACアドレスなら"00:1F:32:AB:CD:EF"、仮想デバイスなら"virtual-1"の形にそろえる。どちらでもなければnull</summary>
+    public static string? NormalizeDevice(string? text) =>
+        text is not null && VirtualId().Match(text.Trim()) is { Success: true } m
+            ? VirtualPrefix + int.Parse(m.Groups[1].Value)
+            : NormalizeMac(text);
+
+    public static bool IsVirtual(string device) => device.StartsWith(VirtualPrefix, StringComparison.Ordinal);
+
+    /// <summary>まだ使われていない番号の仮想デバイスのID</summary>
+    public static string NextVirtual(IEnumerable<string> devices)
+    {
+        var used = devices.Where(IsVirtual).Select(d => int.Parse(d[VirtualPrefix.Length..])).ToHashSet();
+        var n = 1;
+        while (used.Contains(n)) n++;
+        return VirtualPrefix + n;
+    }
+
     /// <summary>
     /// MACアドレスを"00:1F:32:AB:CD:EF"の形にそろえる。区切りは:、-、なしのどれでもよい。12桁の16進数でなければnull。
     /// hidapiのシリアル番号(Windowsでは区切りなしのMACアドレス)もこれで変換する
@@ -52,4 +75,7 @@ public static class PodAssignments
         if (hex.Length != 12 || !hex.All(Uri.IsHexDigit)) return null;
         return string.Join(':', Enumerable.Range(0, 6).Select(i => hex.Substring(i * 2, 2)));
     }
+
+    [GeneratedRegex(@"^(?:virtual|仮想)[-: ]?(\d{1,4})$", RegexOptions.IgnoreCase)]
+    private static partial Regex VirtualId();
 }

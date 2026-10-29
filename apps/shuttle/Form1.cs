@@ -19,6 +19,7 @@ namespace shuttle
         ButtonDebugForm? buttonDebugForm;
         EmulatorForm? emulatorForm;
         PodAssignmentForm? podAssignmentForm;
+        VirtualPodForm? virtualPodForm;
 
         // デザイナー用
         public Form1()
@@ -33,6 +34,18 @@ namespace shuttle
             this.mantle = mantle;
             this.tools = tools;
             mantleUrlInput.Text = mantle.BaseUrl.ToString();
+            tools.Wiimotes.VirtualPodsChanged += OnVirtualPodsChanged;
+        }
+
+        // 仮想デバイスをPodに割り当てたら、操作画面を開く(ポーリングスレッドから呼ばれるのでUIスレッドに移す)
+        void OnVirtualPodsChanged()
+        {
+            if (!IsHandleCreated || IsDisposed || tools is null) return;
+            BeginInvoke(() =>
+            {
+                if (tools.Wiimotes.VirtualPods.Count > 0 && virtualPodForm is not { IsDisposed: false })
+                    virtualPodMenuItem_Click(this, EventArgs.Empty);
+            });
         }
 
         // 入力したURLを次のmantleへのリクエストから使う。起動中だけ有効で、次回起動時はMANTLE_URL(またはデフォルト)に戻る
@@ -93,6 +106,9 @@ namespace shuttle
         void podAssignmentMenuItem_Click(object? sender, EventArgs e) =>
             ShowDebugForm(ref podAssignmentForm, t => new PodAssignmentForm(t.Wiimotes));
 
+        void virtualPodMenuItem_Click(object? sender, EventArgs e) =>
+            ShowDebugForm(ref virtualPodForm, t => new VirtualPodForm(t.Wiimotes));
+
         void aimDebugMenuItem_Click(object? sender, EventArgs e) =>
             ShowDebugForm(ref aimDebugForm, t => new AimDebugForm(() => t.Wiimotes.Statuses));
 
@@ -118,6 +134,7 @@ namespace shuttle
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             Log.Written -= OnLogWritten;
+            if (tools is not null) tools.Wiimotes.VirtualPodsChanged -= OnVirtualPodsChanged;
             base.OnFormClosing(e);
         }
     }
