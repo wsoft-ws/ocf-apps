@@ -91,7 +91,7 @@ public class WiimoteManager
                 if(enumerate.product_string.EndsWith("UC"))
                     trueType = WiimoteType.PROCONTROLLER;
 
-                remote = new Wiimote(handle, enumerate.path, trueType);
+                remote = new Wiimote(handle, enumerate.path, trueType, enumerate.serial_number);
 
                 if (Debug_Messages)
                     Console.WriteLine("Found New Remote: " + remote.hidapi_path);

@@ -68,7 +68,19 @@ UnityがTCPで接続しておき、shuttleのメイン画面からセッショ�
 | `TCP_PORT` | `5001` | Unityからの接続を待ち受けるポート |
 | `UDP_PORT` | `5001` | aim/shot送信に使う自分側のポート |
 | `UNITY_UDP_PORT` | `5001` | aim/shotの送信先ポート(送信先IPはTCP接続してきたUnity) |
-| `POD_IDS` | `1,2,3` | 検出順のWiiリモコンに割り当てるPodID(カンマ区切り) |
+| `POD_IDS` | `1,2,3` | 検出順のWiiリモコンに割り当てるPodID(カンマ区切り)。「Podの割り当て」を1つでも設定すると使わない |
+
+## Podの割り当て
+
+メニュー「設定 → Podの割り当て」で、WiiリモコンのMACアドレスごとにPodIDを決める。
+
+- 検出したリモコンは自動で行に追加される。「振動させる」で選んだ行のリモコンが1秒振動するので、どれがどのリモコンか確かめられる
+- 「保存して適用」で`%LOCALAPPDATA%\shuttle\pods.json`に保存し、すぐに割り当て直す(次回起動時も使う)
+- 1つでも割り当てがあれば、割り当てたリモコンだけを使う。PodIDが空のリモコンは使わない。割り当てがなければ、検出順に`POD_IDS`を割り当てる
+- 接続中のリモコンは電池残量も表示する(30秒ごとに問い合わせる。20%未満は赤)
+- LEDはPodIDの小さい順に1~4番目が点く
+- 起動後にペアリングしたリモコンは「再検出」で拾う
+- MACアドレスはhidapiのシリアル番号(WindowsではBluetoothアドレス)から取る
 
 ## 構成
 
@@ -78,7 +90,9 @@ UnityがTCPで接続しておき、shuttleのメイン画面からセッショ�
 | `Mantle/` | mantleのHTTP APIクライアント |
 | `Unity/` | UnityとのTCPサーバー・UDP送信 |
 | `Protocol/` | Unityとやりとりするメッセージ(ND-JSON)の定義 |
-| `Pods/WiimoteHub.cs` | Wiiリモコンの検出・ポーリング・振動。デバッグ表示用の最新状態(`PodStatus`)も持つ |
+| `Pods/WiimoteHub.cs` | Wiiリモコンの検出・Podへの割り当て・ポーリング・振動。デバッグ表示用の最新状態(`PodStatus`)も持つ |
+| `Pods/PodAssignments.cs` | MACアドレスとPodIDの対応の保存・読み込み |
+| `PodAssignmentForm.cs` | Podの割り当て画面 |
 | `DebugViews/` | デバッグ画面(照準・ボタン・エミュレーター) |
 | `Emulation/` | デバッグ用のmantle・Unityのエミュレーター |
 | `WiimoteApi/` | Wiiリモコンのライブラリ([Unity-Wiimote](https://github.com/Flafla2/Unity-Wiimote)の移植、MIT)と[hidapi](https://github.com/libusb/hidapi).dll(BSD)。ライセンスは`WiimoteApi/LICENSE.txt`・`WiimoteApi/native/win-x64/LICENSE-hidapi.txt`で、ビルド出力の`licenses/`にもコピーされる |

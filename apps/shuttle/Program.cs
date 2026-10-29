@@ -27,7 +27,7 @@ namespace shuttle
             };
             using var http = new HttpClient(mantleEmulator) { Timeout = TimeSpan.FromSeconds(5) };
             using var udp = new UnityUdpSender(options.UdpPort);
-            using var wiimotes = new WiimoteHub(options.PodIds);
+            using var wiimotes = new WiimoteHub(options.PodIds, PodAssignments.Load());
             var mantle = new MantleClient(http, options.MantleBaseUrl);
             var session = new SessionManager(mantle, udp, wiimotes, options);
             var tcp = new UnityTcpServer(options.TcpPort, session);

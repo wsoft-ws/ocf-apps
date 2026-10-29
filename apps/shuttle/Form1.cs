@@ -18,6 +18,7 @@ namespace shuttle
         AimDebugForm? aimDebugForm;
         ButtonDebugForm? buttonDebugForm;
         EmulatorForm? emulatorForm;
+        PodAssignmentForm? podAssignmentForm;
 
         // デザイナー用
         public Form1()
@@ -88,6 +89,9 @@ namespace shuttle
             if (!IsHandleCreated || IsDisposed) return;
             BeginInvoke(() => logTextBox.AppendText(line + Environment.NewLine));
         }
+
+        void podAssignmentMenuItem_Click(object? sender, EventArgs e) =>
+            ShowDebugForm(ref podAssignmentForm, t => new PodAssignmentForm(t.Wiimotes));
 
         void aimDebugMenuItem_Click(object? sender, EventArgs e) =>
             ShowDebugForm(ref aimDebugForm, t => new AimDebugForm(() => t.Wiimotes.Statuses));

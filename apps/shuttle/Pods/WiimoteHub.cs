@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Numerics;
 using shuttle.Protocol;
@@ -10,13 +11,22 @@ namespace shuttle.Pods;
 /// <param name="Y">0~1</param>
 public readonly record struct PodPointer(bool Valid, double X, double Y, string Screen);
 
+/// <summary>検出したWiiリモコン(Podの割り当て画面用)</summary>
+/// <param name="Mac">MACアドレス。取れなかったときはnull</param>
+/// <param name="PodId">割り当てたPodID。割り当てていなければnull</param>
+/// <param name="Battery">電池残量(0~255)</param>
+public sealed record WiimoteDevice(string? Mac, string Type, long? PodId, byte Battery);
+
 /// <summary>
-/// 接続済みのWiiリモコンを検出順にPodIDへ割り当て、専用スレッドでポーリングする。
+/// 接続済みのWiiリモコンをPodIDへ割り当て、専用スレッドでポーリングする。
+/// MACアドレスとPodIDの対応(PodAssignments)があればそれに従い、なければ検出順にfallbackPodIdsを割り当てる。
 /// WiimoteApiはスレッドセーフではないので、HIDの読み書きはすべてポーリングスレッドで行う。
 /// </summary>
-public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
+public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList<PodAssignment> assignments) : IDisposable
 {
     static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(10);
+    static readonly TimeSpan IdentifyRumble = TimeSpan.FromSeconds(1);
+    static readonly TimeSpan StatusInterval = TimeSpan.FromSeconds(30);
 
     /// <summary>照準が動いた(ポーリングスレッドから呼ばれる)</summary>
     public event Action<long, PodPointer>? Aimed;
@@ -30,13 +40,21 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
     /// </summary>
     public event Action<long, PodPointer>? TriggerHeld;
 
+    // 検出したすべてのWiiリモコン。Podに割り当てていないものもレポートを読み捨てるためにポーリングする
     readonly List<PodRemote> remotes = [];
     readonly CancellationTokenSource cts = new();
+    // 画面からの操作。HIDに触れるのでポーリングスレッドで実行する
+    readonly ConcurrentQueue<Action> requests = new();
+    IReadOnlyList<PodAssignment> assignments = assignments;
     Thread? thread;
     volatile IReadOnlyList<PodStatus> statuses = [];
+    volatile IReadOnlyList<WiimoteDevice> devices = [];
 
     /// <summary>Podに割り当てたWiiリモコンの最新状態(デバッグ表示用)。任意のスレッドから読める</summary>
     public IReadOnlyList<PodStatus> Statuses => statuses;
+
+    /// <summary>検出したWiiリモコンの一覧(Podの割り当て画面用)。任意のスレッドから読める</summary>
+    public IReadOnlyList<WiimoteDevice> Devices => devices;
 
     public void Start()
     {
@@ -54,6 +72,26 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
         }
     }
 
+    /// <summary>MACアドレスで指定したWiiリモコンを振動させ、どれがどのリモコンか分かるようにする</summary>
+    public void Identify(string mac)
+    {
+        lock (remotes)
+        {
+            if (remotes.Find(r => r.Mac == mac) is { } remote)
+                remote.RumbleUntil = DateTime.UtcNow + IdentifyRumble;
+        }
+    }
+
+    /// <summary>MACアドレスとPodIDの対応を差し替え、検出済みのWiiリモコンを割り当て直す</summary>
+    public void SetAssignments(IReadOnlyList<PodAssignment> value) => requests.Enqueue(() =>
+    {
+        assignments = value;
+        lock (remotes) Assign();
+    });
+
+    /// <summary>起動後にペアリングしたWiiリモコンを探す。見つかったものは今の対応で割り当てる</summary>
+    public void Rescan() => requests.Enqueue(Connect);
+
     void Run()
     {
         try
@@ -62,10 +100,12 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
             Connect();
             while (!cts.IsCancellationRequested)
             {
+                while (requests.TryDequeue(out var request)) request();
                 lock (remotes)
                 {
                     foreach (var remote in remotes) Poll(remote);
-                    statuses = remotes.Select(r => r.Status!).ToArray();
+                    statuses = remotes.Where(r => r.PodId is not null).OrderBy(r => r.PodId).Select(r => r.Status!).ToArray();
+                    UpdateDevices();
                 }
                 Thread.Sleep(PollInterval);
             }
@@ -81,35 +121,70 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
                 foreach (var remote in remotes) WiimoteManager.Cleanup(remote.Wiimote);
                 remotes.Clear();
                 statuses = [];
+                devices = [];
             }
             HIDapi.hid_exit();
         }
     }
 
-    // TODO: 起動後に接続・再接続されたWiiリモコンの扱い。今は起動時に1回だけ検出する
+    // TODO: 切断されたWiiリモコンの扱い。今は検出したものをずっと使い続ける(再接続は「再検出」で拾う)
     void Connect()
     {
         WiimoteManager.FindWiimotes();
         var found = WiimoteManager.Wiimotes;
-        Log.Info($"Wiimotes found: {found.Count}");
 
         lock (remotes)
         {
-            for (var i = 0; i < found.Count && i < podIds.Count; i++)
+            foreach (var wiimote in found)
             {
-                var wiimote = found[i];
+                if (remotes.Exists(r => r.Wiimote == wiimote)) continue;
                 // BASICのIRはレポートに6バイトの拡張データが付くので、モーションプラスの値も一緒に届く
                 wiimote.SetupIRCamera(IRDataType.BASIC);
-                wiimote.SendPlayerLED(i == 0, i == 1, i == 2, i == 3);
                 // モーションプラスの検出はIRの設定が送り終わってから、Pollで行う
-                remotes.Add(new PodRemote(podIds[i], wiimote)
+                remotes.Add(new PodRemote(wiimote, PodAssignments.NormalizeMac(wiimote.hidapi_serial))
                 {
                     NextMotionPlusCheck = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2,
                 });
-                Log.Info($"pod {podIds[i]} <- {wiimote.Type} {wiimote.hidapi_path}");
             }
+            Log.Info($"Wiimotes found: {remotes.Count}");
+            Assign();
         }
     }
+
+    // 対応があればMACアドレスで、なければ検出順にPodIDを割り当て、LEDでPodの順番を示す。remotesのロック中に呼ぶ
+    void Assign()
+    {
+        var byMac = assignments.ToDictionary(a => a.Mac, a => a.PodId);
+        for (var i = 0; i < remotes.Count; i++)
+        {
+            var remote = remotes[i];
+            long? podId = byMac.Count > 0
+                ? remote.Mac is { } mac && byMac.TryGetValue(mac, out var id) ? id : null
+                : i < fallbackPodIds.Count ? fallbackPodIds[i] : null;
+            if (podId == remote.PodId && remote.Assigned) continue;
+
+            remote.PodId = podId;
+            remote.Assigned = true;
+            remote.LastPointer = null;
+            remote.LastTrigger = false;
+            Log.Info(podId is { } p
+                ? $"pod {p} <- {remote.Label}"
+                : $"unassigned: {remote.Label}");
+        }
+
+        // LEDはPodIDの小さい順に1~4番目を点ける。割り当てていないリモコンは消す
+        var order = remotes.Where(r => r.PodId is not null).OrderBy(r => r.PodId).ToList();
+        foreach (var remote in remotes)
+        {
+            var n = order.IndexOf(remote);
+            remote.Wiimote.SendPlayerLED(n == 0, n == 1, n == 2, n == 3);
+        }
+        UpdateDevices();
+    }
+
+    // remotesのロック中に呼ぶ
+    void UpdateDevices() =>
+        devices = remotes.Select(r => new WiimoteDevice(r.Mac, r.Wiimote.Type.ToString(), r.PodId, r.Wiimote.Status.battery_level)).ToArray();
 
     void Poll(PodRemote remote)
     {
@@ -129,28 +204,32 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
         var elapsed = remote.LastPoll == 0 ? 0 : Stopwatch.GetElapsedTime(remote.LastPoll, now).TotalSeconds;
         remote.LastPoll = now;
         if (reports.Count == 0 && remote.LastReport is { } last) reports.Add(last);
+        // Podに割り当てていないリモコンも照準の推定は続け(ジャイロの学習を保つ)、イベントだけ出さない
+        var podId = remote.PodId;
         foreach (var report in reports)
         {
             remote.Aim = remote.Estimator.Update(new AimSample(elapsed / reports.Count, report.Ir, report.Gyro, report.Accel));
-            if (report.Trigger && !remote.LastTrigger) Fired?.Invoke(remote.PodId, ToPointer(remote.Aim));
+            if (podId is { } firedPod && report.Trigger && !remote.LastTrigger) Fired?.Invoke(firedPod, ToPointer(remote.Aim));
             remote.LastTrigger = report.Trigger;
             remote.LastReport = report;
         }
 
         var pointer = ret == 0 ? ToPointer(remote.Aim) : ToPointer(default);
-        if (pointer != remote.LastPointer)
+        if (podId is { } aimedPod && pointer != remote.LastPointer)
         {
             remote.LastPointer = pointer;
-            Aimed?.Invoke(remote.PodId, pointer);
+            Aimed?.Invoke(aimedPod, pointer);
         }
-        if (ret == 0 && remote.LastTrigger) TriggerHeld?.Invoke(remote.PodId, pointer);
+        if (podId is { } heldPod && ret == 0 && remote.LastTrigger) TriggerHeld?.Invoke(heldPod, pointer);
 
         // RumbleOnは次の出力レポートで反映されるので、状態が変わったときだけ空のレポートを送る
+        // 電池残量はステータスの応答でしか更新されないので、一定間隔でも問い合わせる
         var rumble = DateTime.UtcNow < remote.RumbleUntil;
-        if (rumble != wiimote.RumbleOn)
+        if (rumble != wiimote.RumbleOn || now >= remote.NextStatusRequest)
         {
             wiimote.RumbleOn = rumble;
             wiimote.SendStatusInfoRequest();
+            remote.NextStatusRequest = now + (long)(StatusInterval.TotalSeconds * Stopwatch.Frequency);
         }
 
         var rawIr = remote.LastReport?.Ir is { } ir ? new PodPointer(true, ir.X, ir.Y, pointer.Screen) : ToPointer(default);
@@ -159,7 +238,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
         var detail = new AimDetail(rawIr, remote.Aim.Source, remote.Aim.Screen, remote.Aim.Heading,
             gyro, remote.Estimator.YawRate, remote.Estimator.GyroGain);
         remote.Status = new PodStatus(
-            remote.PodId, $"{wiimote.Type} {wiimote.hidapi_path}", ret == 0, pointer, detail,
+            podId ?? 0, remote.Label, ret == 0, pointer, detail,
             ReadButtons(wiimote), ReadIrDots(wiimote), wiimote.Status.battery_level);
     }
 
@@ -181,14 +260,14 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
             remote.MotionPlusActivated = true;
             // 有効化の直後は値が安定しないので少し待ってから使う
             remote.GyroReadyAt = now + Stopwatch.Frequency;
-            Log.Info($"pod {remote.PodId}: Wii MotionPlus activated{(force ? " (内蔵型のため応答なしで有効化)" : "")}");
+            Log.Info($"{remote.Label}: Wii MotionPlus activated{(force ? " (内蔵型のため応答なしで有効化)" : "")}");
             return;
         }
 
         remote.MotionPlusChecks++;
         if (remote.MotionPlusChecks > MotionPlusChecks)
         {
-            Log.Info($"pod {remote.PodId}: Wii MotionPlus not found ({wiimote.Type})。照準はIRのみ、画面は常に中央とみなす");
+            Log.Info($"{remote.Label}: Wii MotionPlus not found ({wiimote.Type})。照準はIRのみ、画面は常に中央とみなす");
             return;
         }
         wiimote.RequestIdentifyWiiMotionPlus();
@@ -244,10 +323,16 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
         cts.Dispose();
     }
 
-    sealed class PodRemote(long podId, Wiimote wiimote)
+    sealed class PodRemote(Wiimote wiimote, string? mac)
     {
-        public long PodId { get; } = podId;
         public Wiimote Wiimote { get; } = wiimote;
+        public string? Mac { get; } = mac;
+        /// <summary>割り当てたPodID。nullなら割り当てていない(イベントを出さない)</summary>
+        public long? PodId { get; set; }
+        /// <summary>一度でも割り当てを決めたか(新しく見つかったリモコンを未割り当てとしてログに出すため)</summary>
+        public bool Assigned { get; set; }
+        /// <summary>ログ・デバッグ表示用の名前</summary>
+        public string Label => $"{Wiimote.Type} {Mac ?? Wiimote.hidapi_path}";
         public PodPointer? LastPointer { get; set; }
         public bool LastTrigger { get; set; }
         public DateTime RumbleUntil { get; set; }
@@ -260,5 +345,6 @@ public sealed class WiimoteHub(IReadOnlyList<long> podIds) : IDisposable
         public int MotionPlusChecks { get; set; }
         public long NextMotionPlusCheck { get; set; }
         public long GyroReadyAt { get; set; } = long.MaxValue;
+        public long NextStatusRequest { get; set; }
     }
 }

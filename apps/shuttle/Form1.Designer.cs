@@ -30,6 +30,8 @@
         {
             logTextBox = new TextBox();
             menuStrip = new MenuStrip();
+            settingsMenuItem = new ToolStripMenuItem();
+            podAssignmentMenuItem = new ToolStripMenuItem();
             debugMenuItem = new ToolStripMenuItem();
             aimDebugMenuItem = new ToolStripMenuItem();
             buttonDebugMenuItem = new ToolStripMenuItem();
@@ -61,11 +63,23 @@
             //
             // menuStrip
             //
-            menuStrip.Items.AddRange(new ToolStripItem[] { debugMenuItem });
+            menuStrip.Items.AddRange(new ToolStripItem[] { settingsMenuItem, debugMenuItem });
             menuStrip.Location = new Point(0, 0);
             menuStrip.Name = "menuStrip";
             menuStrip.Size = new Size(800, 24);
             menuStrip.TabIndex = 1;
+            //
+            // settingsMenuItem
+            //
+            settingsMenuItem.DropDownItems.AddRange(new ToolStripItem[] { podAssignmentMenuItem });
+            settingsMenuItem.Name = "settingsMenuItem";
+            settingsMenuItem.Text = "設定(&S)";
+            //
+            // podAssignmentMenuItem
+            //
+            podAssignmentMenuItem.Name = "podAssignmentMenuItem";
+            podAssignmentMenuItem.Text = "Podの割り当て(&P)";
+            podAssignmentMenuItem.Click += podAssignmentMenuItem_Click;
             //
             // debugMenuItem
             //
@@ -176,6 +190,8 @@
 
         private TextBox logTextBox;
         private MenuStrip menuStrip;
+        private ToolStripMenuItem settingsMenuItem;
+        private ToolStripMenuItem podAssignmentMenuItem;
         private ToolStripMenuItem debugMenuItem;
         private ToolStripMenuItem aimDebugMenuItem;
         private ToolStripMenuItem buttonDebugMenuItem;
