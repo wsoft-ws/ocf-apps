@@ -5,7 +5,7 @@ const REGISTRATION_LOCK_TTL_MS = 30_000;
 
 export type CurrentUser = {
   id: number;
-  nickname: string;
+  name: string;
   ranked?: boolean;
   warhead?: number;
   icon?: number;
@@ -105,7 +105,7 @@ async function createUser(): Promise<CurrentUser> {
   const res = await fetch("/api/users", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nickname: randomNickname() }),
+    body: JSON.stringify({ name: randomNickname() }),
   });
   if (!res.ok) throw new Error("failed to register user");
   const user = (await res.json()) as CurrentUser;
@@ -159,11 +159,11 @@ export async function fetchUser(id: number): Promise<CurrentUser> {
   return (await res.json()) as CurrentUser;
 }
 
-export async function updateNickname(id: number, nickname: string): Promise<CurrentUser> {
+export async function updateNickname(id: number, name: string): Promise<CurrentUser> {
   const res = await fetch(`/api/users/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nickname }),
+    body: JSON.stringify({ name }),
   });
   if (!res.ok) throw new Error("failed to update nickname");
   return (await res.json()) as CurrentUser;
@@ -190,7 +190,7 @@ export async function updatePodSettings(
 export type RankingEntry = {
   rank: number;
   id: number;
-  nickname: string;
+  name: string;
   high_score: string;
   icon?: number;
   /** friendsでのみ付く。自分と同じチームのクルーならtrue */
@@ -220,7 +220,7 @@ export class SelfAcquaintanceError extends Error {}
 
 /** 相手の知り合いコードを指定して知り合いを追加する。見つからなければAcquaintanceNotFoundError、自分のコードならSelfAcquaintanceErrorを投げる */
 export async function addAcquaintance(id: number, code: string): Promise<void> {
-  const res = await fetch(`/api/users/${id}/acquaintances`, {
+  const res = await fetch(`/api/users/${id}/friends`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code }),
@@ -233,9 +233,10 @@ export async function addAcquaintance(id: number, code: string): Promise<void> {
 export type Reservation = {
   id: number;
   visit_at: string;
-  issued_at: string;
-  state: string;
-  attendees?: { id: number }[];
+  created_at: string;
+  status: string;
+  type: string;
+  members?: { id: number }[];
 };
 
 /** 自分がクルーとして入っているチーム(予約)。どのチームにも入っていなければnull */
@@ -248,7 +249,7 @@ export async function fetchMyReservation(userId: number): Promise<Reservation | 
 
 export type FriendCodeOwner = {
   id: number;
-  nickname: string;
+  name: string;
   high_score: string;
   icon: number;
   friend_code: string;

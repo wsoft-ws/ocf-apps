@@ -40,9 +40,9 @@ export function PodSetupScreen() {
   const applyUser = useCallback(
     (user: Awaited<ReturnType<typeof ensureUser>>) => {
       setUserId(user.id);
-      setSavedNickname(user.nickname);
+      setSavedNickname(user.name);
       update({
-        name: user.nickname,
+        name: user.name,
         ...(user.ranked !== undefined && { ranked: user.ranked }),
         ...(user.warhead !== undefined && { warhead: WARHEADS[user.warhead]?.id ?? "heavy" }),
         ...(user.icon !== undefined && { icon: podIconAt(user.icon) }),
@@ -92,8 +92,8 @@ export function PodSetupScreen() {
         const user = await updateNickname(userId, trimmed);
         if (request !== nicknameRequest.current) return;
         rememberUser(user);
-        setSavedNickname(user.nickname);
-        update({ name: user.nickname });
+        setSavedNickname(user.name);
+        update({ name: user.name });
       } catch {
         if (request === nicknameRequest.current) setNicknameError(true);
       }

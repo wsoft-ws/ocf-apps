@@ -37,9 +37,9 @@ export function useMyTeam(): TeamState {
             status: "ready",
             team: {
               label: `G-${String(reservation.id).padStart(3, "0")}`,
-              people: reservation.attendees?.length ?? 0,
+              people: reservation.members?.length ?? 0,
               meetAt,
-              issuedAt: new Date(reservation.issued_at),
+              issuedAt: new Date(reservation.created_at),
               opensAt: new Date(meetAt.getTime() - OPEN_BEFORE_MS),
             },
           });

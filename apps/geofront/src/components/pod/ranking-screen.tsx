@@ -211,7 +211,7 @@ function formatScore(score: string) {
 }
 
 function displayName(entry: RankingEntry, myId: number | null) {
-  return entry.id === myId ? "あなた" : entry.nickname;
+  return entry.id === myId ? "あなた" : entry.name;
 }
 
 const PODIUM_ORDER = [1, 0, 2];
@@ -433,7 +433,7 @@ function AddFriendSheet({
                 <PodIcon icon={podIconAt(state.owner.icon)} size={48} />
               </span>
               <span className="stack friend-card__text">
-                <span className="friend-card__name">{state.owner.nickname}</span>
+                <span className="friend-card__name">{state.owner.name}</span>
                 <span className="friend-card__rank">
                   {state.owner.rank !== null ? `全体 ${state.owner.rank}位 · ` : "ランキング未掲載 · "}
                   <b>{formatScore(state.owner.high_score)}</b>
@@ -474,7 +474,7 @@ function AddFriendSheet({
               </span>
             </span>
             <span className="stack">
-              <span className="add-friend__title">{state.owner.nickname} を追加しました</span>
+              <span className="add-friend__title">{state.owner.name} を追加しました</span>
               <span className="add-friend__lead">知り合いランキングに表示されます</span>
             </span>
             <button type="button" className="sheet__apply sheet__apply--wide" onClick={onClose}>
