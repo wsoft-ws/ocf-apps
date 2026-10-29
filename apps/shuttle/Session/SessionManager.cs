@@ -78,7 +78,7 @@ public sealed class SessionManager : IUnityMessageHandler
 
     public Task HandleAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct) => message.Type switch
     {
-        MessageType.SessionReady => OnSessionReadyAsync(message, ct),
+        MessageType.SessionReady => OnSessionReadyAsync(message, connection, ct),
         MessageType.SessionEnd => OnSessionEndAsync(message, connection, ct),
         MessageType.Elementario => OnElementario(message),
         _ => Unknown(message),
@@ -115,7 +115,8 @@ public sealed class SessionManager : IUnityMessageHandler
             seqs = [];
             lastShotAt = [];
             shotId = 0;
-            udp.Target = connection.RemoteAddress is { } address ? new IPEndPoint(address, options.UnityUdpPort) : null;
+            // この時点ではUnityが使うUDPポートが分からない(session_readyで通知される)ので送信先は未設定
+            udp.Target = null;
         }
 
         var pods = attendees.Select(a => new PreparedPod(a.PodId!.Value, a.User?.Warhead ?? DefaultWarheadForGuest)).ToList();
@@ -126,7 +127,7 @@ public sealed class SessionManager : IUnityMessageHandler
 
     // Unityの準備ができたらゲーム中にし、mantleの予約をplayingにする。
     // 失敗した(success=false)場合は待機に戻す。mantleはreadyのままなので、画面からもう一度始められる
-    async Task OnSessionReadyAsync(UnityInbound message, CancellationToken ct)
+    async Task OnSessionReadyAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct)
     {
         lock (gate)
         {
@@ -138,6 +139,10 @@ public sealed class SessionManager : IUnityMessageHandler
             if (message.Success)
             {
                 phase = SessionPhase.Playing;
+                // Unityが通知してきたポートへaim/shotを送る。ポート未通知やアドレス不明(エミュレーター)なら送らない
+                udp.Target = message.UdpPort is { } port && connection.RemoteAddress is { } address
+                    ? new IPEndPoint(address, port)
+                    : null;
             }
             else
             {

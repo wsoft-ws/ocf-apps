@@ -36,7 +36,8 @@ public sealed record UnityInbound(
     string? Reason,                     // session_end: completed|error
     IReadOnlyList<PodResult>? Pods,     // session_end
     long? PodId = null,                 // elementario
-    int? WarheadId = null);             // elementario: 変更後の特殊弾頭のID
+    int? WarheadId = null,              // elementario: 変更後の特殊弾頭のID
+    int? UdpPort = null);               // session_ready: Unityがaim/shotの受信に使うUDPポート(自動割当)
 
 public sealed record PodResult(
     long PodId,

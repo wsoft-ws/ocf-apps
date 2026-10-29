@@ -11,12 +11,6 @@ public sealed record ShuttleOptions
     /// <summary>Unityからの接続を待ち受けるTCPポート</summary>
     public int TcpPort { get; init; } = 5001;
 
-    /// <summary>aim/shotの送信に使う自分側のUDPポート</summary>
-    public int UdpPort { get; init; } = 5001;
-
-    /// <summary>aim/shotの送信先ポート。送信先IPはTCP接続してきたUnityのものを使う</summary>
-    public int UnityUdpPort { get; init; } = 5001;
-
     /// <summary>検出順のWiiリモコンに割り当てるPodID</summary>
     public IReadOnlyList<long> PodIds { get; init; } = [1, 2, 3];
 
@@ -27,8 +21,6 @@ public sealed record ShuttleOptions
         {
             MantleBaseUrl = Env("MANTLE_URL") is { } url ? ParseMantleUrl(url) ?? throw new FormatException($"MANTLE_URL is invalid: {url}") : o.MantleBaseUrl,
             TcpPort = Env("TCP_PORT") is { } tcp ? int.Parse(tcp) : o.TcpPort,
-            UdpPort = Env("UDP_PORT") is { } udp ? int.Parse(udp) : o.UdpPort,
-            UnityUdpPort = Env("UNITY_UDP_PORT") is { } unityUdp ? int.Parse(unityUdp) : o.UnityUdpPort,
             PodIds = Env("POD_IDS") is { } pods ? pods.Split(',', StringSplitOptions.TrimEntries).Select(long.Parse).ToList() : o.PodIds,
         };
     }

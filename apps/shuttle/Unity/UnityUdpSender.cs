@@ -5,11 +5,12 @@ using shuttle.Protocol;
 namespace shuttle.Unity;
 
 /// <summary>
-/// aim/shotをUnityへUDPで送る。仕様通り自分側もUDP/5001を使う。
+/// aim/shotをUnityへUDPで送る。送信元ポートはOSに自動割当させる(Unity側と固定ポートが競合しないようにするため)。
+/// 送信先ポートはUnityがsession_readyで通知してきたポートを使う(Targetを参照)。
 /// </summary>
-public sealed class UnityUdpSender(int localPort) : IDisposable
+public sealed class UnityUdpSender() : IDisposable
 {
-    readonly UdpClient udp = new(localPort);
+    readonly UdpClient udp = new(0);
 
     /// <summary>送信先。セッションを始めたときに、session_prepareを送るUnityに設定する。nullなら送らない</summary>
     public IPEndPoint? Target { get; set; }
