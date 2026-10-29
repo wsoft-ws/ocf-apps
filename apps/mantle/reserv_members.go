@@ -32,8 +32,11 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 
+	// FOR UPDATEでreserv行をロックし、同じ予約への同時addAttendeeを直列化する
+	// (ロックしないとCOUNTチェックがTOCTOUになり、shootingの3名制限を超えて
+	// 追加できてしまう)。
 	var reservType string
-	err = tx.QueryRow(r.Context(), `SELECT type FROM reserv WHERE id = $1`, reservID).Scan(&reservType)
+	err = tx.QueryRow(r.Context(), `SELECT type FROM reserv WHERE id = $1 FOR UPDATE`, reservID).Scan(&reservType)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return

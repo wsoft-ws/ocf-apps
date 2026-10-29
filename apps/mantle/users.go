@@ -66,24 +66,41 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// usersとuser_shootingの挿入は1:1関係を保つため同一トランザクションで行う
+	// (片方だけ成功して中断すると、JOIN必須のgetUser/getFriendCodeから見えない
+	// 孤立したユーザーが残ってしまう)。friend_codeの衝突時だけこの対をリトライする。
 	var userID int64
 	var err error
 	for range friendCodeRetries {
-		err = s.db.QueryRow(r.Context(),
-			`INSERT INTO users (name, icon) VALUES ($1, COALESCE($2, 0)) RETURNING id`,
-			in.Name, in.Icon).Scan(&userID)
-		if !isUniqueViolation(err, "users_friend_code_key") {
+		var tx pgx.Tx
+		tx, err = s.db.Begin(r.Context())
+		if err != nil {
 			break
 		}
+
+		err = tx.QueryRow(r.Context(),
+			`INSERT INTO users (name, icon) VALUES ($1, COALESCE($2, 0)) RETURNING id`,
+			in.Name, in.Icon).Scan(&userID)
+		if isUniqueViolation(err, "users_friend_code_key") {
+			tx.Rollback(r.Context())
+			continue
+		}
+		if err != nil {
+			tx.Rollback(r.Context())
+			break
+		}
+
+		if _, err = tx.Exec(r.Context(),
+			`INSERT INTO user_shooting (user_id, ranked, warhead) VALUES ($1, COALESCE($2, true), COALESCE($3, 0))`,
+			userID, in.Ranked, in.Warhead); err != nil {
+			tx.Rollback(r.Context())
+			break
+		}
+
+		err = tx.Commit(r.Context())
+		break
 	}
 	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "failed to create user")
-		return
-	}
-
-	if _, err := s.db.Exec(r.Context(),
-		`INSERT INTO user_shooting (user_id, ranked, warhead) VALUES ($1, COALESCE($2, true), COALESCE($3, 0))`,
-		userID, in.Ranked, in.Warhead); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to create user")
 		return
 	}
