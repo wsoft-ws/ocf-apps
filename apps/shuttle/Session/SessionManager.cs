@@ -110,7 +110,7 @@ public sealed class SessionManager : IUnityMessageHandler
             phase = SessionPhase.Preparing;
             sid = message.Sid;
             attendeeIds = attendees.ToDictionary(a => a.PodId!.Value, a => a.Id);
-            warheads = attendees.ToDictionary(a => a.PodId!.Value, a => a.User?.Warhead ?? DefaultWarheadForGuest);
+            warheads = attendees.ToDictionary(a => a.PodId!.Value, a => (int)(a.User?.Warhead ?? DefaultWarheadForGuest));
             seqs = [];
             lastShotAt = [];
             shotId = 0;
