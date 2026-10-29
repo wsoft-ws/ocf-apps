@@ -54,7 +54,7 @@ export function UsersPage() {
                 data.map((user) => (
                   <TableRow key={user.id}>
                     <TableCell>{user.id}</TableCell>
-                    <TableCell>{user.nickname}</TableCell>
+                    <TableCell>{user.name}</TableCell>
                     <TableCell className="tabular-nums">{user.high_score}</TableCell>
                     <TableCell>{user.ranked ? "掲載する" : "掲載しない"}</TableCell>
                     <TableCell>{WARHEAD_NAMES[user.warhead] ?? user.warhead}</TableCell>

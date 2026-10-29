@@ -112,7 +112,7 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
                 const minutes = visitAt.getHours() * 60 + visitAt.getMinutes();
                 const top = (minutes / 60) * HOUR_HEIGHT;
                 const height = (RESERVATION_MINUTES / 60) * HOUR_HEIGHT;
-                const attendeeCount = reservation.attendees?.length ?? 0;
+                const attendeeCount = reservation.members?.length ?? 0;
 
                 return (
                   <Link

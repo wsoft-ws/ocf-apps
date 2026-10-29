@@ -21,7 +21,7 @@ export function UserDetailPage() {
 }
 
 function UserDetailForm({ user }: { user: User }) {
-  const [nickname, setNickname] = useState(user.nickname);
+  const [name, setName] = useState(user.name);
   const [highScore, setHighScore] = useState(user.high_score);
   const [ranked, setRanked] = useState(user.ranked);
   const [warhead, setWarhead] = useState(user.warhead);
@@ -36,17 +36,17 @@ function UserDetailForm({ user }: { user: User }) {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          updateMutation.mutate({ nickname, high_score: highScore, ranked, warhead });
+          updateMutation.mutate({ name, high_score: highScore, ranked, warhead });
         }}
       >
         <Field>
-          <FieldLabel htmlFor="nickname">ニックネーム</FieldLabel>
+          <FieldLabel htmlFor="name">ニックネーム</FieldLabel>
           <Input
-            id="nickname"
+            id="name"
             type="text"
             required
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
           />
         </Field>
         <Field>

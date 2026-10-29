@@ -12,8 +12,9 @@ import {
   useUpdateReservation,
 } from "@/api/hooks";
 import {
-  RESERVATION_STATES,
-  RESERVATION_STATE_LABELS,
+  RESERVATION_STATUS_LABELS,
+  RESERVATION_STATUSES,
+  RESERVATION_TYPE_LABELS,
   type Reservation,
 } from "@/api/types";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
@@ -68,6 +69,8 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
   const assignPodMutation = useAssignAttendeePod(reservationId);
   const issueRecruitmentNoticeMutation = useIssueRecruitmentNotice();
 
+  const isShooting = reservation.type === "shooting";
+
   return (
     <div className="max-w-2xl space-y-8">
       <div className="max-w-md space-y-4">
@@ -75,19 +78,19 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
           <h1 className="text-xl font-semibold">MISSION#{reservationId}</h1>
           <select
             className="h-9 rounded-md border bg-background px-3 text-sm"
-            value={reservation.state}
+            value={reservation.status}
             disabled={updateMutation.isPending}
-            onChange={(e) => updateMutation.mutate({ state: e.target.value })}
+            onChange={(e) => updateMutation.mutate({ status: e.target.value })}
           >
-            {RESERVATION_STATES.map((state) => (
-              <option key={state} value={state}>
-                {RESERVATION_STATE_LABELS[state]}
+            {RESERVATION_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {RESERVATION_STATUS_LABELS[status]}
               </option>
             ))}
           </select>
         </div>
         <p className="text-sm text-muted-foreground">
-          作成日時: {formatDateTime(reservation.issued_at)}
+          {RESERVATION_TYPE_LABELS[reservation.type]} ・ 作成日時: {formatDateTime(reservation.created_at)}
         </p>
 
         <form
@@ -143,7 +146,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
 
       <div className="space-y-4">
         <h2 className="text-lg font-semibold">
-          クルー ({reservation.attendees?.length ?? 0}名)
+          クルー ({reservation.members?.length ?? 0}名)
         </h2>
 
         <div className="rounded-xl border bg-background shadow-sm">
@@ -152,20 +155,20 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
               <TableRow>
                 <TableHead>ID</TableHead>
                 <TableHead>ユーザー</TableHead>
-                <TableHead>Pod</TableHead>
+                {isShooting && <TableHead>Pod</TableHead>}
                 <TableHead className="w-0" />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {reservation.attendees?.length ? (
-                reservation.attendees.map((a) => (
+              {reservation.members?.length ? (
+                reservation.members.map((a) => (
                   <TableRow key={a.id}>
                     <TableCell>{a.id}</TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
                         {a.user && (
                           <span>
-                            {a.user.nickname} (#{a.user.id}, {a.user.high_score})
+                            {a.user.name} (#{a.user.id}, {a.user.high_score})
                           </span>
                         )}
                         <AssignUserForm
@@ -177,32 +180,36 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                         />
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col items-start gap-1">
-                        {a.pod_id != null && <span>#{a.pod_id}</span>}
-                        <AssignPodForm
-                          assigned={a.pod_id != null}
-                          pending={assignPodMutation.isPending}
-                          onAssign={(podId) =>
-                            assignPodMutation.mutate({ attendeeId: a.id, podId })
-                          }
-                        />
-                      </div>
-                    </TableCell>
+                    {isShooting && (
+                      <TableCell>
+                        <div className="flex flex-col items-start gap-1">
+                          {a.pod_id != null && <span>#{a.pod_id}</span>}
+                          <AssignPodForm
+                            assigned={a.pod_id != null}
+                            pending={assignPodMutation.isPending}
+                            onAssign={(podId) =>
+                              assignPodMutation.mutate({ attendeeId: a.id, podId })
+                            }
+                          />
+                        </div>
+                      </TableCell>
+                    )}
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          disabled={issueRecruitmentNoticeMutation.isPending}
-                          onClick={() =>
-                            issueRecruitmentNoticeMutation.mutate({
-                              reservation,
-                              attendee: a,
-                            })
-                          }
-                        >
-                          採用通知発行
-                        </Button>
+                        {isShooting && (
+                          <Button
+                            variant="outline"
+                            disabled={issueRecruitmentNoticeMutation.isPending}
+                            onClick={() =>
+                              issueRecruitmentNoticeMutation.mutate({
+                                reservation,
+                                attendee: a,
+                              })
+                            }
+                          >
+                            採用通知発行
+                          </Button>
+                        )}
                         <ConfirmActionButton
                           triggerLabel="削除"
                           triggerVariant="outline"
@@ -218,7 +225,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-muted-foreground">
+                  <TableCell colSpan={isShooting ? 4 : 3} className="text-muted-foreground">
                     クルーはまだいません。
                   </TableCell>
                 </TableRow>
@@ -230,7 +237,8 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
         <Button
           variant="outline"
           disabled={
-            addAttendeeMutation.isPending || (reservation.attendees?.length ?? 0) >= 3
+            addAttendeeMutation.isPending ||
+            (isShooting && (reservation.members?.length ?? 0) >= 3)
           }
           onClick={() => addAttendeeMutation.mutate()}
         >

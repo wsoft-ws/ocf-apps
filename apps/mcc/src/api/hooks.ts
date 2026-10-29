@@ -63,7 +63,7 @@ function useReservationMutation<TData, TVariables>({
 
 export function useCreateReservation() {
   return useReservationMutation({
-    mutationFn: (input: { visit_at: string; issuer: string }) =>
+    mutationFn: (input: { visit_at: string; issuer: string; type: string }) =>
       apiFetch<Reservation>("/api/reservations", {
         method: "POST",
         body: JSON.stringify(input),
@@ -75,7 +75,7 @@ export function useCreateReservation() {
 
 export function useUpdateReservation(id: number) {
   return useReservationMutation({
-    mutationFn: (input: { visit_at?: string; issuer?: string; state?: string }) =>
+    mutationFn: (input: { visit_at?: string; issuer?: string; status?: string }) =>
       apiFetch<Reservation>(`/api/reservations/${id}`, {
         method: "PATCH",
         body: JSON.stringify(input),
@@ -204,7 +204,7 @@ function useUserMutation<TData, TVariables>({
 
 export function useCreateUser() {
   return useUserMutation({
-    mutationFn: (input: { nickname: string; high_score?: string; ranked?: boolean; warhead?: number }) =>
+    mutationFn: (input: { name: string; high_score?: string; ranked?: boolean; warhead?: number }) =>
       apiFetch<User>("/api/users", { method: "POST", body: JSON.stringify(input) }),
     invalidateKey: ["users"],
     successMessage: "ユーザーを作成しました。",
@@ -213,7 +213,7 @@ export function useCreateUser() {
 
 export function useUpdateUser(id: number) {
   return useUserMutation({
-    mutationFn: (input: { nickname?: string; high_score?: string; ranked?: boolean; warhead?: number }) =>
+    mutationFn: (input: { name?: string; high_score?: string; ranked?: boolean; warhead?: number }) =>
       apiFetch<User>(`/api/users/${id}`, {
         method: "PATCH",
         body: JSON.stringify(input),
