@@ -1,6 +1,6 @@
 # shuttle
 
-[unity]と[mantle]の間でゲーム状況を同期するWindows Formsアプリ。Unityとは TCP/5001・UDP/5001 で ND-JSON をやりとりする。
+[unity]と[mantle]の間でゲーム状況を同期するWindows Formsアプリ。Unityとは TCP/5001 と UDP(ポートは自動ネゴシエーション) で ND-JSON をやりとりする。
 
 ## 必要なもの
 
@@ -19,13 +19,16 @@ dotnet run
 
 ## Unityとの通信
 
-TCP/5001・UDP/5001とも1行1メッセージのJSON(ND-JSON)。定義は`Protocol/UnityMessages.cs`。
+TCP/UDPとも1行1メッセージのJSON(ND-JSON)。定義は`Protocol/UnityMessages.cs`。
 UnityがTCPで接続しておき、shuttleのメイン画面からセッションを始める(`session_prepare`は最後に接続してきたUnityに送る)。
+
+UDPはTCPのような固定ポートの待受がなく、同じPCでshuttleとUnityを動かすと固定ポートどうしが競合するため、ポート番号は固定せずTCPでネゴシエーションする。
+shuttle・UnityともUDPの送信元ポートはOSに自動割当させ、Unityは自分の受信ポートを`session_ready`の`udpPort`でshuttleへ通知し、shuttleはそのポート宛にaim/shotを送る。
 
 | 方向 | type | 内容 |
 | --- | --- | --- |
 | shuttle→Unity (TCP) | `session_prepare` | セッション開始。shuttleの画面でセッションIDを指定して「セッション開始」を押すと、mantleから各Podの特殊弾頭を取って送る。`success`は常に`true`(mantleへの問い合わせに失敗した場合は送らない) |
-| Unity→shuttle (TCP) | `session_ready` | 準備完了。`success:true`でゲーム中になり、shuttleは予約を`playing`にする。`success:false`なら待機に戻る(予約は`ready`のまま) |
+| Unity→shuttle (TCP) | `session_ready` | 準備完了。`success:true`でゲーム中になり、shuttleは予約を`playing`にする。`udpPort`にUnityのUDP受信ポートを入れる(shuttleはこのポート宛にaim/shotを送る)。`success:false`なら待機に戻る(予約は`ready`のまま) |
 | Unity→shuttle (TCP) | `elementario` | ゲーム中の特殊弾頭の変更(`podId`・`warheadId`)。返信はしない。以降のshotの`warheadId`が変わる |
 | shuttle→Unity (UDP) | `aim` | 照準(Wiiリモコンが動いたとき) |
 | shuttle→Unity (UDP) | `shot` | 発射。照準に加え、撃ったときの`warheadId`を含む。トリガー(Bボタン)を引いた瞬間に1発、引きっぱなしの間は連射の間隔ごとに送る |
@@ -66,8 +69,6 @@ UnityがTCPで接続しておき、shuttleのメイン画面からセッショ�
 | --- | --- | --- |
 | `MANTLE_URL` | `http://localhost/` | mantleのベースURL。メイン画面の「mantle URL」でも変更できる(起動中のみ有効) |
 | `TCP_PORT` | `5001` | Unityからの接続を待ち受けるポート |
-| `UDP_PORT` | `5001` | aim/shot送信に使う自分側のポート |
-| `UNITY_UDP_PORT` | `5001` | aim/shotの送信先ポート(送信先IPはTCP接続してきたUnity) |
 | `POD_IDS` | `1,2,3` | 検出順のWiiリモコンに割り当てるPodID(カンマ区切り)。「Podの割り当て」を1つでも設定すると使わない |
 
 ## Podの割り当て
