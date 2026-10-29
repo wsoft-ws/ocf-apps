@@ -141,14 +141,17 @@ func TestRanking(t *testing.T) {
 	mux := s.routes()
 
 	// 20人登録し、ハイスコア降順の順位を作る。奇数IDは掲載除外(ranked=false)。
-	// アイコンは登録順に0〜9を割り当て、ランキングにも載ることを確かめる。
+	// アイコンは登録順に0〜8(解放条件のないもの)を割り当て、ランキングにも載ることを確かめる。
 	var ids []int64
 	for i := 0; i < 20; i++ {
 		rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{
 			"nickname":   fmt.Sprintf("user%d", i),
 			"high_score": fmt.Sprintf("%d", 1000-i),
-			"icon":       i % 10,
+			"icon":       i % crownIcon,
 		})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("create user%d: expected 201, got %d: %s", i, rec.Code, rec.Body.String())
+		}
 		var u User
 		_ = json.Unmarshal(rec.Body.Bytes(), &u)
 		ids = append(ids, u.ID)
@@ -182,7 +185,7 @@ func TestRanking(t *testing.T) {
 		t.Fatalf("expected total of 10 ranked users, got %d", ranking.Total)
 	}
 	for i, entry := range ranking.Top {
-		if entry.ID != rankedIDs[i] || entry.Rank != int64(i+1) || entry.Icon != int16((i*2)%10) {
+		if entry.ID != rankedIDs[i] || entry.Rank != int64(i+1) || entry.Icon != int16((i*2)%crownIcon) {
 			t.Fatalf("unexpected top[%d]: %+v", i, entry)
 		}
 	}
