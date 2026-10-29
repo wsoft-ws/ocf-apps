@@ -106,6 +106,14 @@ public sealed class SessionManager : IUnityMessageHandler
             return false;
         }
 
+        if (attendees.Count == 0)
+        {
+            // pods=0件のままsession_prepareを送るとUnityが必ずsuccess:falseを返すだけなので、
+            // 往復せずここで失敗させ、原因(PodID未割当)をログに残す
+            Log.Error($"session {sessionId}: PodIDが割り当てられた参加者がいません(予約構成またはmantleエミュレーターのPods設定を確認してください)");
+            return false;
+        }
+
         lock (gate)
         {
             phase = SessionPhase.Preparing;
