@@ -414,8 +414,8 @@ components:
       type: integer
       format: int32
       minimum: 0
-      maximum: 9
-      description: ランキングに表示するPodアイコンの種類。
+      maximum: 10
+      description: ランキングに表示するPodアイコンの種類。10(コレクター)はコレクションを全種そろえると選べる。
 
     Hits:
       type: object

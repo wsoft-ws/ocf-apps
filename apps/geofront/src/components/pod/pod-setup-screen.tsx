@@ -1,8 +1,9 @@
-import { Link } from "@tanstack/react-router";
+import { Link, getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { POD_ICONS, isPodIconUnlocked, podIconAt, podIconIndex, type PodIconId } from "../../data/pod-icons";
 import { usePodSettings, type WarheadId } from "../../data/pod-settings";
+import { isCollectionComplete, useCollection } from "../../lib/collection";
 import { ensureUser, rememberUser, updateNickname, updatePodSettings } from "../../lib/current-user";
 import { formatClock, formatCountdown, isWaiting, useMyTeam, useNow } from "../../lib/team";
 import { AppTabs, AppWindow } from "../app-window";
@@ -20,6 +21,8 @@ const WARHEADS: { id: WarheadId; name: string; effect: string }[] = [
 
 type RegistrationStatus = "loading" | "failed" | "ready";
 
+const routeApi = getRouteApi("/_stage/blast/");
+
 /** シューティング側(人事部)のホーム。Pod設定.app */
 export function PodSetupScreen() {
   const nameId = useId();
@@ -28,7 +31,9 @@ export function PodSetupScreen() {
   const [savedNickname, setSavedNickname] = useState("");
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("loading");
   const [nicknameError, setNicknameError] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const { icon: requestedIcon } = routeApi.useSearch();
+  const navigate = useNavigate();
+  const [pickerOpen, setPickerOpen] = useState(requestedIcon !== undefined);
   const teamState = useMyTeam();
   const now = useNow();
   const team = teamState.status === "ready" ? teamState.team : null;
@@ -64,9 +69,14 @@ export function PodSetupScreen() {
     }
   }
 
+  function closePicker() {
+    setPickerOpen(false);
+    if (requestedIcon !== undefined) void navigate({ to: "/blast", search: {}, replace: true });
+  }
+
   function changeIcon(icon: PodIconId) {
     update({ icon });
-    setPickerOpen(false);
+    closePicker();
     if (userId !== null) void updatePodSettings(userId, { icon: podIconIndex(icon) }).catch(() => {});
   }
 
@@ -115,7 +125,11 @@ export function PodSetupScreen() {
       scene="setup"
       overlay={
         pickerOpen && (
-          <IconPicker current={settings.icon} onCancel={() => setPickerOpen(false)} onApply={changeIcon} />
+          <IconPicker
+            initial={requestedIcon ?? settings.icon}
+            onCancel={closePicker}
+            onApply={changeIcon}
+          />
         )
       }
       head={
@@ -246,17 +260,20 @@ export function PodSetupScreen() {
 
 /** アイコン.app。下から出るシートで、選んでから「これにする」で確定する */
 function IconPicker({
-  current,
+  initial,
   onCancel,
   onApply,
 }: {
-  current: PodIconId;
+  /** 最初に選んだ状態にしておくアイコン */
+  initial: PodIconId;
   onCancel: () => void;
   onApply: (icon: PodIconId) => void;
 }) {
-  const [draft, setDraft] = useState(current);
+  const collectionComplete = isCollectionComplete(useCollection());
+  const unlocked = (id: PodIconId) => isPodIconUnlocked(id, { collectionComplete });
+  const [draft, setDraft] = useState(initial);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const locked = POD_ICONS.filter((icon) => "unlock" in icon && !isPodIconUnlocked(icon.id));
+  const locked = POD_ICONS.filter((icon) => "unlock" in icon && !unlocked(icon.id));
 
   useEffect(() => {
     sheetRef.current?.focus();
@@ -287,7 +304,7 @@ function IconPicker({
           </div>
           <div className="icon-grid">
             {POD_ICONS.map((icon) =>
-              isPodIconUnlocked(icon.id) ? (
+              unlocked(icon.id) ? (
                 <button
                   key={icon.id}
                   type="button"

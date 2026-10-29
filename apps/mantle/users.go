@@ -34,7 +34,7 @@ func validWarhead(w int16) bool {
 }
 
 func validIcon(i int16) bool {
-	return i >= 0 && i <= 9
+	return i >= 0 && i <= 10
 }
 
 // friendCodeRetries は新規ユーザーの知り合いコードが既存と衝突したときに作り直す回数。
@@ -66,7 +66,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Icon != nil && !validIcon(*in.Icon) {
-		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 9")
+		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 10")
 		return
 	}
 
@@ -158,7 +158,7 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Icon != nil && !validIcon(*in.Icon) {
-		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 9")
+		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 10")
 		return
 	}
 

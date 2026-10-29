@@ -14,9 +14,10 @@ const PALETTE: Partial<Record<PodIconId, Palette>> = {
   antenna: { body: "#C9D1E6", rim: "#8C9BC0" },
   helm: { body: "#EEF0F5", rim: "#8C9BC0" },
   crown: { body: "#2B3550", rim: "#D9A85E" },
+  collector: { body: "#EEF0F5", rim: "#F2B79A", tip: "#D9A85E" },
 };
 
-/** ランキングやPod設定に出すPodのアイコン。色違いと飾り(リング・耳・アンテナなど)で10種類 */
+/** ランキングやPod設定に出すPodのアイコン。色違いと飾り(リング・耳・アンテナなど)で11種類 */
 export function PodIcon({ icon, size }: { icon: PodIconId; size: number }) {
   const p = PALETTE[icon];
   return (
@@ -73,6 +74,7 @@ export function PodIcon({ icon, size }: { icon: PodIconId; size: number }) {
             />
           )}
           {p?.tip && <Mast tip={p.tip} />}
+          {icon === "collector" && <CollectorArms />}
         </>
       )}
     </svg>
@@ -84,6 +86,26 @@ function Mast({ tip }: { tip: string }) {
     <>
       <line x1="20" y1="17" x2="20" y2="12.5" stroke={INK} strokeWidth="1.4" />
       <circle cx="20" cy="11.5" r="2.6" fill={tip} stroke={INK} strokeWidth="1.2" />
+    </>
+  );
+}
+
+/** コレクター: 両脇の回収アームと、下に抱えたデブリ */
+function CollectorArms() {
+  return (
+    <>
+      {["M9.5 27.5 L5 33.5 L14.5 37.5", "M30.5 27.5 L35 33.5 L25.5 37.5"].map((d) => (
+        <g key={d}>
+          <path d={d} fill="none" stroke={INK} strokeWidth="4.6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={d} fill="none" stroke="#C9D1E6" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      ))}
+      <circle cx="5" cy="33.5" r="1.9" fill="#8C9BC0" stroke={INK} strokeWidth="1.1" />
+      <circle cx="35" cy="33.5" r="1.9" fill="#8C9BC0" stroke={INK} strokeWidth="1.1" />
+      <circle cx="20" cy="38" r="4" fill="#D9A85E" stroke={INK} strokeWidth="1.2" />
+      <circle cx="20" cy="38" r="1.2" fill={INK} />
+      <circle cx="15.2" cy="37.6" r="2" fill="#F2B79A" stroke={INK} strokeWidth="1.1" />
+      <circle cx="24.8" cy="37.6" r="2" fill="#F2B79A" stroke={INK} strokeWidth="1.1" />
     </>
   );
 }

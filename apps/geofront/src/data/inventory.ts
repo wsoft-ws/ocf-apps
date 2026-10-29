@@ -1,7 +1,5 @@
 // 謎解き側(在庫管理部)の画面に出す内容。謎の本文はデザインのものをそのまま使っている。
 
-export const TODAY = "11.01";
-
 // TODO: 在庫の件数は台帳データが全件そろったら台帳から数える。今はデザインの値。
 export const LEDGER_TOTAL = 38;
 export const MISSING_COUNT = 7;

@@ -62,7 +62,7 @@ func TestUserCRUDAndAssignment(t *testing.T) {
 		t.Fatalf("unexpected updated user: %+v", updated)
 	}
 
-	// Icon (0-9)
+	// Icon (0-10)
 	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", created.ID), map[string]any{"icon": 7})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("update icon: expected 200, got %d: %s", rec.Code, rec.Body.String())
@@ -73,7 +73,7 @@ func TestUserCRUDAndAssignment(t *testing.T) {
 	if updated.Icon != 7 || updated.FriendCode != created.FriendCode {
 		t.Fatalf("unexpected user after icon update: %+v", updated)
 	}
-	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", created.ID), map[string]any{"icon": 10})
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", created.ID), map[string]any{"icon": 11})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid icon: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}

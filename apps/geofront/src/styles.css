@@ -1982,6 +1982,13 @@ input {
   box-shadow: 0 3px 0 var(--ink);
 }
 
+.debris-detail[data-found="false"] {
+  border-style: dashed;
+  border-color: var(--orbit-haze);
+  background: #f6f7fa;
+  box-shadow: none;
+}
+
 .debris-detail__art {
   position: relative;
   flex-shrink: 0;
@@ -1995,6 +2002,11 @@ input {
   background: var(--orbit-bg);
 }
 
+.debris-detail[data-found="false"] .debris-detail__art {
+  border: 2px dashed var(--orbit-haze);
+  background: var(--orbit-light);
+}
+
 .debris-detail__text {
   flex-grow: 1;
   min-width: 0;
@@ -2003,24 +2015,11 @@ input {
   gap: 4px;
 }
 
-.debris-detail__title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-}
-
 .debris-detail__name {
   margin: 0;
   font-size: 17px;
   font-weight: 700;
-}
-
-.debris-detail__rarity {
-  flex-shrink: 0;
-  font-size: 13px;
-  letter-spacing: 1px;
-  color: #d9915f;
+  line-height: 1.3;
 }
 
 .debris-detail__note {
@@ -2040,42 +2039,54 @@ input {
   font-family: var(--font-display);
 }
 
-.sent-chip {
-  align-self: flex-start;
+/* まだ1つも回収していないとき */
+.debris-empty {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-top: 2px;
-  padding: 3px 10px 3px 8px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
+  gap: 12px;
+  padding: 14px;
+  border: 2.5px dashed var(--orbit-haze);
+  border-radius: 16px;
 }
 
-.sent-chip svg {
-  width: 11px;
-  height: 11px;
+.debris-empty svg {
+  flex-shrink: 0;
+}
+
+.debris-empty__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.debris-empty__title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.debris-empty__lead {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
 }
 
 .category-chips {
   display: flex;
-  gap: 6px;
+  gap: 5px;
 }
 
 .category-chip {
-  flex-grow: 1;
-  height: 32px;
-  padding: 0 4px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 34px;
+  padding: 0 2px;
   border: 2px solid var(--ink);
   border-radius: 999px;
   background: #ffffff;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -2157,7 +2168,7 @@ input {
 
 .debris-detail__art .debris__no {
   top: 6px;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 [data-tone="dark"] > .debris__no {
@@ -2177,31 +2188,244 @@ input {
   background: var(--orbit-warm);
 }
 
-.debris--unknown {
+/* 未発見。点線の枠にシルエットと「？？？」 */
+.debris[data-found="false"] {
   border: 2px dashed var(--orbit-haze);
-  background: none;
+  background: transparent;
   box-shadow: none;
-  color: var(--orbit-haze);
-  cursor: default;
 }
 
-.debris--unknown .debris__art {
+.debris[data-found="false"][aria-pressed="true"] {
+  border: 3px solid var(--ink);
+  background: #ffffff;
+}
+
+.debris[data-found="false"] .debris__art {
   border-bottom: 2px dashed var(--orbit-haze);
   background: none;
 }
 
-.debris--unknown .debris__no {
+.debris[data-found="false"] .debris__no,
+.debris[data-found="false"] .debris__name {
   color: var(--orbit-haze);
 }
 
-.debris--unknown .debris__name {
-  font-weight: 400;
+/* 全種そろったあと、お祝いをもう一度見るボタン */
+.celebrate-reopen {
+  align-self: center;
+  height: 40px;
+  padding: 0 16px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.debris__unknown-mark {
+/* コンプリートのお祝い(回収報告.app) */
+.celebrate {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  background: rgb(27 34 56 / 0.72);
+  animation: celebrate-fade 0.25s ease-out;
+}
+
+.celebrate__confetti {
+  position: absolute;
+  top: -12px;
+  border-radius: 1px;
+  animation: confetti linear infinite;
+}
+
+.celebrate__card {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 2.5px solid var(--ink);
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--ink);
+  animation: celebrate-pop 0.45s ease-out both;
+}
+
+.celebrate__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 16px 16px;
+  text-align: center;
+}
+
+.celebrate__eyebrow {
   font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  color: var(--muted);
+}
+
+.celebrate__title {
+  font-family: "Outfit", "Zen Maru Gothic", sans-serif;
   font-size: 30px;
-  font-weight: 200;
+  font-weight: 300;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.celebrate__lead {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.celebrate__debris {
+  display: grid;
+  grid-template-columns: repeat(7, 36px);
+  gap: 5px;
+  justify-content: center;
+}
+
+.celebrate__debris-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--ink);
+  border-radius: 9px;
+  background: var(--orbit-bg);
+}
+
+.celebrate__debris-item[data-tone="warm"] {
+  background: #e6dcd6;
+}
+
+.celebrate__debris-item[data-tone="mid"] {
+  background: #c9d1e6;
+}
+
+.celebrate__debris-item[data-tone="dark"] {
+  background: #2b3550;
+}
+
+.celebrate__reward {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  background: #ffffff;
+  text-align: left;
+}
+
+.celebrate__reward-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  box-sizing: border-box;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  background: var(--orbit-bg);
+  animation: celebrate-shine 2.4s ease-in-out infinite;
+}
+
+.celebrate__reward .stack {
+  gap: 2px;
+}
+
+.celebrate__reward-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.celebrate__reward-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.celebrate__reward-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.celebrate__actions {
+  align-self: stretch;
+  display: flex;
+  gap: 8px;
+}
+
+.celebrate__actions .sheet__cancel,
+.celebrate__actions .sheet__apply {
+  height: 48px;
+}
+
+.celebrate__actions .sheet__apply {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+@keyframes confetti {
+  from {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(860px) rotate(540deg);
+    opacity: 0.6;
+  }
+}
+
+@keyframes celebrate-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes celebrate-shine {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes celebrate-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .hint--center {

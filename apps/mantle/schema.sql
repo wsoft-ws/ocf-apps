@@ -50,7 +50,7 @@ JOIN attendees a2 ON a1.reservation_id = a2.reservation_id AND a1.user_id != a2.
 WHERE a1.user_id IS NOT NULL AND a2.user_id IS NOT NULL
 ON CONFLICT DO NOTHING;
 
--- icon: ランキングに表示するPodアイコンの種類(0~9、範囲はアプリ層で検証)。
+-- icon: ランキングに表示するPodアイコンの種類(0~10、範囲はアプリ層で検証)。
 ALTER TABLE users ADD COLUMN IF NOT EXISTS icon SMALLINT NOT NULL DEFAULT 0;
 
 -- friend_code: 知り合いとして追加してもらうための4文字のコード。0/O・1/I/Lなど

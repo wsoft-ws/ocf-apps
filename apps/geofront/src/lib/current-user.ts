@@ -170,7 +170,7 @@ export async function updateNickname(id: number, nickname: string): Promise<Curr
 }
 
 /**
- * ランキング掲載可否・特殊弾頭の種類(0~3)・Podアイコン(0~9)をmantleへ保存する。
+ * ランキング掲載可否・特殊弾頭の種類(0~3)・Podアイコン(0~10)をmantleへ保存する。
  * 保存できたらlocalStorageのユーザーも更新する(古いままだと、次にPod設定を開いたとき
  * ensureUser()が返すキャッシュで選んだ値が巻き戻ってしまう)。
  */
