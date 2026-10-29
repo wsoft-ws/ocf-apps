@@ -110,6 +110,11 @@ public class Wiimote
     public string hidapi_path { get { return _hidapi_path; } }
     private string _hidapi_path;
 
+    /// The HID serial number of this Wii Remote.  On Windows this is the bluetooth
+    /// address (MAC) of the remote, without separators.  May be null or empty.
+    public string hidapi_serial { get { return _hidapi_serial; } }
+    private string _hidapi_serial;
+
     public WiimoteType Type { get { return _Type; } }
     private WiimoteType _Type;
 
@@ -137,10 +142,11 @@ public class Wiimote
 
     private bool ExpectingWiiMotionPlusSwitch = false;
 
-    public Wiimote(IntPtr hidapi_handle, string hidapi_path, WiimoteType Type)
+    public Wiimote(IntPtr hidapi_handle, string hidapi_path, WiimoteType Type, string hidapi_serial = null)
     {
         _hidapi_handle  = hidapi_handle;
         _hidapi_path    = hidapi_path;
+        _hidapi_serial  = hidapi_serial;
         _Type    = Type;
 
         _Accel  = new AccelData(this);
