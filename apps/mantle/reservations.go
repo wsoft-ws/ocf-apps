@@ -8,85 +8,44 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/getsentry/sentry-go"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type server struct {
-	db *pgxpool.Pool
-}
-
 type Reservation struct {
-	ID        int64      `json:"id"`
-	VisitAt   time.Time  `json:"visit_at"`
-	IssuedAt  time.Time  `json:"issued_at"`
-	Issuer    string     `json:"issuer"`
-	State     string     `json:"state"`
-	Attendees []Attendee `json:"attendees,omitempty"`
+	ID           int64     `json:"id"`
+	VisitAt      time.Time `json:"visit_at"`
+	CreatedAt    time.Time `json:"created_at"`
+	Issuer       string    `json:"issuer"`
+	Status       string    `json:"status"`
+	Type         string    `json:"type"`
+	TableID      *int64    `json:"table_id,omitempty"`
+	CheckpointID *int64    `json:"checkpoint_id,omitempty"`
+	Members      []Member  `json:"members,omitempty"`
 }
 
-func validReservationState(state string) bool {
-	switch state {
-	case "ready", "playing", "completed", "cancelled":
+func validReservationStatus(status string) bool {
+	switch status {
+	case "accepted", "playing", "done", "canceled", "error":
 		return true
 	default:
 		return false
 	}
 }
 
-type Attendee struct {
-	ID            int64            `json:"id"`
-	ReservationID int64            `json:"reservation_id"`
-	Nickname      *string          `json:"nickname,omitempty"`
-	UserID        *int64           `json:"user_id,omitempty"`
-	PodID         *int64           `json:"pod_id,omitempty"`
-	Score         int64            `json:"score"`
-	ShotsFired    int32            `json:"shots_fired"`
-	ShotsHit      int32            `json:"shots_hit"`
-	Hits          map[string]int64 `json:"hits"`
-	User          *User            `json:"user,omitempty"`
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
-// writeErrorは全エラーレスポンスの唯一の経路。5xx(サーバー起因の失敗)は
-// ここでまとめてSentryへ送る(呼び出し元ごとに送信漏れが出ないようにするため)。
-func writeError(w http.ResponseWriter, r *http.Request, status int, msg string) {
-	if status >= http.StatusInternalServerError {
-		if hub := sentry.GetHubFromContext(r.Context()); hub != nil {
-			hub.CaptureMessage(msg)
-		}
+func validReservationType(t string) bool {
+	switch t {
+	case "mistery", "shooting":
+		return true
+	default:
+		return false
 	}
-	writeJSON(w, status, map[string]string{"error": msg})
-}
-
-func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
-	if err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid "+name)
-		return 0, false
-	}
-	return id, true
-}
-
-func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
-	if err := s.db.Ping(r.Context()); err != nil {
-		writeError(w, r, http.StatusServiceUnavailable, "database unavailable")
-		return
-	}
-	w.WriteHeader(http.StatusOK)
 }
 
 func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		VisitAt time.Time `json:"visit_at"`
 		Issuer  string    `json:"issuer"`
+		Type    string    `json:"type"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid request body")
@@ -96,14 +55,18 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "visit_at and issuer are required")
 		return
 	}
+	if !validReservationType(in.Type) {
+		writeError(w, r, http.StatusBadRequest, "type must be one of mistery, shooting")
+		return
+	}
 
 	row := s.db.QueryRow(r.Context(),
-		`INSERT INTO reservations (visit_at, issuer) VALUES ($1, $2)
-		 RETURNING id, visit_at, issued_at, issuer, state`,
-		in.VisitAt, in.Issuer)
+		`INSERT INTO reserv (visit_at, issuer, type) VALUES ($1, $2, $3)
+		 RETURNING id, visit_at, created_at, issuer, status, type`,
+		in.VisitAt, in.Issuer, in.Type)
 
 	var out Reservation
-	if err := row.Scan(&out.ID, &out.VisitAt, &out.IssuedAt, &out.Issuer, &out.State); err != nil {
+	if err := row.Scan(&out.ID, &out.VisitAt, &out.CreatedAt, &out.Issuer, &out.Status, &out.Type); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
 		return
 	}
@@ -113,7 +76,7 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(r.Context(),
-		`SELECT id, visit_at, issued_at, issuer, state FROM reservations ORDER BY id`)
+		`SELECT id, visit_at, created_at, issuer, status, type FROM reserv ORDER BY id`)
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 		return
@@ -123,7 +86,7 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	reservations := []Reservation{}
 	for rows.Next() {
 		var res Reservation
-		if err := rows.Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer, &res.State); err != nil {
+		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.Issuer, &res.Status, &res.Type); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 			return
 		}
@@ -133,16 +96,25 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, reservations)
 }
 
+// scanReservationRow はreservとreserv_mistery_team(typeがmisteryの時のみ値を持つ
+// 付帯情報)をJOINして1件取得する。getReservation/updateReservationで共有する。
+func (s *server) scanReservationRow(ctx context.Context, id int64) (Reservation, error) {
+	var res Reservation
+	err := s.db.QueryRow(ctx,
+		`SELECT r.id, r.visit_at, r.created_at, r.issuer, r.status, r.type, m.table_id, m.checkpoint_id
+		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
+		 WHERE r.id = $1`, id).
+		Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &res.CheckpointID)
+	return res, err
+}
+
 func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
 
-	var res Reservation
-	err := s.db.QueryRow(r.Context(),
-		`SELECT id, visit_at, issued_at, issuer, state FROM reservations WHERE id = $1`, id).
-		Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer, &res.State)
+	res, err := s.scanReservationRow(r.Context(), id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
@@ -151,34 +123,42 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// メンバーは常にreserv_member+reserv_shooting_memberをJOINして取得する。
+	// mistery型メンバーはreserv_shooting_memberの行が無いので、sm.*はNULL
+	// (resultは*map[string]int64で受けるのでNULLはnilポインタ=omitemptyで
+	// 省略され、shooting型の空オブジェクト'{}'とは区別される)。
 	rows, err := s.db.Query(r.Context(),
-		`SELECT a.id, a.reservation_id, a.nickname, a.user_id, a.pod_id, a.score, a.shots_fired, a.shots_hit, a.hits, u.id, u.nickname, u.high_score, u.ranked, u.warhead
-		 FROM attendees a
-		 LEFT JOIN users u ON u.id = a.user_id
-		 WHERE a.reservation_id = $1
-		 ORDER BY a.id`, id)
+		`SELECT m.id, m.reserv_id, m.user_id, sm.pod_id, sm.score, sm.result,
+		        u.id, u.name, s.high_score, s.ranked, s.warhead
+		 FROM reserv_member m
+		 LEFT JOIN reserv_shooting_member sm ON sm.reserv_member_id = m.id
+		 LEFT JOIN users u ON u.id = m.user_id
+		 LEFT JOIN user_shooting s ON s.user_id = m.user_id
+		 WHERE m.reserv_id = $1
+		 ORDER BY m.id`, id)
 	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "failed to get attendees")
+		writeError(w, r, http.StatusInternalServerError, "failed to get members")
 		return
 	}
 	defer rows.Close()
 
-	res.Attendees = []Attendee{}
+	res.Members = []Member{}
 	for rows.Next() {
-		var a Attendee
+		var m Member
 		var userID *int64
-		var userNickname *string
+		var userName *string
 		var userHighScore *int64
 		var userRanked *bool
 		var userWarhead *int16
-		if err := rows.Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &a.PodID, &a.Score, &a.ShotsFired, &a.ShotsHit, &a.Hits, &userID, &userNickname, &userHighScore, &userRanked, &userWarhead); err != nil {
-			writeError(w, r, http.StatusInternalServerError, "failed to get attendees")
+		if err := rows.Scan(&m.ID, &m.ReservID, &m.UserID, &m.PodID, &m.Score, &m.Result,
+			&userID, &userName, &userHighScore, &userRanked, &userWarhead); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to get members")
 			return
 		}
 		if userID != nil {
-			a.User = &User{ID: *userID, Nickname: *userNickname, HighScore: *userHighScore, Ranked: *userRanked, Warhead: *userWarhead}
+			m.User = &User{ID: *userID, Name: *userName, HighScore: *userHighScore, Ranked: *userRanked, Warhead: *userWarhead}
 		}
-		res.Attendees = append(res.Attendees, a)
+		res.Members = append(res.Members, m)
 	}
 
 	writeJSON(w, http.StatusOK, res)
@@ -191,33 +171,80 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in struct {
-		VisitAt *time.Time `json:"visit_at"`
-		Issuer  *string    `json:"issuer"`
-		State   *string    `json:"state"`
+		VisitAt      *time.Time `json:"visit_at"`
+		Issuer       *string    `json:"issuer"`
+		Status       *string    `json:"status"`
+		TableID      *int64     `json:"table_id"`
+		CheckpointID *int64     `json:"checkpoint_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if in.State != nil && !validReservationState(*in.State) {
-		writeError(w, r, http.StatusBadRequest, "state must be one of ready, playing, completed, cancelled")
+	if in.Status != nil && !validReservationStatus(*in.Status) {
+		writeError(w, r, http.StatusBadRequest, "status must be one of accepted, playing, done, canceled, error")
 		return
 	}
 
-	var res Reservation
-	err := s.db.QueryRow(r.Context(),
-		`UPDATE reservations SET
-		   visit_at = COALESCE($1, visit_at),
-		   issuer = COALESCE($2, issuer),
-		   state = COALESCE($3, state)
-		 WHERE id = $4
-		 RETURNING id, visit_at, issued_at, issuer, state`,
-		in.VisitAt, in.Issuer, in.State, id).
-		Scan(&res.ID, &res.VisitAt, &res.IssuedAt, &res.Issuer, &res.State)
+	// typeの検証とreserv/reserv_mistery_teamへの書き込みは同一トランザクションで行う。
+	// 検証を先に行うことで、type不一致で400を返すケースではreservへの変更も一切
+	// 残らないようにする(statusの変更だけ先にコミットされてしまう事故を防ぐ)。
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	var reservType string
+	err = tx.QueryRow(r.Context(), `SELECT type FROM reserv WHERE id = $1 FOR UPDATE`, id).Scan(&reservType)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
 	} else if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+		return
+	}
+
+	if (in.TableID != nil || in.CheckpointID != nil) && reservType != "mistery" {
+		writeError(w, r, http.StatusBadRequest, "table_id/checkpoint_id can only be set on a mistery reservation")
+		return
+	}
+
+	if _, err := tx.Exec(r.Context(),
+		`UPDATE reserv SET
+		   visit_at = COALESCE($1, visit_at),
+		   issuer = COALESCE($2, issuer),
+		   status = COALESCE($3, status)
+		 WHERE id = $4`,
+		in.VisitAt, in.Issuer, in.Status, id); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+		return
+	}
+
+	// reserv_mistery_teamはreservと1:1の付帯情報で、作成時には行を作らない
+	// (typeがmisteryでも空のテーブル/チェックポイントで行を持たせる必要はないため)。
+	// ここで初めてtable_id/checkpoint_idが来た時にUPSERTする。
+	if in.TableID != nil || in.CheckpointID != nil {
+		if _, err := tx.Exec(r.Context(), `
+			INSERT INTO reserv_mistery_team (reserv_id, table_id, checkpoint_id)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (reserv_id) DO UPDATE SET
+			  table_id = COALESCE(EXCLUDED.table_id, reserv_mistery_team.table_id),
+			  checkpoint_id = COALESCE(EXCLUDED.checkpoint_id, reserv_mistery_team.checkpoint_id)
+			`, id, in.TableID, in.CheckpointID); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+			return
+		}
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+		return
+	}
+
+	res, err := s.scanReservationRow(r.Context(), id)
+	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 		return
 	}
@@ -231,7 +258,7 @@ func (s *server) deleteReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tag, err := s.db.Exec(r.Context(), `DELETE FROM reservations WHERE id = $1`, id)
+	tag, err := s.db.Exec(r.Context(), `DELETE FROM reserv WHERE id = $1`, id)
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to delete reservation")
 		return
@@ -244,183 +271,43 @@ func (s *server) deleteReservation(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
-	reservationID, ok := pathID(w, r, "id")
+// getUserReservation はユーザーがクルーとして入っているチーム(予約)を、
+// GET /api/reservations/{id} と同じ形で返す。キャンセルされたチームは対象外。
+// クエリパラメータtype(mistery/shooting)を指定すると、そのアトラクションの
+// 予約のみに絞る(同じユーザーがmistery/shooting両方の予約に入っている場合、
+// 呼び出し元が期待するアトラクションと違う予約が返るのを防ぐ)。
+// 複数のチームに入っている場合は、これから来る(または来場中の)チームのうち
+// 一番早いもの、なければ直近のものを選ぶ。
+func (s *server) getUserReservation(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
 
-	var in struct {
-		Nickname *string `json:"nickname"`
-	}
-	if r.Body != nil {
-		_ = json.NewDecoder(r.Body).Decode(&in)
+	reservationType := r.URL.Query().Get("type")
+	if reservationType != "" && !validReservationType(reservationType) {
+		writeError(w, r, http.StatusBadRequest, "type must be one of mistery, shooting")
+		return
 	}
 
-	var a Attendee
+	var reservID int64
 	err := s.db.QueryRow(r.Context(),
-		// idはチームID(reservation_id)*10+チーム内連番。チームは最大3名なので連番は1~3で足りる。
-		`INSERT INTO attendees (id, reservation_id, nickname)
-		 SELECT $1 * 10 + available.d, $1, $2
-		 FROM (
-		     SELECT d FROM unnest(ARRAY[1, 2, 3]) AS d
-		     WHERE d NOT IN (SELECT (id % 10)::int FROM attendees WHERE reservation_id = $1)
-		     ORDER BY d LIMIT 1
-		 ) AS available
-		 WHERE (SELECT COUNT(*) FROM attendees WHERE reservation_id = $1) < 3
-		 RETURNING id, reservation_id, nickname`,
-		reservationID, in.Nickname).
-		Scan(&a.ID, &a.ReservationID, &a.Nickname)
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
+		`SELECT r.id FROM reserv r
+		 JOIN reserv_member m ON m.reserv_id = r.id
+		 WHERE m.user_id = $1 AND r.status != 'canceled'
+		       AND ($2 = '' OR r.type = $2)
+		 ORDER BY (r.visit_at < now() - interval '2 hours'),
+		          CASE WHEN r.visit_at >= now() - interval '2 hours' THEN r.visit_at END ASC,
+		          r.visit_at DESC
+		 LIMIT 1`, id, reservationType).Scan(&reservID)
+	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
-	} else if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, r, http.StatusUnprocessableEntity, "attendee limit reached")
-		return
 	} else if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+		writeError(w, r, http.StatusInternalServerError, "failed to get reservation")
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, a)
-}
-
-func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r, "id")
-	if !ok {
-		return
-	}
-
-	var in struct {
-		UserID     *int64           `json:"user_id"`
-		PodID      *int64           `json:"pod_id"`
-		Score      *int64           `json:"score"`
-		ShotsFired *int32           `json:"shots_fired"`
-		ShotsHit   *int32           `json:"shots_hit"`
-		Hits       map[string]int64 `json:"hits"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, r, http.StatusBadRequest, "invalid request body")
-		return
-	}
-	if in.UserID == nil && in.PodID == nil && in.Score == nil && in.ShotsFired == nil && in.ShotsHit == nil && in.Hits == nil {
-		writeError(w, r, http.StatusBadRequest, "no fields to update")
-		return
-	}
-
-	tx, err := s.db.Begin(r.Context())
-	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
-		return
-	}
-	defer tx.Rollback(r.Context())
-
-	// in.Hitsがnilのままpgxに渡すとjson null(SQL NULLではない)としてCOALESCEに渡り、
-	// 既存の値を消してしまうため、nilのときはSQL NULLになる素のnilを渡す。
-	var hitsArg any
-	if in.Hits != nil {
-		hitsArg = in.Hits
-	}
-
-	var a Attendee
-	err = tx.QueryRow(r.Context(),
-		`UPDATE attendees SET
-		   user_id = COALESCE($1, user_id),
-		   pod_id = COALESCE($2, pod_id),
-		   score = COALESCE($3, score),
-		   shots_fired = COALESCE($4, shots_fired),
-		   shots_hit = COALESCE($5, shots_hit),
-		   hits = COALESCE($6, hits)
-		 WHERE id = $7
-		 RETURNING id, reservation_id, nickname, user_id, pod_id, score, shots_fired, shots_hit, hits`,
-		in.UserID, in.PodID, in.Score, in.ShotsFired, in.ShotsHit, hitsArg, id).
-		Scan(&a.ID, &a.ReservationID, &a.Nickname, &a.UserID, &a.PodID, &a.Score, &a.ShotsFired, &a.ShotsHit, &a.Hits)
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
-		writeError(w, r, http.StatusNotFound, "user not found")
-		return
-	} else if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
-		writeError(w, r, http.StatusConflict, "user or pod is already assigned to this team")
-		return
-	} else if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, r, http.StatusNotFound, "attendee not found")
-		return
-	} else if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
-		return
-	}
-
-	if in.UserID != nil {
-		if err := addTeamAcquaintances(r.Context(), tx, a.ReservationID, *in.UserID); err != nil {
-			writeError(w, r, http.StatusInternalServerError, "failed to update acquaintances")
-			return
-		}
-	}
-
-	if err := tx.Commit(r.Context()); err != nil {
-		writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
-		return
-	}
-
-	writeJSON(w, http.StatusOK, a)
-}
-
-// addTeamAcquaintances は同じチーム(reservation)の既存メンバー全員と、今
-// 割り当てられたユーザーを双方向の知り合いにする。attendeeの割り当てと同一
-// トランザクションで実行し、途中で失敗しても割り当てだけが残らないようにする。
-func addTeamAcquaintances(ctx context.Context, tx pgx.Tx, reservationID, userID int64) error {
-	_, err := tx.Exec(ctx,
-		`INSERT INTO acquaintances (user_id, acquaintance_id)
-		 SELECT $1, other.user_id FROM attendees other
-		 WHERE other.reservation_id = $2 AND other.user_id IS NOT NULL AND other.user_id != $1
-		 UNION ALL
-		 SELECT other.user_id, $1 FROM attendees other
-		 WHERE other.reservation_id = $2 AND other.user_id IS NOT NULL AND other.user_id != $1
-		 ON CONFLICT DO NOTHING`, userID, reservationID)
-	return err
-}
-
-func (s *server) deleteAttendee(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r, "id")
-	if !ok {
-		return
-	}
-
-	tag, err := s.db.Exec(r.Context(), `DELETE FROM attendees WHERE id = $1`, id)
-	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, "failed to delete attendee")
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, r, http.StatusNotFound, "attendee not found")
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// 公開APIは/api配下に置く。mccのnginxがこのprefixだけ内部Service経由で
-// プロキシするため(mantleはexternalに公開しない)。/healthzはk8sのprobeが
-// Service経由で直接叩くのでprefix不要。
-func (s *server) routes() *http.ServeMux {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", s.healthz)
-	mux.HandleFunc("POST /api/reservations", s.createReservation)
-	mux.HandleFunc("GET /api/reservations", s.listReservations)
-	mux.HandleFunc("GET /api/reservations/{id}", s.getReservation)
-	mux.HandleFunc("PATCH /api/reservations/{id}", s.updateReservation)
-	mux.HandleFunc("DELETE /api/reservations/{id}", s.deleteReservation)
-	mux.HandleFunc("POST /api/reservations/{id}/attendees", s.addAttendee)
-	mux.HandleFunc("PATCH /api/attendees/{id}", s.updateAttendee)
-	mux.HandleFunc("DELETE /api/attendees/{id}", s.deleteAttendee)
-	mux.HandleFunc("POST /api/users", s.createUser)
-	mux.HandleFunc("GET /api/users", s.listUsers)
-	mux.HandleFunc("GET /api/users/{id}", s.getUser)
-	mux.HandleFunc("PATCH /api/users/{id}", s.updateUser)
-	mux.HandleFunc("GET /api/users/{id}/ranking", s.getRanking)
-	mux.HandleFunc("POST /api/users/{id}/acquaintances", s.addAcquaintance)
-	mux.HandleFunc("GET /api/users/{id}/reservation", s.getUserReservation)
-	mux.HandleFunc("GET /api/friend-codes/{code}", s.getFriendCode)
-	return mux
+	r.SetPathValue("id", strconv.FormatInt(reservID, 10))
+	s.getReservation(w, r)
 }

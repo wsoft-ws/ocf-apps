@@ -95,7 +95,7 @@ public sealed class SessionManager : IUnityMessageHandler
         try
         {
             var reservation = await mantle.GetReservationAsync(sessionId, ct);
-            attendees = (reservation.Attendees ?? [])
+            attendees = (reservation.Members ?? [])
                 .Where(a => a.PodId is not null)
                 .Take(3)
                 .ToList();
@@ -161,7 +161,7 @@ public sealed class SessionManager : IUnityMessageHandler
         // Unityはもう始まっているので、mantleの更新に失敗してもゲームは止めない(終了時にcompletedにする)
         try
         {
-            await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Playing, ct);
+            await mantle.UpdateReservationStateAsync(message.Sid, ReservationStatus.Playing, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -199,9 +199,9 @@ public sealed class SessionManager : IUnityMessageHandler
                     Log.Error($"session {message.Sid}: unknown pod in session_end result: pod={pod.PodId}");
                     continue;
                 }
-                await mantle.UpdateAttendeeResultAsync(attendeeId, pod.Score, pod.ShotsFired, pod.ShotsHit, MergeHits(pod.Hits), ct);
+                await mantle.UpdateAttendeeResultAsync(attendeeId, pod.Score, MergeHits(pod.Hits), ct);
             }
-            await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Completed, ct);
+            await mantle.UpdateReservationStateAsync(message.Sid, ReservationStatus.Done, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

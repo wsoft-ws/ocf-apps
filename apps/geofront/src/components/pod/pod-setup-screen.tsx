@@ -29,7 +29,7 @@ export function PodSetupScreen() {
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("loading");
   const [nicknameError, setNicknameError] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const teamState = useMyTeam();
+  const teamState = useMyTeam("shooting");
   const now = useNow();
   const team = teamState.status === "ready" ? teamState.team : null;
   // 受付(集合時間の10分前)まではPodが割り当てられていない
@@ -40,9 +40,9 @@ export function PodSetupScreen() {
   const applyUser = useCallback(
     (user: Awaited<ReturnType<typeof ensureUser>>) => {
       setUserId(user.id);
-      setSavedNickname(user.nickname);
+      setSavedNickname(user.name);
       update({
-        name: user.nickname,
+        name: user.name,
         ...(user.ranked !== undefined && { ranked: user.ranked }),
         ...(user.warhead !== undefined && { warhead: WARHEADS[user.warhead]?.id ?? "heavy" }),
         ...(user.icon !== undefined && { icon: podIconAt(user.icon) }),
@@ -92,8 +92,8 @@ export function PodSetupScreen() {
         const user = await updateNickname(userId, trimmed);
         if (request !== nicknameRequest.current) return;
         rememberUser(user);
-        setSavedNickname(user.nickname);
-        update({ name: user.nickname });
+        setSavedNickname(user.name);
+        update({ name: user.name });
       } catch {
         if (request === nicknameRequest.current) setNicknameError(true);
       }

@@ -19,7 +19,7 @@ export function recruitmentNoticeText(
   const teamID = padID(reservation.id, 4);
   const crewID = padID(attendee.id, 6);
   const visitAt = formatDateTime(reservation.visit_at);
-  const issuedAt = formatDateTime(reservation.issued_at);
+  const issuedAt = formatDateTime(reservation.created_at);
 
   return `{align:center}
 ^^^ORBITAL CLEANUP FORCE

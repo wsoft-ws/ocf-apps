@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const userSchema = z.object({
   id: z.number(),
-  nickname: z.string(),
+  name: z.string(),
   high_score: z.string(),
   ranked: z.boolean(),
   warhead: z.number(),
@@ -14,38 +14,50 @@ export const WARHEAD_NAMES = ["Heavy", "Spread", "Linear", "Magnetic"] as const;
 
 export const usersListSchema = z.array(userSchema);
 
-const attendeeSchema = z.object({
+const memberSchema = z.object({
   id: z.number(),
-  reservation_id: z.number(),
+  reserv_id: z.number(),
   user_id: z.number().nullable().optional(),
   pod_id: z.number().nullable().optional(),
   user: userSchema.nullable().optional(),
 });
-export type Attendee = z.infer<typeof attendeeSchema>;
+export type Attendee = z.infer<typeof memberSchema>;
 
-export const RESERVATION_STATES = [
-  "ready",
+export const RESERVATION_STATUSES = [
+  "accepted",
   "playing",
-  "completed",
-  "cancelled",
+  "done",
+  "canceled",
+  "error",
 ] as const;
-export const RESERVATION_STATE_LABELS: Record<
-  (typeof RESERVATION_STATES)[number],
+export const RESERVATION_STATUS_LABELS: Record<
+  (typeof RESERVATION_STATUSES)[number],
   string
 > = {
-  ready: "受付済み",
+  accepted: "受付済み",
   playing: "プレイ中",
-  completed: "完了",
-  cancelled: "キャンセル",
+  done: "完了",
+  canceled: "キャンセル",
+  error: "異常",
+};
+
+export const RESERVATION_TYPES = ["mistery", "shooting"] as const;
+export const RESERVATION_TYPE_LABELS: Record<
+  (typeof RESERVATION_TYPES)[number],
+  string
+> = {
+  mistery: "ミステリー",
+  shooting: "シューティング",
 };
 
 export const reservationSchema = z.object({
   id: z.number(),
   visit_at: z.string(),
-  issued_at: z.string(),
+  created_at: z.string(),
   issuer: z.string(),
-  state: z.enum(RESERVATION_STATES),
-  attendees: z.array(attendeeSchema).optional(),
+  status: z.enum(RESERVATION_STATUSES),
+  type: z.enum(RESERVATION_TYPES),
+  members: z.array(memberSchema).optional(),
 });
 export type Reservation = z.infer<typeof reservationSchema>;
 
