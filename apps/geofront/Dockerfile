@@ -7,7 +7,8 @@
 # ビルドコンテキストはリポジトリルート(pnpm workspace全体)。
 FROM node:26.12.0-bookworm-slim AS build
 WORKDIR /app
-RUN corepack enable
+# Node 26ではcorepackが同梱されなくなったため、明示的にインストールする。
+RUN npm install -g corepack@latest && corepack enable
 # `pnpm fetch`で温めたキャッシュのメタデータはレジストリURLに紐づく。ワークフロー側は
 # npm.flatt.techを向けてfetchしているため、--offlineインストールでも同じレジストリを
 # 設定してキャッシュキーを合わせる(認証は不要なのでトークンはイメージに含めない)。
