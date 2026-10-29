@@ -1,5 +1,25 @@
 # Changelog
 
+## [v0.0.16](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.15...v0.0.16) - 2026-10-29
+
+- feat(shuttle): 3画面のどれを狙っているかをジャイロの向きで判定する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/161
+- feat(shuttle): mantleとUnityをエミュレートしてセッションを手で進めるデバッグ画面を追加する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/163
+- feat(shuttle): ゲーム中の特殊弾頭の変更(elementario)を受け付ける by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/164
+- feat(shuttle): トリガーを引きっぱなしで連射できるようにする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/165
+- chore(deps): update dependency vite to v8.3.5 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/167
+- feat(shuttle): ゲーム結果をmantleに登録する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/170
+- fix(shuttle): session_ready失敗時にmantleの予約をreadyへ戻す by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/171
+- fix(shuttle): mantleへの問い合わせ失敗時にsession_prepareでsuccess:falseを返す by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/173
+- fix(shuttle): 未登録ゲストの弾頭を標準弾頭に固定する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/172
+- chore(deps): update pnpm to v12.15.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/169
+- chore(deps): update dependency lucide-react to v1.61.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/168
+- chore(deps): update node.js to v26 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/166
+- fix(shuttle): 弾頭辞書の型不一致によるビルドエラーを修正する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/174
+- feat(shuttle): セッションをshuttleの画面から開始する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/175
+- feat(shuttle): mantleのURLを画面から変更できるようにする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/176
+- feat(shuttle): WiiリモコンのMACアドレスとPodIDの割り当て画面を追加する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/177
+- feat(shuttle): Wiiリモコンの代わりにマウスで操作する仮想デバイスを追加する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/178
+
 ## [v0.0.15](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.14...v0.0.15) - 2026-10-27
 
 - docs(mantle): APIをOpenAPI仕様(openapi.yaml)に起こす by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/156
