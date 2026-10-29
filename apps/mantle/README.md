@@ -29,3 +29,5 @@ TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=
 エンドポイント一覧・リクエスト/レスポンスの形は [`openapi.yaml`](./openapi.yaml) を参照([Swagger Editor](https://editor.swagger.io/)に貼ると見やすい)。`routes()`(`common.go`)と内容がずれていないか、ハンドラを変更したときはあわせて更新すること。
 
 ユーザーは複数のチーム(予約)のクルーに割り当てられるが、同じチーム内で同じユーザーを複数のクルーに割り当てることはできない(`reserv_member (reserv_id, user_id)` のユニーク制約)。shooting型は1チーム最大3名(アプリ層でチェック)、mistery型は人数上限なし。
+
+同じユーザーがmistery/shooting両方の予約に同時に入っている場合、`GET /api/users/{id}/reservation`は`type`クエリパラメータ(`mistery`/`shooting`)で絞り込める。省略すると、来場予定が最も早い(または最も直近に来場した)予約をtype不問で返す。
