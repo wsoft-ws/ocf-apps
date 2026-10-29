@@ -52,9 +52,9 @@ public sealed record SessionPrepare(long Sid, IReadOnlyList<PreparedPod> Pods, b
     [JsonPropertyOrder(-1)] public string Type => MessageType.SessionPrepare;
 }
 
-/// <param name="Id">PodID。仕様では文字列</param>
+/// <param name="Id">PodID</param>
 /// <param name="WarheadId">装填する特殊弾頭のID</param>
-public sealed record PreparedPod(string Id, int WarheadId);
+public sealed record PreparedPod(long Id, int WarheadId);
 
 public sealed record SessionEndAck(long Sid, bool Success)
 {
