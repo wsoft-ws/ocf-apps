@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { apiFetch } from "@/api/client";
 import { useCreateReservation } from "@/api/hooks";
-import { RESERVATION_TYPE_LABELS, RESERVATION_TYPES } from "@/api/types";
+import { RESERVATION_MEMBER_LABEL, RESERVATION_TYPE_LABELS, RESERVATION_TYPES } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -47,7 +47,7 @@ export function NewReservationPage() {
                   toast.error(
                     error instanceof Error
                       ? error.message
-                      : "クルーの追加に失敗しました。",
+                      : `${RESERVATION_MEMBER_LABEL[type]}の追加に失敗しました。`,
                   );
                 }
                 navigate(`/reservations/${reservation.id}`);
@@ -82,7 +82,7 @@ export function NewReservationPage() {
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="crew-count">クルー人数</FieldLabel>
+          <FieldLabel htmlFor="crew-count">{RESERVATION_MEMBER_LABEL[type]}人数</FieldLabel>
           <div className="flex items-center gap-2">
             <Button
               type="button"

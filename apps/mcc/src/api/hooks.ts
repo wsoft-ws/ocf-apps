@@ -75,7 +75,13 @@ export function useCreateReservation() {
 
 export function useUpdateReservation(id: number) {
   return useReservationMutation({
-    mutationFn: (input: { visit_at?: string; issuer?: string; status?: string }) =>
+    mutationFn: (input: {
+      visit_at?: string;
+      issuer?: string;
+      status?: string;
+      table_id?: number;
+      checkpoint_id?: number;
+    }) =>
       apiFetch<Reservation>(`/api/reservations/${id}`, {
         method: "PATCH",
         body: JSON.stringify(input),

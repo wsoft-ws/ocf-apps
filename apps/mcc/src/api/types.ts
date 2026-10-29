@@ -50,6 +50,24 @@ export const RESERVATION_TYPE_LABELS: Record<
   shooting: "シューティング",
 };
 
+/** 予約メンバーの呼び方。shootingは「クルー」、misteryは「メンバー」。 */
+export const RESERVATION_MEMBER_LABEL: Record<
+  (typeof RESERVATION_TYPES)[number],
+  string
+> = {
+  mistery: "メンバー",
+  shooting: "クルー",
+};
+
+/** 予約番号の接頭辞(MISSION#123 / CASE#123)。 */
+export const RESERVATION_CODE_PREFIX: Record<
+  (typeof RESERVATION_TYPES)[number],
+  string
+> = {
+  mistery: "CASE",
+  shooting: "MISSION",
+};
+
 export const reservationSchema = z.object({
   id: z.number(),
   visit_at: z.string(),
@@ -57,6 +75,9 @@ export const reservationSchema = z.object({
   issuer: z.string(),
   status: z.enum(RESERVATION_STATUSES),
   type: z.enum(RESERVATION_TYPES),
+  // mistery型予約のみ値を持つ(物理テーブル番号・進行チェックポイント)
+  table_id: z.number().nullable().optional(),
+  checkpoint_id: z.number().nullable().optional(),
   members: z.array(memberSchema).optional(),
 });
 export type Reservation = z.infer<typeof reservationSchema>;

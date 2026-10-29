@@ -3,12 +3,18 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { useReservations } from "@/api/hooks";
-import { type Reservation } from "@/api/types";
+import { RESERVATION_CODE_PREFIX, RESERVATION_TYPE_LABELS, type Reservation } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const HOUR_HEIGHT = 80;
 const RESERVATION_MINUTES = 15;
+
+/** 予約カードのtype別の色(スケジュール表で一目でmistery/shootingを区別するため)。 */
+const RESERVATION_TYPE_CARD_CLASSES: Record<"mistery" | "shooting", string> = {
+  shooting: "border-primary/20 bg-primary/10 hover:bg-primary/20",
+  mistery: "border-violet-500/30 bg-violet-500/10 hover:bg-violet-500/20",
+};
 
 function isToday(date: Date, today: Date) {
   return (
@@ -113,17 +119,18 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
                 const top = (minutes / 60) * HOUR_HEIGHT;
                 const height = (RESERVATION_MINUTES / 60) * HOUR_HEIGHT;
                 const attendeeCount = reservation.members?.length ?? 0;
+                const codePrefix = RESERVATION_CODE_PREFIX[reservation.type];
 
                 return (
                   <Link
                     key={reservation.id}
                     to={`/reservations/${reservation.id}`}
-                    className="absolute inset-x-2 z-10 flex items-center gap-2 overflow-hidden rounded-md border border-primary/20 bg-primary/10 px-2 text-sm transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inset-x-3"
+                    className={`absolute inset-x-2 z-10 flex items-center gap-2 overflow-hidden rounded-md border px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inset-x-3 ${RESERVATION_TYPE_CARD_CLASSES[reservation.type]}`}
                     style={{ top: `${top}px`, height: `${height}px` }}
-                    aria-label={`${formatTime(visitAt)}、MISSION#${reservation.id}、${reservation.issuer}`}
+                    aria-label={`${formatTime(visitAt)}、${RESERVATION_TYPE_LABELS[reservation.type]}、${codePrefix}#${reservation.id}、${reservation.issuer}`}
                   >
                     <time className="shrink-0 font-medium tabular-nums">{formatTime(visitAt)}</time>
-                    <span className="truncate">MISSION#{reservation.id}</span>
+                    <span className="truncate">{codePrefix}#{reservation.id}</span>
                     <span className="truncate text-muted-foreground">{reservation.issuer}</span>
                     <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                       <UsersIcon className="size-3" />
