@@ -3,12 +3,12 @@ using shuttle.Pods;
 namespace shuttle;
 
 /// <summary>
-/// WiiリモコンのMACアドレスとPodIDの対応を設定する画面。
+/// デバイス(WiiリモコンのMACアドレスか仮想デバイス)とPodIDの対応を設定する画面。
 /// 保存した対応はPodAssignments.FilePathに書き、すぐにWiimoteHubへ反映する(次回起動時も使う)。
 /// </summary>
 public sealed class PodAssignmentForm : Form
 {
-    const string MacColumn = "Mac";
+    const string DeviceColumn = "Device";
     const string PodIdColumn = "PodId";
     const string StateColumn = "State";
     const string CurrentColumn = "Current";
@@ -33,11 +33,11 @@ public sealed class PodAssignmentForm : Form
         this.wiimotes = wiimotes;
 
         Text = "Podの割り当て";
-        ClientSize = new Size(720, 400);
-        MinimumSize = new Size(560, 300);
+        ClientSize = new Size(760, 400);
+        MinimumSize = new Size(600, 300);
         BuildLayout();
 
-        foreach (var a in PodAssignments.Load()) grid.Rows.Add(a.Mac, a.PodId.ToString());
+        foreach (var a in PodAssignments.Load()) grid.Rows.Add(a.Device, a.PodId.ToString());
         RefreshDevices();
         timer.Tick += (_, _) => RefreshDevices();
         timer.Start();
@@ -52,14 +52,15 @@ public sealed class PodAssignmentForm : Form
 
         root.Controls.Add(new Label
         {
-            Text = "WiiリモコンのMACアドレスごとにPodIDを決める。PodIDが空の行は使わない。\n"
-                + "1つも割り当てがなければ、検出順にPOD_IDSを割り当てる。検出したリモコンは自動で行に追加される。",
+            Text = "WiiリモコンのMACアドレスか仮想デバイスごとにPodIDを決める。PodIDが空の行は使わない。\n"
+                + "1つも割り当てがなければ、検出順にPOD_IDSを割り当てる。検出したリモコンは自動で行に追加される。\n"
+                + "仮想デバイスはWiiリモコンの代わりにマウスで操作する。割り当てると操作画面が開く。",
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(3, 3, 3, 8),
         }, 0, 0);
 
-        grid.Columns.Add(new DataGridViewTextBoxColumn { Name = MacColumn, HeaderText = "MACアドレス", FillWeight = 140 });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { Name = DeviceColumn, HeaderText = "MACアドレス / 仮想デバイス", FillWeight = 140 });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = PodIdColumn, HeaderText = "PodID", FillWeight = 60 });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = StateColumn, HeaderText = "状態", ReadOnly = true, FillWeight = 120 });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = CurrentColumn, HeaderText = "今のPod", ReadOnly = true, FillWeight = 60 });
@@ -68,46 +69,68 @@ public sealed class PodAssignmentForm : Form
 
         var identify = new Button { Text = "振動させる", AutoSize = true };
         var rescan = new Button { Text = "再検出", AutoSize = true };
+        var addVirtual = new Button { Text = "仮想デバイスを追加", AutoSize = true };
         var save = new Button { Text = "保存して適用", AutoSize = true };
         var close = new Button { Text = "閉じる", AutoSize = true };
         identify.Click += (_, _) => Identify();
         rescan.Click += (_, _) => wiimotes.Rescan();
+        addVirtual.Click += (_, _) => AddVirtual();
         save.Click += (_, _) => Save();
         close.Click += (_, _) => Close();
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-        buttons.Controls.AddRange([identify, rescan, new Label { Width = 24 }, save, close]);
+        buttons.Controls.AddRange([identify, rescan, addVirtual, new Label { Width = 24 }, save, close]);
         root.Controls.Add(buttons, 0, 2);
 
         Controls.Add(root);
     }
 
+    List<DataGridViewRow> Rows() => grid.Rows.Cast<DataGridViewRow>().Where(r => !r.IsNewRow).ToList();
+
+    static string? DeviceOf(DataGridViewRow row) => PodAssignments.NormalizeDevice(row.Cells[DeviceColumn].Value?.ToString());
+
     // 検出したリモコンの状態を表に反映する。まだ行がなければ追加する(編集中の値は変えない)
     void RefreshDevices()
     {
-        var devices = wiimotes.Devices.Where(d => d.Mac is not null).ToDictionary(d => d.Mac!);
-        var rows = grid.Rows.Cast<DataGridViewRow>().Where(r => !r.IsNewRow).ToList();
-        foreach (var mac in devices.Keys)
+        var devices = wiimotes.Devices.Where(d => d.Device is not null).ToDictionary(d => d.Device!);
+        var rows = Rows();
+        foreach (var device in devices.Keys)
         {
-            if (!rows.Exists(r => PodAssignments.NormalizeMac(r.Cells[MacColumn].Value?.ToString()) == mac))
-                rows.Add(grid.Rows[grid.Rows.Add(mac, "")]);
+            if (!rows.Exists(r => DeviceOf(r) == device))
+                rows.Add(grid.Rows[grid.Rows.Add(device, "")]);
         }
 
         foreach (var row in rows)
         {
-            var mac = PodAssignments.NormalizeMac(row.Cells[MacColumn].Value?.ToString());
-            var device = mac is null ? null : devices.GetValueOrDefault(mac);
-            row.Cells[StateColumn].Value = mac is null ? "MACアドレスが不正" : device is null ? "未検出" : $"接続中 ({device.Type})";
+            var id = DeviceOf(row);
+            var device = id is null ? null : devices.GetValueOrDefault(id);
+            row.Cells[StateColumn].Value = (id, device) switch
+            {
+                (null, _) => "MACアドレスが不正",
+                (_, { Type: "仮想" }) => "仮想デバイス (操作画面で操作)",
+                (_, { } d) => $"接続中 ({d.Type})",
+                _ when PodAssignments.IsVirtual(id) => "仮想デバイス (PodIDを入れて保存すると使える)",
+                _ => "未検出",
+            };
             row.Cells[CurrentColumn].Value = device?.PodId?.ToString() ?? "";
             // 30秒ごとに問い合わせている。デバッグ画面と同じく0~255を%にする
-            row.Cells[BatteryColumn].Value = device is null ? "" : $"{device.Battery * 100 / 255}%";
+            row.Cells[BatteryColumn].Value = device is null || device.Type == "仮想" ? "" : $"{device.Battery * 100 / 255}%";
             row.Cells[BatteryColumn].Style.ForeColor = device is { Battery: < LowBattery } ? Color.Firebrick : SystemColors.ControlText;
         }
+    }
+
+    // 使われていない番号の仮想デバイスの行を足し、PodIDを入力できるようにする
+    void AddVirtual()
+    {
+        var device = PodAssignments.NextVirtual(Rows().Select(DeviceOf).OfType<string>());
+        var index = grid.Rows.Add(device, "");
+        grid.CurrentCell = grid.Rows[index].Cells[PodIdColumn];
+        grid.BeginEdit(true);
     }
 
     void Identify()
     {
         if (grid.CurrentRow is not { IsNewRow: false } row) return;
-        if (PodAssignments.NormalizeMac(row.Cells[MacColumn].Value?.ToString()) is { } mac) wiimotes.Identify(mac);
+        if (DeviceOf(row) is { } device) wiimotes.Identify(device);
     }
 
     void Save()
@@ -115,15 +138,14 @@ public sealed class PodAssignmentForm : Form
         grid.EndEdit();
         var assignments = new List<PodAssignment>();
         var errors = new List<string>();
-        foreach (DataGridViewRow row in grid.Rows)
+        foreach (var row in Rows())
         {
-            if (row.IsNewRow) continue;
-            var macText = row.Cells[MacColumn].Value?.ToString()?.Trim() ?? "";
+            var deviceText = row.Cells[DeviceColumn].Value?.ToString()?.Trim() ?? "";
             var podText = row.Cells[PodIdColumn].Value?.ToString()?.Trim() ?? "";
-            if (macText == "" && podText == "") continue;
-            if (PodAssignments.NormalizeMac(macText) is not { } mac)
+            if (deviceText == "" && podText == "") continue;
+            if (PodAssignments.NormalizeDevice(deviceText) is not { } device)
             {
-                errors.Add($"{row.Index + 1}行目: MACアドレスが不正です ({macText})");
+                errors.Add($"{row.Index + 1}行目: MACアドレスか virtual-N を入力してください ({deviceText})");
                 continue;
             }
             if (podText == "") continue;
@@ -132,9 +154,9 @@ public sealed class PodAssignmentForm : Form
                 errors.Add($"{row.Index + 1}行目: PodIDは1以上の整数にしてください ({podText})");
                 continue;
             }
-            assignments.Add(new PodAssignment(mac, podId));
+            assignments.Add(new PodAssignment(device, podId));
         }
-        errors.AddRange(assignments.GroupBy(a => a.Mac).Where(g => g.Count() > 1).Select(g => $"MACアドレスが重複しています: {g.Key}"));
+        errors.AddRange(assignments.GroupBy(a => a.Device).Where(g => g.Count() > 1).Select(g => $"デバイスが重複しています: {g.Key}"));
         errors.AddRange(assignments.GroupBy(a => a.PodId).Where(g => g.Count() > 1).Select(g => $"PodIDが重複しています: {g.Key}"));
         if (errors.Count > 0)
         {

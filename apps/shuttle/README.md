@@ -72,7 +72,7 @@ UnityがTCPで接続しておき、shuttleのメイン画面からセッショ�
 
 ## Podの割り当て
 
-メニュー「設定 → Podの割り当て」で、WiiリモコンのMACアドレスごとにPodIDを決める。
+メニュー「設定 → Podの割り当て」で、WiiリモコンのMACアドレス(または仮想デバイス)ごとにPodIDを決める。
 
 - 検出したリモコンは自動で行に追加される。「振動させる」で選んだ行のリモコンが1秒振動するので、どれがどのリモコンか確かめられる
 - 「保存して適用」で`%LOCALAPPDATA%\shuttle\pods.json`に保存し、すぐに割り当て直す(次回起動時も使う)
@@ -81,6 +81,15 @@ UnityがTCPで接続しておき、shuttleのメイン画面からセッショ�
 - LEDはPodIDの小さい順に1~4番目が点く
 - 起動後にペアリングしたリモコンは「再検出」で拾う
 - MACアドレスはhidapiのシリアル番号(WindowsではBluetoothアドレス)から取る
+
+### 仮想デバイス
+
+Wiiリモコンがなくても、shuttleとUnityの動きを確かめられる。
+
+- 「Podの割り当て」の「仮想デバイスを追加」で`virtual-1`などの行を足し、PodIDを入れて保存すると、操作画面(「設定 → 仮想デバイス」)が開く
+- 操作画面には仮想デバイスごとに3画面(左側面・中央・右側面)が並ぶ。画面の上でマウスを動かすとaim、左クリックでshot(押しっぱなしで連射)。画面の外に出ると照準は無効になる
+- Wiiリモコンと同じイベントとして流れるので、セッション・連射・弾頭の処理は実機と同じものを通る。振動は画面の枠が光る
+- Wiiリモコンと混ぜて使える(例: Pod 1は実機、Pod 2・3は仮想)。デバッグ画面(照準・ボタン)にも表示される(ボタンは常に押していない扱い)
 
 ## 構成
 
@@ -93,6 +102,7 @@ UnityがTCPで接続しておき、shuttleのメイン画面からセッショ�
 | `Pods/WiimoteHub.cs` | Wiiリモコンの検出・Podへの割り当て・ポーリング・振動。デバッグ表示用の最新状態(`PodStatus`)も持つ |
 | `Pods/PodAssignments.cs` | MACアドレスとPodIDの対応の保存・読み込み |
 | `PodAssignmentForm.cs` | Podの割り当て画面 |
+| `Pods/VirtualPod.cs`・`VirtualPodForm.cs` | 仮想デバイスと、それをマウスで操作する画面 |
 | `DebugViews/` | デバッグ画面(照準・ボタン・エミュレーター) |
 | `Emulation/` | デバッグ用のmantle・Unityのエミュレーター |
 | `WiimoteApi/` | Wiiリモコンのライブラリ([Unity-Wiimote](https://github.com/Flafla2/Unity-Wiimote)の移植、MIT)と[hidapi](https://github.com/libusb/hidapi).dll(BSD)。ライセンスは`WiimoteApi/LICENSE.txt`・`WiimoteApi/native/win-x64/LICENSE-hidapi.txt`で、ビルド出力の`licenses/`にもコピーされる |

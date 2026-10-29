@@ -32,6 +32,7 @@
             menuStrip = new MenuStrip();
             settingsMenuItem = new ToolStripMenuItem();
             podAssignmentMenuItem = new ToolStripMenuItem();
+            virtualPodMenuItem = new ToolStripMenuItem();
             debugMenuItem = new ToolStripMenuItem();
             aimDebugMenuItem = new ToolStripMenuItem();
             buttonDebugMenuItem = new ToolStripMenuItem();
@@ -71,7 +72,7 @@
             //
             // settingsMenuItem
             //
-            settingsMenuItem.DropDownItems.AddRange(new ToolStripItem[] { podAssignmentMenuItem });
+            settingsMenuItem.DropDownItems.AddRange(new ToolStripItem[] { podAssignmentMenuItem, virtualPodMenuItem });
             settingsMenuItem.Name = "settingsMenuItem";
             settingsMenuItem.Text = "設定(&S)";
             //
@@ -80,6 +81,12 @@
             podAssignmentMenuItem.Name = "podAssignmentMenuItem";
             podAssignmentMenuItem.Text = "Podの割り当て(&P)";
             podAssignmentMenuItem.Click += podAssignmentMenuItem_Click;
+            //
+            // virtualPodMenuItem
+            //
+            virtualPodMenuItem.Name = "virtualPodMenuItem";
+            virtualPodMenuItem.Text = "仮想デバイス(&V)";
+            virtualPodMenuItem.Click += virtualPodMenuItem_Click;
             //
             // debugMenuItem
             //
@@ -192,6 +199,7 @@
         private MenuStrip menuStrip;
         private ToolStripMenuItem settingsMenuItem;
         private ToolStripMenuItem podAssignmentMenuItem;
+        private ToolStripMenuItem virtualPodMenuItem;
         private ToolStripMenuItem debugMenuItem;
         private ToolStripMenuItem aimDebugMenuItem;
         private ToolStripMenuItem buttonDebugMenuItem;
