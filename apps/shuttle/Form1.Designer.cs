@@ -38,6 +38,9 @@
             sessionIdLabel = new Label();
             sessionIdInput = new NumericUpDown();
             startButton = new Button();
+            mantleUrlLabel = new Label();
+            mantleUrlInput = new TextBox();
+            applyMantleUrlButton = new Button();
             menuStrip.SuspendLayout();
             sessionPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)sessionIdInput).BeginInit();
@@ -94,6 +97,9 @@
             sessionPanel.Controls.Add(sessionIdLabel);
             sessionPanel.Controls.Add(sessionIdInput);
             sessionPanel.Controls.Add(startButton);
+            sessionPanel.Controls.Add(mantleUrlLabel);
+            sessionPanel.Controls.Add(mantleUrlInput);
+            sessionPanel.Controls.Add(applyMantleUrlButton);
             sessionPanel.Dock = DockStyle.Top;
             sessionPanel.Location = new Point(0, 24);
             sessionPanel.Name = "sessionPanel";
@@ -123,6 +129,28 @@
             startButton.TabIndex = 1;
             startButton.Text = "セッション開始(&S)";
             startButton.Click += startButton_Click;
+            //
+            // mantleUrlLabel
+            //
+            mantleUrlLabel.AutoSize = true;
+            mantleUrlLabel.Margin = new Padding(24, 7, 3, 3);
+            mantleUrlLabel.Name = "mantleUrlLabel";
+            mantleUrlLabel.Text = "mantle URL";
+            //
+            // mantleUrlInput
+            //
+            mantleUrlInput.Name = "mantleUrlInput";
+            mantleUrlInput.Size = new Size(240, 23);
+            mantleUrlInput.TabIndex = 2;
+            mantleUrlInput.KeyDown += mantleUrlInput_KeyDown;
+            //
+            // applyMantleUrlButton
+            //
+            applyMantleUrlButton.AutoSize = true;
+            applyMantleUrlButton.Name = "applyMantleUrlButton";
+            applyMantleUrlButton.TabIndex = 3;
+            applyMantleUrlButton.Text = "適用";
+            applyMantleUrlButton.Click += applyMantleUrlButton_Click;
             //
             // Form1
             //
@@ -156,5 +184,8 @@
         private Label sessionIdLabel;
         private NumericUpDown sessionIdInput;
         private Button startButton;
+        private Label mantleUrlLabel;
+        private TextBox mantleUrlInput;
+        private Button applyMantleUrlButton;
     }
 }

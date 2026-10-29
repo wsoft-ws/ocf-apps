@@ -25,12 +25,20 @@ public sealed record ShuttleOptions
         var o = new ShuttleOptions();
         return o with
         {
-            MantleBaseUrl = Env("MANTLE_URL") is { } url ? new Uri(url.EndsWith('/') ? url : url + "/") : o.MantleBaseUrl,
+            MantleBaseUrl = Env("MANTLE_URL") is { } url ? ParseMantleUrl(url) ?? throw new FormatException($"MANTLE_URL is invalid: {url}") : o.MantleBaseUrl,
             TcpPort = Env("TCP_PORT") is { } tcp ? int.Parse(tcp) : o.TcpPort,
             UdpPort = Env("UDP_PORT") is { } udp ? int.Parse(udp) : o.UdpPort,
             UnityUdpPort = Env("UNITY_UDP_PORT") is { } unityUdp ? int.Parse(unityUdp) : o.UnityUdpPort,
             PodIds = Env("POD_IDS") is { } pods ? pods.Split(',', StringSplitOptions.TrimEntries).Select(long.Parse).ToList() : o.PodIds,
         };
+    }
+
+    /// <summary>mantleのベースURLとして解釈する。http/httpsの絶対URLでなければnull。パスを足せるよう末尾を/にそろえる</summary>
+    public static Uri? ParseMantleUrl(string url)
+    {
+        url = url.Trim();
+        if (!url.EndsWith('/')) url += "/";
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) ? uri : null;
     }
 
     static string? Env(string key) => Environment.GetEnvironmentVariable(key) is { Length: > 0 } v ? v : null;

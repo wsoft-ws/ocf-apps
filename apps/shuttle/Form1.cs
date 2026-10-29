@@ -1,5 +1,6 @@
 using shuttle.DebugViews;
 using shuttle.Emulation;
+using shuttle.Mantle;
 using shuttle.Pods;
 using shuttle.Session;
 using shuttle.Unity;
@@ -12,6 +13,7 @@ namespace shuttle
     public partial class Form1 : Form
     {
         readonly UnityTcpServer? tcp;
+        readonly MantleClient? mantle;
         readonly DebugTools? tools;
         AimDebugForm? aimDebugForm;
         ButtonDebugForm? buttonDebugForm;
@@ -24,10 +26,33 @@ namespace shuttle
             Log.Written += OnLogWritten;
         }
 
-        public Form1(UnityTcpServer tcp, DebugTools tools) : this()
+        public Form1(UnityTcpServer tcp, MantleClient mantle, DebugTools tools) : this()
         {
             this.tcp = tcp;
+            this.mantle = mantle;
             this.tools = tools;
+            mantleUrlInput.Text = mantle.BaseUrl.ToString();
+        }
+
+        // 入力したURLを次のmantleへのリクエストから使う。起動中だけ有効で、次回起動時はMANTLE_URL(またはデフォルト)に戻る
+        void applyMantleUrlButton_Click(object? sender, EventArgs e)
+        {
+            if (mantle is null) return;
+            if (ShuttleOptions.ParseMantleUrl(mantleUrlInput.Text) is not { } url)
+            {
+                MessageBox.Show(this, "http:// または https:// で始まるURLを入力してください", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            mantle.BaseUrl = url;
+            mantleUrlInput.Text = url.ToString();
+            Log.Info($"mantle: {url}");
+        }
+
+        void mantleUrlInput_KeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Enter) return;
+            e.SuppressKeyPress = true;
+            applyMantleUrlButton_Click(sender, e);
         }
 
         // 指定したセッションIDで、接続中のUnityにsession_prepareを送って始める
