@@ -29,7 +29,7 @@ export function PodSetupScreen() {
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("loading");
   const [nicknameError, setNicknameError] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const teamState = useMyTeam();
+  const teamState = useMyTeam("shooting");
   const now = useNow();
   const team = teamState.status === "ready" ? teamState.team : null;
   // 受付(集合時間の10分前)まではPodが割り当てられていない

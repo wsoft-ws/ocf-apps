@@ -186,15 +186,18 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// typeの検証とreserv/reserv_mistery_teamへの書き込みは同一トランザクションで行う。
+	// 検証を先に行うことで、type不一致で400を返すケースではreservへの変更も一切
+	// 残らないようにする(statusの変更だけ先にコミットされてしまう事故を防ぐ)。
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
 	var reservType string
-	err := s.db.QueryRow(r.Context(),
-		`UPDATE reserv SET
-		   visit_at = COALESCE($1, visit_at),
-		   issuer = COALESCE($2, issuer),
-		   status = COALESCE($3, status)
-		 WHERE id = $4
-		 RETURNING type`,
-		in.VisitAt, in.Issuer, in.Status, id).Scan(&reservType)
+	err = tx.QueryRow(r.Context(), `SELECT type FROM reserv WHERE id = $1 FOR UPDATE`, id).Scan(&reservType)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
@@ -208,11 +211,22 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, err := tx.Exec(r.Context(),
+		`UPDATE reserv SET
+		   visit_at = COALESCE($1, visit_at),
+		   issuer = COALESCE($2, issuer),
+		   status = COALESCE($3, status)
+		 WHERE id = $4`,
+		in.VisitAt, in.Issuer, in.Status, id); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+		return
+	}
+
 	// reserv_mistery_teamはreservと1:1の付帯情報で、作成時には行を作らない
 	// (typeがmisteryでも空のテーブル/チェックポイントで行を持たせる必要はないため)。
 	// ここで初めてtable_id/checkpoint_idが来た時にUPSERTする。
 	if in.TableID != nil || in.CheckpointID != nil {
-		if _, err := s.db.Exec(r.Context(), `
+		if _, err := tx.Exec(r.Context(), `
 			INSERT INTO reserv_mistery_team (reserv_id, table_id, checkpoint_id)
 			VALUES ($1, $2, $3)
 			ON CONFLICT (reserv_id) DO UPDATE SET
@@ -222,6 +236,11 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 			return
 		}
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+		return
 	}
 
 	res, err := s.scanReservationRow(r.Context(), id)
@@ -254,6 +273,9 @@ func (s *server) deleteReservation(w http.ResponseWriter, r *http.Request) {
 
 // getUserReservation はユーザーがクルーとして入っているチーム(予約)を、
 // GET /api/reservations/{id} と同じ形で返す。キャンセルされたチームは対象外。
+// クエリパラメータtype(mistery/shooting)を指定すると、そのアトラクションの
+// 予約のみに絞る(同じユーザーがmistery/shooting両方の予約に入っている場合、
+// 呼び出し元が期待するアトラクションと違う予約が返るのを防ぐ)。
 // 複数のチームに入っている場合は、これから来る(または来場中の)チームのうち
 // 一番早いもの、なければ直近のものを選ぶ。
 func (s *server) getUserReservation(w http.ResponseWriter, r *http.Request) {
@@ -262,15 +284,22 @@ func (s *server) getUserReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	reservationType := r.URL.Query().Get("type")
+	if reservationType != "" && !validReservationType(reservationType) {
+		writeError(w, r, http.StatusBadRequest, "type must be one of mistery, shooting")
+		return
+	}
+
 	var reservID int64
 	err := s.db.QueryRow(r.Context(),
 		`SELECT r.id FROM reserv r
 		 JOIN reserv_member m ON m.reserv_id = r.id
 		 WHERE m.user_id = $1 AND r.status != 'canceled'
+		       AND ($2 = '' OR r.type = $2)
 		 ORDER BY (r.visit_at < now() - interval '2 hours'),
 		          CASE WHEN r.visit_at >= now() - interval '2 hours' THEN r.visit_at END ASC,
 		          r.visit_at DESC
-		 LIMIT 1`, id).Scan(&reservID)
+		 LIMIT 1`, id, reservationType).Scan(&reservID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return

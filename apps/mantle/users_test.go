@@ -197,6 +197,50 @@ func TestUserReservation(t *testing.T) {
 	}
 }
 
+// ユーザーがmistery/shooting両方の予約に同時に入っている場合、typeクエリパラメータで
+// 絞り込まないと呼び出し元が期待しないアトラクションの予約が返ってしまう。
+func TestUserReservationScopedByType(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{"name": "crew"})
+	var u User
+	_ = json.Unmarshal(rec.Body.Bytes(), &u)
+
+	join := func(visitAt time.Time, reservType string) int64 {
+		rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{"visit_at": visitAt, "issuer": "staff", "type": reservType})
+		var res Reservation
+		_ = json.Unmarshal(rec.Body.Bytes(), &res)
+		rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/reservations/%d/attendees", res.ID), nil)
+		var a Member
+		_ = json.Unmarshal(rec.Body.Bytes(), &a)
+		doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", a.ID), map[string]any{"user_id": u.ID})
+		return res.ID
+	}
+
+	// shootingの方が来場が早いので、type指定なしだとshootingが優先して返る
+	shooting := join(time.Now().Add(30*time.Minute), "shooting")
+	mistery := join(time.Now().Add(1*time.Hour), "mistery")
+
+	var got Reservation
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/reservation?type=shooting", u.ID), nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if rec.Code != http.StatusOK || got.ID != shooting {
+		t.Fatalf("expected the shooting team %d, got %d %+v", shooting, rec.Code, got)
+	}
+
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/reservation?type=mistery", u.ID), nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if rec.Code != http.StatusOK || got.ID != mistery {
+		t.Fatalf("expected the mistery team %d, got %d %+v", mistery, rec.Code, got)
+	}
+
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d/reservation?type=bogus", u.ID), nil)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid type: expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestFriendCodeLookup(t *testing.T) {
 	s := testServer(t)
 	mux := s.routes()

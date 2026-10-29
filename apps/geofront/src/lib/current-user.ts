@@ -25,7 +25,14 @@ function randomNickname(): string {
 function getStoredUser(): CurrentUser | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as CurrentUser) : null;
+    if (!raw) return null;
+    // 旧スキーマ時代にlocalStorageへ保存された値には`nickname`しかなく、
+    // `name`を素通しで使うとPod設定の名前欄が空(undefined)になってしまう。
+    const stored = JSON.parse(raw) as CurrentUser & { nickname?: string };
+    if (stored.name === undefined && typeof stored.nickname === "string") {
+      stored.name = stored.nickname;
+    }
+    return stored;
   } catch {
     return null;
   }
@@ -239,9 +246,13 @@ export type Reservation = {
   members?: { id: number }[];
 };
 
-/** 自分がクルーとして入っているチーム(予約)。どのチームにも入っていなければnull */
-export async function fetchMyReservation(userId: number): Promise<Reservation | null> {
-  const res = await fetch(`/api/users/${userId}/reservation`);
+/**
+ * 自分がクルーとして入っている、指定したアトラクション(mistery/shooting)のチーム
+ * (予約)。どのチームにも入っていなければnull。typeを指定しないと、両方のアトラクション
+ * の予約に同時に入っている場合に呼び出し元が期待しない方が返ることがある。
+ */
+export async function fetchMyReservation(userId: number, type: "mistery" | "shooting"): Promise<Reservation | null> {
+  const res = await fetch(`/api/users/${userId}/reservation?type=${type}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error("failed to fetch reservation");
   return (await res.json()) as Reservation;

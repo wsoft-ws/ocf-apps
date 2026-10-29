@@ -333,6 +333,13 @@ paths:
         キャンセル済みの予約は対象外。複数のチームに入っている場合、これから来る
         (または来場中の)チームのうち一番早いもの、なければ直近のものを返す。
         レスポンスの形は予約詳細と同じ。
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ReservationType"
+          description: 指定したアトラクションの予約のみに絞る。省略時はtype不問。
       responses:
         "200":
           description: OK

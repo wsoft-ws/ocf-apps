@@ -18,13 +18,13 @@ export type Team = {
 export type TeamState = { status: "loading" } | { status: "none" } | { status: "failed" } | { status: "ready"; team: Team };
 
 /** 自分のチーム(予約)。採用通知・勤務予定・Pod設定の受付前表示で使う */
-export function useMyTeam(): TeamState {
+export function useMyTeam(type: "mistery" | "shooting"): TeamState {
   const [state, setState] = useState<TeamState>({ status: "loading" });
 
   useEffect(() => {
     let cancelled = false;
     void ensureUser()
-      .then((user) => fetchMyReservation(user.id))
+      .then((user) => fetchMyReservation(user.id, type))
       .then(
         (reservation) => {
           if (cancelled) return;
@@ -51,7 +51,7 @@ export function useMyTeam(): TeamState {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [type]);
 
   return state;
 }
