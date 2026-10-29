@@ -107,6 +107,24 @@ public sealed class VirtualPodForm : Form
         base.OnFormClosed(e);
     }
 
+    // 操作中にUnityなどからフォーカスを奪わないよう、開いたときもクリックしたときもアクティブにしない
+    protected override bool ShowWithoutActivation => true;
+
+    const int WM_MOUSEACTIVATE = 0x0021;
+    const int MA_NOACTIVATE = 3;
+    const int HTCLIENT = 1;
+
+    protected override void WndProc(ref Message m)
+    {
+        // タイトルバーなどクライアント領域の外をクリックしたときは、普通にアクティブにする(移動・閉じるのため)
+        if (m.Msg == WM_MOUSEACTIVATE && (short)(m.LParam.ToInt64() & 0xFFFF) == HTCLIENT)
+        {
+            m.Result = MA_NOACTIVATE;
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
     /// <summary>仮想デバイスの1画面。座標は左下原点の0~1に変換してaimにする</summary>
     sealed class VirtualScreen : Control
     {
@@ -121,6 +139,8 @@ public sealed class VirtualPodForm : Form
             this.label = label;
             DoubleBuffered = true;
             ResizeRedraw = true;
+            // クリックでフォーカスを取ると、フォームもアクティブになってしまう
+            SetStyle(ControlStyles.Selectable, false);
             Cursor = Cursors.Cross;
             Margin = new Padding(3);
         }
