@@ -126,7 +126,8 @@ export function PodSetupScreen() {
       overlay={
         pickerOpen && (
           <IconPicker
-            initial={requestedIcon ?? settings.icon}
+            current={settings.icon}
+            requested={requestedIcon}
             onCancel={closePicker}
             onApply={changeIcon}
           />
@@ -260,19 +261,24 @@ export function PodSetupScreen() {
 
 /** アイコン.app。下から出るシートで、選んでから「これにする」で確定する */
 function IconPicker({
-  initial,
+  current,
+  requested,
   onCancel,
   onApply,
 }: {
-  /** 最初に選んだ状態にしておくアイコン */
-  initial: PodIconId;
+  current: PodIconId;
+  /** URL(?icon=)で指定された、最初に選んだ状態にしておきたいアイコン。まだ解放されていなければ選ばない */
+  requested?: PodIconId;
   onCancel: () => void;
   onApply: (icon: PodIconId) => void;
 }) {
   const collectionComplete = isCollectionComplete(useCollection());
   const [crownUnlocked, setCrownUnlocked] = useState(false);
   const unlocked = (id: PodIconId) => isPodIconUnlocked(id, { crownUnlocked, collectionComplete });
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState(requested ?? current);
+  // ロック中のアイコンは選べない。URLで指定されても、解放されるまでは今のアイコンのままにする
+  // (解放状況はmantleから読み込むので、読み込めて解放されていればその時点で選んだ状態になる)
+  const selected = unlocked(draft) ? draft : current;
   const sheetRef = useRef<HTMLDivElement>(null);
   const locked = POD_ICONS.filter((icon) => "unlock" in icon && !unlocked(icon.id));
 
@@ -313,11 +319,11 @@ function IconPicker({
         <div className="sheet__body">
           <div className="icon-preview">
             <span className="icon-preview__frame">
-              <PodIcon icon={draft} size={52} />
+              <PodIcon icon={selected} size={52} />
             </span>
             <span className="stack">
               <span className="icon-preview__caption">ランキングに表示されるアイコン</span>
-              <span className="icon-preview__name">{POD_ICONS[podIconIndex(draft)].name}</span>
+              <span className="icon-preview__name">{POD_ICONS[podIconIndex(selected)].name}</span>
             </span>
           </div>
           <div className="icon-grid">
@@ -327,7 +333,7 @@ function IconPicker({
                   key={icon.id}
                   type="button"
                   className="icon-choice"
-                  aria-pressed={icon.id === draft}
+                  aria-pressed={icon.id === selected}
                   onClick={() => setDraft(icon.id)}
                 >
                   <PodIcon icon={icon.id} size={34} />
@@ -360,7 +366,7 @@ function IconPicker({
             <button type="button" className="sheet__cancel" onClick={onCancel}>
               やめる
             </button>
-            <button type="button" className="sheet__apply" onClick={() => onApply(draft)}>
+            <button type="button" className="sheet__apply" onClick={() => onApply(selected)}>
               これにする
             </button>
           </div>
