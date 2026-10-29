@@ -359,6 +359,14 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// hitsにコレクションのデブリがあれば、そのユーザーの回収済みにする
+	if in.Hits != nil && a.UserID != nil {
+		if err := recordDebris(r.Context(), tx, *a.UserID, in.Hits); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to record collection")
+			return
+		}
+	}
+
 	if in.UserID != nil {
 		if err := addTeamAcquaintances(r.Context(), tx, a.ReservationID, *in.UserID); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to update acquaintances")
@@ -429,6 +437,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/users/{id}/ranking", s.getRanking)
 	mux.HandleFunc("POST /api/users/{id}/acquaintances", s.addAcquaintance)
 	mux.HandleFunc("GET /api/users/{id}/reservation", s.getUserReservation)
+	mux.HandleFunc("GET /api/users/{id}/collection", s.getCollection)
 	mux.HandleFunc("GET /api/friend-codes/{code}", s.getFriendCode)
 	return mux
 }

@@ -11,6 +11,8 @@ export type CurrentUser = {
   icon?: number;
   friend_code?: string;
   high_score?: string;
+  /** デイリーランキングで1位になったことがあるか(アイコンのクラウンを選べる) */
+  crown_unlocked?: boolean;
 };
 
 const ADJECTIVES = ["しずかな", "げんきな", "すばやい", "ねむたい", "いさましい", "ひそやかな"];
@@ -262,4 +264,18 @@ export async function lookupFriendCode(code: string): Promise<FriendCodeOwner> {
   if (res.status === 404) throw new AcquaintanceNotFoundError("user not found");
   if (!res.ok) throw new Error("failed to look up friend code");
   return (await res.json()) as FriendCodeOwner;
+}
+
+export type CollectionRecord = {
+  /** デブリの種類数 */
+  total: number;
+  /** 回収したデブリ(種類名と、最初に回収した日時)。回収した順 */
+  found: { debris: string; found_at: string }[];
+};
+
+/** 自分が回収したデブリ(コレクション)をmantleから取得する */
+export async function fetchCollection(userId: number): Promise<CollectionRecord> {
+  const res = await fetch(`/api/users/${userId}/collection`);
+  if (!res.ok) throw new Error("failed to fetch collection");
+  return (await res.json()) as CollectionRecord;
 }

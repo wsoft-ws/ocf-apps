@@ -3,8 +3,8 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { POD_ICONS, isPodIconUnlocked, podIconAt, podIconIndex, type PodIconId } from "../../data/pod-icons";
 import { usePodSettings, type WarheadId } from "../../data/pod-settings";
-import { isCollectionComplete, useCollection } from "../../lib/collection";
-import { ensureUser, rememberUser, updateNickname, updatePodSettings } from "../../lib/current-user";
+import { isCollectionComplete, reloadCollection, useCollection } from "../../lib/collection";
+import { ensureUser, fetchUser, rememberUser, updateNickname, updatePodSettings } from "../../lib/current-user";
 import { formatClock, formatCountdown, isWaiting, useMyTeam, useNow } from "../../lib/team";
 import { AppTabs, AppWindow } from "../app-window";
 import { ClockIcon, TicketIcon } from "../booking-ticket";
@@ -270,13 +270,31 @@ function IconPicker({
   onApply: (icon: PodIconId) => void;
 }) {
   const collectionComplete = isCollectionComplete(useCollection());
-  const unlocked = (id: PodIconId) => isPodIconUnlocked(id, { collectionComplete });
+  const [crownUnlocked, setCrownUnlocked] = useState(false);
+  const unlocked = (id: PodIconId) => isPodIconUnlocked(id, { crownUnlocked, collectionComplete });
   const [draft, setDraft] = useState(initial);
   const sheetRef = useRef<HTMLDivElement>(null);
   const locked = POD_ICONS.filter((icon) => "unlock" in icon && !unlocked(icon.id));
 
   useEffect(() => {
     sheetRef.current?.focus();
+  }, []);
+
+  // 解放状況はプレイで変わるので、開くたびにmantleから読み直す(端末に保存したユーザーは古いことがある)
+  useEffect(() => {
+    reloadCollection();
+    let cancelled = false;
+    void ensureUser()
+      .then((user) => fetchUser(user.id))
+      .then(
+        (user) => {
+          if (!cancelled) setCrownUnlocked(user.crown_unlocked === true);
+        },
+        () => {},
+      );
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (

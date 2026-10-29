@@ -113,7 +113,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 10")
 		return
 	}
-	if in.Icon != nil && *in.Icon == crownIcon {
+	if in.Icon != nil && (*in.Icon == crownIcon || *in.Icon == collectorIcon) {
 		writeError(w, r, http.StatusForbidden, "icon is locked")
 		return
 	}
@@ -229,6 +229,18 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !unlocked {
+			writeError(w, r, http.StatusForbidden, "icon is locked")
+			return
+		}
+	}
+	// コレクターはコレクションを全種そろえた人だけ選べる
+	if in.Icon != nil && *in.Icon == collectorIcon {
+		complete, err := collectionComplete(r.Context(), tx, id)
+		if err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update user")
+			return
+		}
+		if !complete {
 			writeError(w, r, http.StatusForbidden, "icon is locked")
 			return
 		}

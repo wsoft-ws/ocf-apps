@@ -23,14 +23,14 @@ export function podIconIndex(id: PodIconId): number {
   return POD_ICONS.findIndex((icon) => icon.id === id);
 }
 
-/**
- * 解放条件つきのアイコンを使えるか。
- * TODO: デイリーランキングは未実装なので、実データにつないだらクラウンの判定を差し替える。
- */
-export function isPodIconUnlocked(id: PodIconId, { collectionComplete }: { collectionComplete: boolean }): boolean {
+/** 解放条件つきのアイコンを使えるか。mantleも同じ条件で確かめていて、満たさないと保存できない */
+export function isPodIconUnlocked(
+  id: PodIconId,
+  { crownUnlocked, collectionComplete }: { crownUnlocked: boolean; collectionComplete: boolean },
+): boolean {
   switch (id) {
     case "crown":
-      return false;
+      return crownUnlocked;
     case "collector":
       return collectionComplete;
     default:

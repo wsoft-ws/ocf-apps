@@ -104,3 +104,12 @@ ALTER TABLE attendees ADD COLUMN IF NOT EXISTS hits JSONB NOT NULL DEFAULT '{}':
 -- crown_unlocked: デイリーランキングで1位になったことがあるか。trueならPodアイコンのクラウン(9)を選べる。
 -- 一度trueになったら戻さない。
 ALTER TABLE users ADD COLUMN IF NOT EXISTS crown_unlocked BOOLEAN NOT NULL DEFAULT false;
+
+-- collected_debris: ユーザーが回収したコレクションのデブリ(最初に回収した日時)。
+-- ゲームの結果のhitsにデブリの種類名があれば追加する。種類名の一覧はアプリ層(collection.go)で持つ。
+CREATE TABLE IF NOT EXISTS collected_debris (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    debris TEXT NOT NULL,
+    found_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, debris)
+);

@@ -146,6 +146,7 @@ paths:
         `score`を指定し、予約者にユーザーが割り当てられていれば、そのユーザーの`high_score`と
         当日(JST)のベストスコアにも反映する(どちらも高いほうを残す)。反映した結果、当日の
         デイリーランキングで1位になったら`crown_unlocked`をtrueにする。
+        `hits`にデブリの種類名があれば、そのユーザーのコレクションに回収済みとして追加する。
       requestBody:
         required: true
         content:
@@ -263,6 +264,7 @@ paths:
         `high_score`を指定すると、当日(JST)のベストスコア(`daily_high_score`)も
         あわせて更新される(直接代入ではなくGREATESTで維持される点に注意)。
         `icon`にクラウン(9)を指定できるのは`crown_unlocked`がtrueのユーザーだけ。
+        コレクター(10)はコレクションを全種そろえたユーザーだけ。
       requestBody:
         required: true
         content:
@@ -352,6 +354,26 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/users/{id}/collection:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      summary: ユーザーが回収したデブリ(コレクション)
+      description: |
+        ゲームの結果(予約者の`hits`)にデブリの種類名が入っていると回収済みになる。
+        種類名は antenna / battery / pod / supply / solar / xenon / suit / record /
+        bolt / tire / arm / wrench / ratchet / hammer の14種(この順がコレクションのNo.01〜14)。
+        回収した順(最初に回収した日時)に並ぶ。
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Collection"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/friend-codes/{code}:
     get:
       summary: 知り合いコードの持ち主(追加前の確認用)
@@ -424,6 +446,25 @@ components:
       minimum: 0
       maximum: 10
       description: ランキングに表示するPodアイコンの種類。10(コレクター)はコレクションを全種そろえると選べる。
+
+    Collection:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: デブリの種類数
+        found:
+          type: array
+          items:
+            type: object
+            properties:
+              debris:
+                type: string
+                description: デブリの種類名
+              found_at:
+                type: string
+                format: date-time
+                description: 最初に回収した日時
 
     Hits:
       type: object

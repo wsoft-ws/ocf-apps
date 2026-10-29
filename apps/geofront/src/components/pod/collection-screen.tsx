@@ -5,6 +5,7 @@ import { DEBRIS_CATEGORIES, type Debris, type DebrisCategory, type DebrisIcon } 
 import {
   hasCelebrated,
   isCollectionComplete,
+  reloadCollection,
   rememberCelebrated,
   setCollectionDemo,
   useCollection,
@@ -35,7 +36,8 @@ function initialSelection(collection: Debris[]): string | null {
 /** 回収したデブリの図鑑。上に選んだデブリの詳細、下にカテゴリで絞れる全種類の一覧(未発見はシルエット) */
 export function CollectionScreen() {
   const { demo } = routeApi.useSearch();
-  const collection = useCollection();
+  const collectionState = useCollection();
+  const { status, collection } = collectionState;
   // undefined のあいだは自動で選ぶ(回収状況が読み込まれてから決まるため)
   const [pickedNo, setPickedNo] = useState<string | null | undefined>(undefined);
   const [category, setCategory] = useState<DebrisCategory | "all">("all");
@@ -44,9 +46,14 @@ export function CollectionScreen() {
   const selectedNo = pickedNo === undefined ? initialSelection(collection) : pickedNo;
   const selected = collection.find((d) => d.no === selectedNo);
   const foundCount = collection.filter((d) => d.foundAt !== undefined).length;
-  const complete = isCollectionComplete(collection);
+  const complete = isCollectionComplete(collectionState);
   const progress = (foundCount / collection.length) * 100;
   const celebrating = celebration === "open" || (celebration === "auto" && complete && !hasCelebrated());
+
+  // プレイのたびに増えるので、開くたびに読み直す
+  useEffect(() => {
+    reloadCollection();
+  }, []);
 
   useEffect(() => {
     if (demo !== undefined) setCollectionDemo(demo === "off" ? undefined : demo);
@@ -85,7 +92,16 @@ export function CollectionScreen() {
       }
     >
       <AppWindow title="コレクション.app">
-        {selected ? <DebrisDetail debris={selected} /> : <EmptyDetail />}
+        {status === "loading" && <span className="hint hint--center">読み込み中…</span>}
+        {status === "failed" && (
+          <>
+            <span className="hint hint--center">読み込みに失敗しました</span>
+            <button type="button" className="pod-name__retry" onClick={reloadCollection}>
+              再試行
+            </button>
+          </>
+        )}
+        {status === "ready" && (selected ? <DebrisDetail debris={selected} /> : <EmptyDetail />)}
 
         <div className="category-chips" role="group" aria-label="カテゴリで絞り込む">
           {DEBRIS_CATEGORIES.map((c) => (
