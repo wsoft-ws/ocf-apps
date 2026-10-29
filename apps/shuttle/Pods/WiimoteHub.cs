@@ -270,14 +270,6 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
     {
         var wiimote = remote.Wiimote;
         var now = Stopwatch.GetTimestamp();
-
-        // クラシックコントローラーが挿さっている間はスティック入力を使う(IR・ジャイロは使わない)
-        if (wiimote.ClassicController is { } classic)
-        {
-            PollClassicController(remote, classic, now);
-            return;
-        }
-
         SetupMotionPlus(remote, now);
 
         // ポーリングの間に複数のレポートが溜まることがあるので、トリガーの押下と照準の推定はレポートごとに行う。
@@ -286,6 +278,13 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         var reports = new List<Report>();
         int ret;
         while ((ret = wiimote.ReadWiimoteData()) > 0) reports.Add(Capture(wiimote, gyroReady));
+
+        UpdateButtonMode(remote, wiimote.Button);
+        if (remote.ButtonModeActive)
+        {
+            PollButtonMode(remote, wiimote, now);
+            return;
+        }
 
         // レポートごとの時刻は分からないので、前回のポーリングからの経過時間を等分する。
         // レポートが来ていなくても(値に変化がないと送られてこない)、IRを見失ってからの時間は進める
@@ -322,22 +321,56 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
             ReadButtons(wiimote), ReadIrDots(wiimote), wiimote.Status.battery_level);
     }
 
-    // クラシックコントローラー接続中の照準・画面選択。左スティックで照準(IR・ジャイロは使わない、常にvalid)、
-    // Y/X/Aボタンで狙う画面を左/中央/右に切り替える(ホールド不要、押した瞬間に切り替わる)。
-    // 発射(Fired/TriggerHeld)は本体のBボタンを使う(Wiiリモコンと同じ)
-    void PollClassicController(PodRemote remote, ClassicControllerData classic, long now)
+    // Homeボタンの押下エッジでボタン入力モードに入る。ボタンモード中はHomeを画面(中央)の選択に使うので、
+    // モードに入る判定とは別に扱う。Aボタンの押下エッジでボタンモードを抜ける
+    static void UpdateButtonMode(PodRemote remote, ButtonData button)
     {
-        var wiimote = remote.Wiimote;
-        while (wiimote.ReadWiimoteData() > 0) { }
+        var homeEdge = button.home && !remote.LastHome;
+        var aEdge = button.a && !remote.LastA;
+        var minusEdge = button.minus && !remote.LastMinus;
+        var plusEdge = button.plus && !remote.LastPlus;
+        remote.LastHome = button.home;
+        remote.LastA = button.a;
+        remote.LastMinus = button.minus;
+        remote.LastPlus = button.plus;
 
-        if (classic.y) remote.ClassicScreen = ScreenName.Left;
-        else if (classic.x) remote.ClassicScreen = ScreenName.Center;
-        else if (classic.a) remote.ClassicScreen = ScreenName.Right;
+        if (!remote.ButtonModeActive)
+        {
+            if (homeEdge) remote.ButtonModeActive = true;
+            return;
+        }
 
-        var stick = classic.GetLeftStick01();
-        var pointer = new PodPointer(true, stick[0], stick[1], remote.ClassicScreen);
+        if (aEdge)
+        {
+            remote.ButtonModeActive = false;
+            return;
+        }
+
+        if (homeEdge) remote.ButtonModeScreen = ScreenName.Center;
+        else if (minusEdge) remote.ButtonModeScreen = ScreenName.Left;
+        else if (plusEdge) remote.ButtonModeScreen = ScreenName.Right;
+    }
+
+    // ポーリングのたびに十字キーの方向へ照準を動かす速度(0~1の画面全体を1秒で何回横断するか)
+    const double ButtonModeSpeed = 1.0;
+
+    // ボタン入力モード中は十字キーで照準を動かす(IR・ジャイロは使わず、常にvalid)。発射は本体のBボタン
+    void PollButtonMode(PodRemote remote, Wiimote wiimote, long now)
+    {
+        var button = wiimote.Button;
+        var elapsed = remote.LastPoll == 0 ? 0 : Stopwatch.GetElapsedTime(remote.LastPoll, now).TotalSeconds;
+        remote.LastPoll = now;
+
+        if (button.d_left) remote.ButtonModeX -= ButtonModeSpeed * elapsed;
+        if (button.d_right) remote.ButtonModeX += ButtonModeSpeed * elapsed;
+        if (button.d_up) remote.ButtonModeY += ButtonModeSpeed * elapsed;
+        if (button.d_down) remote.ButtonModeY -= ButtonModeSpeed * elapsed;
+        remote.ButtonModeX = Math.Clamp(remote.ButtonModeX, 0, 1);
+        remote.ButtonModeY = Math.Clamp(remote.ButtonModeY, 0, 1);
+
+        var pointer = new PodPointer(true, remote.ButtonModeX, remote.ButtonModeY, remote.ButtonModeScreen);
         var podId = remote.PodId;
-        var trigger = wiimote.Button.b;
+        var trigger = button.b;
 
         if (podId is { } firedPod && trigger && !remote.LastTrigger) Fired?.Invoke(firedPod, pointer);
         remote.LastTrigger = trigger;
@@ -351,13 +384,13 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
 
         UpdateRumbleAndStatus(remote, wiimote, now);
 
-        var screen = remote.ClassicScreen switch
+        var screen = remote.ButtonModeScreen switch
         {
             ScreenName.Left => ScreenSide.Left,
             ScreenName.Right => ScreenSide.Right,
             _ => ScreenSide.Center,
         };
-        var detail = new AimDetail(pointer, AimSource.Classic, screen, (int)screen * 90, GyroState.None, 0, (1, 1));
+        var detail = new AimDetail(pointer, AimSource.Button, screen, (int)screen * 90, GyroState.None, 0, (1, 1));
         remote.Status = new PodStatus(
             podId ?? 0, remote.Label, true, pointer, detail,
             ReadButtons(wiimote), ReadIrDots(wiimote), wiimote.Status.battery_level);
@@ -365,7 +398,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
 
     // RumbleOnは次の出力レポートで反映されるので、状態が変わったときだけ空のレポートを送る。
     // 電池残量はステータスの応答でしか更新されないので、一定間隔でも問い合わせる
-    void UpdateRumbleAndStatus(PodRemote remote, Wiimote wiimote, long now)
+    static void UpdateRumbleAndStatus(PodRemote remote, Wiimote wiimote, long now)
     {
         var rumble = DateTime.UtcNow < remote.RumbleUntil;
         if (rumble != wiimote.RumbleOn || now >= remote.NextStatusRequest)
@@ -467,8 +500,6 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         public bool Assigned { get; set; }
         /// <summary>ログ・デバッグ表示用の名前</summary>
         public string Label => $"{Wiimote.Type} {Mac ?? Wiimote.hidapi_path}";
-        /// <summary>クラシックコントローラーのY/X/Aボタンで選んでいる画面。押すまでは中央</summary>
-        public string ClassicScreen { get; set; } = ScreenName.Center;
         public PodPointer? LastPointer { get; set; }
         public bool LastTrigger { get; set; }
         public DateTime RumbleUntil { get; set; }
@@ -482,5 +513,16 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         public long NextMotionPlusCheck { get; set; }
         public long GyroReadyAt { get; set; } = long.MaxValue;
         public long NextStatusRequest { get; set; }
+
+        /// <summary>Homeボタンで入る、十字キーで照準を操作するモード</summary>
+        public bool ButtonModeActive { get; set; }
+        /// <summary>ボタンモード中に-/Home/+で選んでいる画面。モードに入った直後は中央</summary>
+        public string ButtonModeScreen { get; set; } = ScreenName.Center;
+        public double ButtonModeX { get; set; } = 0.5;
+        public double ButtonModeY { get; set; } = 0.5;
+        public bool LastHome { get; set; }
+        public bool LastA { get; set; }
+        public bool LastMinus { get; set; }
+        public bool LastPlus { get; set; }
     }
 }
