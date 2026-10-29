@@ -33,7 +33,7 @@ namespace shuttle
             var unityEmulator = new UnityEmulator(session, udp);
             using var cts = new CancellationTokenSource();
 
-            var form = new Form1(new DebugTools(wiimotes, session, mantleEmulator, unityEmulator));
+            var form = new Form1(tcp, new DebugTools(wiimotes, session, mantleEmulator, unityEmulator));
             // ログを画面に出せるようになってから通信・Wiiリモコンを開始する
             form.Shown += (_, _) =>
             {

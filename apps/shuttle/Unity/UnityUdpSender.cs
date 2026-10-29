@@ -11,7 +11,7 @@ public sealed class UnityUdpSender(int localPort) : IDisposable
 {
     readonly UdpClient udp = new(localPort);
 
-    /// <summary>送信先。session_createを受けたときに接続元のUnityに設定する。nullなら送らない</summary>
+    /// <summary>送信先。セッションを始めたときに、session_prepareを送るUnityに設定する。nullなら送らない</summary>
     public IPEndPoint? Target { get; set; }
 
     /// <summary>

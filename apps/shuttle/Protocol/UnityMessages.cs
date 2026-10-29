@@ -5,7 +5,6 @@ namespace shuttle.Protocol;
 public static class MessageType
 {
     // Unity→Shuttle (TCP)
-    public const string SessionCreate = "session_create";
     public const string SessionReady = "session_ready";
     public const string SessionEnd = "session_end";
     public const string Elementario = "elementario";    // ゲーム中の特殊弾頭の変更。返信はしない
@@ -46,7 +45,8 @@ public sealed record PodResult(
     int ShotsHit,
     IReadOnlyList<Dictionary<string, int>>? Hits);  // [{ "種類名": ヒット回数 }]
 
-/// <param name="Success">falseはmantleへの問い合わせに失敗したことを示す(このときPodsは空)</param>
+/// <summary>shuttleの画面でセッションを始めたときに送る。Unityはsession_readyを返す</summary>
+/// <param name="Success">常にtrue。mantleへの問い合わせに失敗したときは送らないが、Unity側の互換のため項目は残している</param>
 public sealed record SessionPrepare(long Sid, IReadOnlyList<PreparedPod> Pods, bool Success = true)
 {
     [JsonPropertyOrder(-1)] public string Type => MessageType.SessionPrepare;

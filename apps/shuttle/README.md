@@ -20,12 +20,12 @@ dotnet run
 ## Unityとの通信
 
 TCP/5001・UDP/5001とも1行1メッセージのJSON(ND-JSON)。定義は`Protocol/UnityMessages.cs`。
+UnityがTCPで接続しておき、shuttleのメイン画面からセッションを始める(`session_prepare`は最後に接続してきたUnityに送る)。
 
 | 方向 | type | 内容 |
 | --- | --- | --- |
-| Unity→shuttle (TCP) | `session_create` | セッション開始。shuttleはmantleから各Podの特殊弾頭を取り、予約を`playing`にして`session_prepare`を返す |
-| shuttle→Unity (TCP) | `session_prepare` | セッションのPodと特殊弾頭ID。mantleへの問い合わせに失敗した場合は`success:false`(`pods`は空) |
-| Unity→shuttle (TCP) | `session_ready` | 準備完了。`success:true`でゲーム中になる |
+| shuttle→Unity (TCP) | `session_prepare` | セッション開始。shuttleの画面でセッションIDを指定して「セッション開始」を押すと、mantleから各Podの特殊弾頭を取って送る。`success`は常に`true`(mantleへの問い合わせに失敗した場合は送らない) |
+| Unity→shuttle (TCP) | `session_ready` | 準備完了。`success:true`でゲーム中になり、shuttleは予約を`playing`にする。`success:false`なら待機に戻る(予約は`ready`のまま) |
 | Unity→shuttle (TCP) | `elementario` | ゲーム中の特殊弾頭の変更(`podId`・`warheadId`)。返信はしない。以降のshotの`warheadId`が変わる |
 | shuttle→Unity (UDP) | `aim` | 照準(Wiiリモコンが動いたとき) |
 | shuttle→Unity (UDP) | `shot` | 発射。照準に加え、撃ったときの`warheadId`を含む。トリガー(Bボタン)を引いた瞬間に1発、引きっぱなしの間は連射の間隔ごとに送る |
@@ -50,13 +50,13 @@ TCP/5001・UDP/5001とも1行1メッセージのJSON(ND-JSON)。定義は`Protoc
 
 ## デバッグ画面
 
-メイン画面(ログ表示)のメニュー「デバッグ」から開く。どちらもPodに割り当てたWiiリモコンを横に並べて表示する。
+メイン画面(セッション開始・ログ表示)のメニュー「デバッグ」から開く。どちらもPodに割り当てたWiiリモコンを横に並べて表示する。
 
 - **照準**: 1Podを1行にし、上から見たリモコンの向き(コンパス)、3画面(左側面・中央・右側面。狙っている画面を青枠)の中のaimで送る照準(左下原点の0~1、赤の十字)とIRだけから求めた位置(灰色の丸)、照準の出どころ・向きの角度・ジャイロの学習係数、IRカメラが捉えている点の生データを表示する
 - **ボタン**: 押されているボタン(Bはトリガー)
 - **エミュレーター**: mantleとUnityをエミュレートし、セッションのステップ(待機→準備→ゲーム中→終了)を手で進める
   - mantle: 「mantleをエミュレートする」にすると本物のmantleへは送らず、表で決めたPod構成(PodIDと特殊弾頭ID)の予約を返す。「エラーを返す」でmantleの障害も試せる
-  - Unity: ボタンでsession_create/session_ready/elementario/session_endをshuttleへ送り、返信(session_prepare等)を表示する。shuttleが送るaim/shotはネットワークには送らずに表示する
+  - Unity: 「セッション開始」でエミュレーターに向けてセッションを始め(session_prepareを受け取る)、ボタンでsession_ready/elementario/session_endをshuttleへ送る。shuttleからのTCPのメッセージを表示する。shuttleが送るaim/shotはネットワークには送らずに表示する
   - 「リセット」でセッションを破棄して待機に戻す(mantle・Unityには何も送らない)
   - 本物のUnityがつながっていても使える(セッションは1つなので、後から来たほうで上書きされる)
 

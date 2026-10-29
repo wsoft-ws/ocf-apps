@@ -34,19 +34,25 @@
             aimDebugMenuItem = new ToolStripMenuItem();
             buttonDebugMenuItem = new ToolStripMenuItem();
             emulatorMenuItem = new ToolStripMenuItem();
+            sessionPanel = new FlowLayoutPanel();
+            sessionIdLabel = new Label();
+            sessionIdInput = new NumericUpDown();
+            startButton = new Button();
             menuStrip.SuspendLayout();
+            sessionPanel.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)sessionIdInput).BeginInit();
             SuspendLayout();
             //
             // logTextBox
             //
             logTextBox.Dock = DockStyle.Fill;
             logTextBox.Font = new Font("Consolas", 9F);
-            logTextBox.Location = new Point(0, 24);
+            logTextBox.Location = new Point(0, 59);
             logTextBox.Multiline = true;
             logTextBox.Name = "logTextBox";
             logTextBox.ReadOnly = true;
             logTextBox.ScrollBars = ScrollBars.Both;
-            logTextBox.Size = new Size(800, 426);
+            logTextBox.Size = new Size(800, 391);
             logTextBox.TabIndex = 0;
             logTextBox.WordWrap = false;
             //
@@ -82,18 +88,58 @@
             emulatorMenuItem.Text = "エミュレーター(&E)";
             emulatorMenuItem.Click += emulatorMenuItem_Click;
             //
+            // sessionPanel
+            //
+            sessionPanel.AutoSize = true;
+            sessionPanel.Controls.Add(sessionIdLabel);
+            sessionPanel.Controls.Add(sessionIdInput);
+            sessionPanel.Controls.Add(startButton);
+            sessionPanel.Dock = DockStyle.Top;
+            sessionPanel.Location = new Point(0, 24);
+            sessionPanel.Name = "sessionPanel";
+            sessionPanel.Padding = new Padding(4);
+            sessionPanel.Size = new Size(800, 35);
+            sessionPanel.TabIndex = 2;
+            sessionPanel.WrapContents = false;
+            //
+            // sessionIdLabel
+            //
+            sessionIdLabel.AutoSize = true;
+            sessionIdLabel.Margin = new Padding(3, 7, 3, 3);
+            sessionIdLabel.Name = "sessionIdLabel";
+            sessionIdLabel.Text = "セッションID";
+            //
+            // sessionIdInput
+            //
+            sessionIdInput.Maximum = new decimal(new int[] { 1000000000, 0, 0, 0 });
+            sessionIdInput.Name = "sessionIdInput";
+            sessionIdInput.Size = new Size(100, 23);
+            sessionIdInput.TabIndex = 0;
+            //
+            // startButton
+            //
+            startButton.AutoSize = true;
+            startButton.Name = "startButton";
+            startButton.TabIndex = 1;
+            startButton.Text = "セッション開始(&S)";
+            startButton.Click += startButton_Click;
+            //
             // Form1
             //
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
             Controls.Add(logTextBox);
+            Controls.Add(sessionPanel);
             Controls.Add(menuStrip);
             MainMenuStrip = menuStrip;
             Name = "Form1";
             Text = "shuttle";
             menuStrip.ResumeLayout(false);
             menuStrip.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)sessionIdInput).EndInit();
+            sessionPanel.ResumeLayout(false);
+            sessionPanel.PerformLayout();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -106,5 +152,9 @@
         private ToolStripMenuItem aimDebugMenuItem;
         private ToolStripMenuItem buttonDebugMenuItem;
         private ToolStripMenuItem emulatorMenuItem;
+        private FlowLayoutPanel sessionPanel;
+        private Label sessionIdLabel;
+        private NumericUpDown sessionIdInput;
+        private Button startButton;
     }
 }

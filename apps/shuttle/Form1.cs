@@ -2,6 +2,7 @@ using shuttle.DebugViews;
 using shuttle.Emulation;
 using shuttle.Pods;
 using shuttle.Session;
+using shuttle.Unity;
 
 namespace shuttle
 {
@@ -10,6 +11,7 @@ namespace shuttle
 
     public partial class Form1 : Form
     {
+        readonly UnityTcpServer? tcp;
         readonly DebugTools? tools;
         AimDebugForm? aimDebugForm;
         ButtonDebugForm? buttonDebugForm;
@@ -22,9 +24,37 @@ namespace shuttle
             Log.Written += OnLogWritten;
         }
 
-        public Form1(DebugTools tools) : this()
+        public Form1(UnityTcpServer tcp, DebugTools tools) : this()
         {
+            this.tcp = tcp;
             this.tools = tools;
+        }
+
+        // 指定したセッションIDで、接続中のUnityにsession_prepareを送って始める
+        async void startButton_Click(object? sender, EventArgs e)
+        {
+            if (tcp is null || tools is null) return;
+            if (tcp.Current is not { } unity)
+            {
+                MessageBox.Show(this, "Unityが接続されていません", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            startButton.Enabled = false;
+            try
+            {
+                if (!await tools.Session.StartAsync((long)sessionIdInput.Value, unity))
+                    MessageBox.Show(this, "mantleから予約を取得できませんでした。ログを確認してください", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("セッションの開始に失敗しました", ex);
+                MessageBox.Show(this, $"セッションの開始に失敗しました: {ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                startButton.Enabled = true;
+            }
         }
 
         // Log.Writtenは任意のスレッドから呼ばれるのでUIスレッドに移す
