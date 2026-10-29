@@ -46,9 +46,11 @@ public readonly record struct AimEstimate(bool Valid, double X, double Y, Screen
 /// <item>3画面すべてにセンサーバーがあり、IRではどの画面のものか区別できない。
 /// そのためジャイロでリモコンの水平方向の向きを追い、一番近い画面を狙っているとみなす。
 /// IRが見えている間は、その画面の中の照準から向きを補正してドリフトを打ち消す</item>
+/// <item>IRを見失って再び見えたときは、出ていった端と入ってきた端からも画面を判定する
+/// (右へ出て左から入ってきたら右の画面)。見失っている間にジャイロで回った角度と食い違うときは、元の画面に留まる</item>
 /// </list>
 /// ジャイロはゼロ点を校正するまで(起動後、一度静止するまで)使わない。
-/// ジャイロがない・校正前のリモコンは向きを追えないので、中央の画面を狙っているとみなす。
+/// ジャイロがない・校正前のリモコンは向きを追えないので、IRの出入りだけで画面を判定する(起動時は中央)。
 /// </summary>
 public sealed class AimEstimator
 {
@@ -78,6 +80,20 @@ public sealed class AimEstimator
     // 加速度の大きさが1gからこれ以上ずれているときは、振っている最中なので傾きを信用しない
     const double AccelTolerance = 0.15;
 
+    // IRの出入りによる画面の判定。最後に見えた照準がこれより端なら、その端から外へ出たとみなす。
+    // センサーバーの片方の点が外に出ても、もう片方から位置を予測するので、消える直前の照準はほぼ0か1を越える
+    const double IrExitEdge = 0.8;
+    // 再び見えた照準がこれより端なら、その端から入ってきたとみなす
+    const double IrEntryEdge = 0.35;
+    // ジャイロがないときは、見失っている間に何をしたか分からないので、これ以上空いたら出入りで判定しない
+    const double IrGapWithoutGyro = 3.0;
+    // 隣の画面へ移るには、センサーバーのない約57度を回る必要があり、素早く振ってもこれ以上かかる(秒)。
+    // これより短い途切れ(点の一時的な見失い・取り違え)では、反対の端から入ってきたように見えても画面を移さない
+    const double IrMinMoveGap = 0.15;
+    // 見失っている間にジャイロで出ていった向きへこれ以上回っていれば、隣の画面へ移ったとみなす(度)。
+    // 隣へ移るときは約57度、戻るときはほぼ0度回るので、その間をとる。ジャイロの倍率がずれていても判定できるよう、間を広くとっている
+    const double IrGyroMoveTurn = 28;
+
     readonly GyroCalibrator gyroCalibrator = new();
     readonly GainLearner gyroGainX = new();
     readonly GainLearner gyroGainY = new();
@@ -89,6 +105,7 @@ public sealed class AimEstimator
     Vector2? lastIr;
     double heading;             // 水平方向の向き(度)。起動時は中央の画面を向いているとみなす
     ScreenSide screen = ScreenSide.Center;
+    IrExit? irExit;             // IRを見失ったときの様子。再び見えたときに、どの画面に移ったかの判定に使う
 
     // 静止の判定に使う、加速度とIRの照準の平均
     Vector3 accelAverage;
@@ -128,15 +145,19 @@ public sealed class AimEstimator
             y += my * gainY;
         }
 
+        // 向きは度で追う。照準の倍率(gainX)は画面内の見え方を合わせるためのものなので、ここでは符号だけ使う
+        var turn = useGyro ? mx * CameraFovX * Math.Sign(gainX) : 0;
         if (useGyro)
         {
-            // 向きは度で追う。照準の倍率(gainX)は画面内の見え方を合わせるためのものなので、ここでは符号だけ使う
-            heading = Math.Clamp(heading + mx * CameraFovX * Math.Sign(gainX), -180, 180);
+            heading = Math.Clamp(heading + turn, -180, 180);
             UpdateScreen();
         }
 
         if (s.Ir is { } ir)
         {
+            if (lastIr is null && irExit is { } exit) SwitchScreenByIr(exit, ir);
+            irExit = null;
+
             if (lastIr is { } prev)
             {
                 if (useGyro)
@@ -160,10 +181,19 @@ public sealed class AimEstimator
             tracking = true;
 
             // IRが見えているのは今の画面のセンサーバーなので、画面内の照準から向きを決め直してドリフトを打ち消す
-            if (useGyro) heading = ScreenCenter(screen) + (x - 0.5) * CameraFovX;
+            heading = ScreenCenter(screen) + (x - 0.5) * CameraFovX;
             return Estimate(true, useGyro ? AimSource.IrWithMotion : AimSource.Ir);
         }
 
+        if (lastIr is { } last)
+        {
+            var edge = last.X >= IrExitEdge ? 1 : last.X <= 1 - IrExitEdge ? -1 : 0;
+            irExit = new IrExit(screen, edge, Gyro: useGyro);
+        }
+        // 見失っている間にジャイロで回った角度を、画面の切り替え(UpdateScreen)とは別に足し合わせる。
+        // 向き(heading)は倍率やドリフトのずれが積もった絶対値だが、こちらは見失ってからの差だけなので、ずれの影響が小さい
+        if (irExit is { } gap)
+            irExit = gap with { Elapsed = gap.Elapsed + dt, Turn = gap.Turn + turn, Gyro = gap.Gyro && useGyro };
         lastIr = null;
         sinceIr += dt;
         var hold = useGyro ? HoldWithGyro : HoldWithAccel;
@@ -188,6 +218,51 @@ public sealed class AimEstimator
 
         x -= (next - screen) * ScreenSpacing / CameraFovX;
         screen = next;
+    }
+
+    /// <param name="Screen">見失ったときの画面</param>
+    /// <param name="Edge">照準が出ていった端(-1:左、1:右、0:端ではない。上下に外れた・手などで隠れたなど)</param>
+    /// <param name="Elapsed">見失ってからの時間(秒)</param>
+    /// <param name="Turn">見失ってからジャイロで回った角度(度、右が正)</param>
+    /// <param name="Gyro">見失っている間ずっとジャイロを使えていたか</param>
+    readonly record struct IrExit(ScreenSide Screen, int Edge, double Elapsed = 0, double Turn = 0, bool Gyro = false);
+
+    // 画面どうしの間(約57度)にはセンサーバーがないので、隣の画面へ向くと照準は端から外へ出て、反対の端から入ってくる。
+    // 右へ出て左から入ってきたら右の画面、同じ右から戻ってきたら元の画面とみなす。
+    // ジャイロがあれば、見失っている間に出ていった向きへ十分回ったか(移った)、ほとんど回っていないか(戻った)も確かめ、
+    // IRの出入りと食い違うときは画面を移さない(行きすぎより、元の画面に留まるほうが立て直しやすい)。
+    // 端以外で見失った・入ってきたときは判定できないので、ジャイロの向き(なければ今の画面)のままにする
+    void SwitchScreenByIr(IrExit exit, Vector2 ir)
+    {
+        if (exit.Edge == 0) return;
+        var entry = ir.X <= IrEntryEdge ? -1 : ir.X >= 1 - IrEntryEdge ? 1 : 0;
+        if (entry == 0) return;
+
+        var irMoved = entry != exit.Edge;
+        if (irMoved && exit.Elapsed < IrMinMoveGap)
+        {
+            screen = exit.Screen;
+            return;
+        }
+        if (exit.Gyro)
+        {
+            var gyroMoved = exit.Turn * exit.Edge >= IrGyroMoveTurn;
+            if (irMoved != gyroMoved)
+            {
+                screen = exit.Screen;
+                return;
+            }
+        }
+        else if (exit.Elapsed > IrGapWithoutGyro)
+        {
+            return;
+        }
+
+        var target = irMoved ? exit.Screen + exit.Edge : exit.Screen;
+        if (target is < ScreenSide.Left or > ScreenSide.Right) return;
+
+        // 照準は画面ごとの座標なので、このあとIRの値へ飛ぶ
+        screen = target;
     }
 
     // ジャイロの角速度から、このレポートの間に照準がどれだけ動いたかを予測する
