@@ -150,6 +150,7 @@ public sealed class AimDebugForm : PodDebugForm
         AimSource.Ir => "[IR]",
         AimSource.IrWithMotion => "[IR+ジャイロ]",
         AimSource.Motion => "[センサーのみで保持中]",
+        AimSource.Button => "[ボタン入力モード]",
         _ => "[照準なし]",
     };
 

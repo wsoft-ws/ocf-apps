@@ -8,6 +8,7 @@ public enum AimSource
     Ir,             // IRのみ
     IrWithMotion,   // IRを基準に、ジャイロで動きを補ったもの
     Motion,         // IRが一時的に見えず、動きのセンサーだけで保っている
+    Button,         // ボタン入力モード(十字キー)
 }
 
 /// <summary>モーションプラスの1レポート分の値</summary>
