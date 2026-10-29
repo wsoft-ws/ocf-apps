@@ -118,7 +118,7 @@ public sealed class SessionManager : IUnityMessageHandler
             udp.Target = connection.RemoteAddress is { } address ? new IPEndPoint(address, options.UnityUdpPort) : null;
         }
 
-        var pods = attendees.Select(a => new PreparedPod(a.PodId!.Value.ToString(), a.User?.Warhead ?? DefaultWarheadForGuest)).ToList();
+        var pods = attendees.Select(a => new PreparedPod(a.PodId!.Value, a.User?.Warhead ?? DefaultWarheadForGuest)).ToList();
         Log.Info($"session {sessionId} preparing");
         await connection.SendAsync(new SessionPrepare(sessionId, pods), ct);
         return true;
