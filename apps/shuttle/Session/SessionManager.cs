@@ -139,8 +139,8 @@ public sealed class SessionManager : IUnityMessageHandler
             if (message.Success)
             {
                 phase = SessionPhase.Playing;
-                // Unityが通知してきたポートへaim/shotを送る。ポート未通知やアドレス不明(エミュレーター)なら送らない
-                udp.Target = message.UdpPort is { } port && connection.RemoteAddress is { } address
+                // Unityが通知してきたポートへaim/shotを送る。ポート未通知(0含む)やアドレス不明(エミュレーター)なら送らない
+                udp.Target = message.UdpPort is { } port and > 0 && connection.RemoteAddress is { } address
                     ? new IPEndPoint(address, port)
                     : null;
             }
@@ -157,7 +157,7 @@ public sealed class SessionManager : IUnityMessageHandler
             return;
         }
 
-        Log.Info($"session {message.Sid} playing");
+        Log.Info($"session {message.Sid} playing (udp target={(udp.Target is { } t ? t.ToString() : "未設定、aim/shotは送信されません")})");
         // Unityはもう始まっているので、mantleの更新に失敗してもゲームは止めない(終了時にcompletedにする)
         try
         {
