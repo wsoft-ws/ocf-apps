@@ -5,7 +5,7 @@
 # 見つからず壊れるため、CIランナーと同じglibc系(bookworm-slim)を使う。
 #
 # ビルドコンテキストはリポジトリルート(pnpm workspace全体)。
-FROM node:24.22.1-bookworm-slim AS build
+FROM node:26.12.0-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable
 # `pnpm fetch`で温めたキャッシュのメタデータはレジストリURLに紐づく。ワークフロー側は
