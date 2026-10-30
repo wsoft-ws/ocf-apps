@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"sort"
 	"strconv"
 	"time"
 
@@ -41,6 +42,85 @@ func validReservationType(t string) bool {
 	}
 }
 
+// reservationSlotMinutes はスケジュール表の1枠の幅(mcc側のRESERVATION_MINUTESと同じ)。
+// 同じ枠を使う予約数が多重予約チェックの対象になる。
+const reservationSlotMinutes = 15
+
+// reservationCapacity はアトラクションごとに同一枠へ同時に入れられる予約数。
+// シューティングは筐体1台なので1、謎解きはテーブルが複数あるので5まで許容する。
+func reservationCapacity(t string) int {
+	switch t {
+	case "shooting":
+		return 1
+	case "mistery":
+		return 5
+	default:
+		return 1
+	}
+}
+
+var errReservationSlotFull = errors.New("reservation slot full")
+
+// checkReservationSlotCapacity は、typeの予約をvisitAtの枠(15分)に1件追加/移動しても
+// 容量を超えないか確認する。excludeIDは移動元の予約自身(更新時)を数え直しから除くため
+// (0を渡せば何も除外しない。新規作成時はidがまだ無いので常に0でよい)。
+//
+// 単純に「重なる予約の件数」を数えるのではなく、既存の予約+この予約を開始/終了の
+// 境界でスイープし、瞬間ごとの同時占有数の最大値(ピーク)を見る。例えば15分より
+// 短い間隔で予約が連続していると、互いには重ならない予約同士もまとめて「重なる」
+// と数えてしまい、実際には空きがあるのに満杯と誤判定するため。
+func checkReservationSlotCapacity(ctx context.Context, tx pgx.Tx, reservType string, visitAt time.Time, excludeID int64) error {
+	// typeごとにロックし、容量チェックと直後の書き込みの間に別リクエストが
+	// 同じ枠へ割り込む競合(枠の数え過ごし)を防ぐ。
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, reservType); err != nil {
+		return err
+	}
+
+	rows, err := tx.Query(ctx,
+		`SELECT visit_at FROM reserv
+		 WHERE type = $1 AND id != $2 AND status NOT IN ('canceled', 'error')
+		   AND visit_at > $3::timestamptz - make_interval(mins => $4)
+		   AND visit_at < $3::timestamptz + make_interval(mins => $4)`,
+		reservType, excludeID, visitAt, reservationSlotMinutes)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	duration := time.Duration(reservationSlotMinutes) * time.Minute
+	type boundary struct {
+		at    time.Time
+		delta int
+	}
+	bounds := []boundary{{visitAt, 1}, {visitAt.Add(duration), -1}}
+	for rows.Next() {
+		var at time.Time
+		if err := rows.Scan(&at); err != nil {
+			return err
+		}
+		bounds = append(bounds, boundary{at, 1}, boundary{at.Add(duration), -1})
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	sort.Slice(bounds, func(i, j int) bool {
+		if !bounds[i].at.Equal(bounds[j].at) {
+			return bounds[i].at.Before(bounds[j].at)
+		}
+		return bounds[i].delta < bounds[j].delta // 半開区間なので同時刻は終了(-1)を開始(+1)より先に処理する
+	})
+
+	occupancy := 0
+	for _, b := range bounds {
+		occupancy += b.delta
+		if occupancy > reservationCapacity(reservType) {
+			return errReservationSlotFull
+		}
+	}
+	return nil
+}
+
 func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		VisitAt time.Time `json:"visit_at"`
@@ -60,13 +140,34 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	row := s.db.QueryRow(r.Context(),
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	if err := checkReservationSlotCapacity(r.Context(), tx, in.Type, in.VisitAt, 0); err != nil {
+		if errors.Is(err, errReservationSlotFull) {
+			writeError(w, r, http.StatusConflict, "no room left in this slot")
+		} else {
+			writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
+		}
+		return
+	}
+
+	row := tx.QueryRow(r.Context(),
 		`INSERT INTO reserv (visit_at, issuer, type) VALUES ($1, $2, $3)
 		 RETURNING id, visit_at, created_at, issuer, status, type`,
 		in.VisitAt, in.Issuer, in.Type)
 
 	var out Reservation
 	if err := row.Scan(&out.ID, &out.VisitAt, &out.CreatedAt, &out.Issuer, &out.Status, &out.Type); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
 		return
 	}
@@ -196,8 +297,10 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 
-	var reservType string
-	err = tx.QueryRow(r.Context(), `SELECT type FROM reserv WHERE id = $1 FOR UPDATE`, id).Scan(&reservType)
+	var reservType, currentStatus string
+	var currentVisitAt time.Time
+	err = tx.QueryRow(r.Context(), `SELECT type, status, visit_at FROM reserv WHERE id = $1 FOR UPDATE`, id).
+		Scan(&reservType, &currentStatus, &currentVisitAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
@@ -209,6 +312,30 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	if (in.TableID != nil || in.CheckpointID != nil) && reservType != "mistery" {
 		writeError(w, r, http.StatusBadRequest, "table_id/checkpoint_id can only be set on a mistery reservation")
 		return
+	}
+
+	// 時間を移動した、またはキャンセル/エラーから復帰して改めてその枠を占有する
+	// 場合だけ容量を再チェックする(時間も状態もそのままの更新は既に数えられている
+	// ので対象外)。
+	finalVisitAt := currentVisitAt
+	if in.VisitAt != nil {
+		finalVisitAt = *in.VisitAt
+	}
+	finalStatus := currentStatus
+	if in.Status != nil {
+		finalStatus = *in.Status
+	}
+	wasCounted := currentStatus != "canceled" && currentStatus != "error"
+	willBeCounted := finalStatus != "canceled" && finalStatus != "error"
+	if willBeCounted && (in.VisitAt != nil || !wasCounted) {
+		if err := checkReservationSlotCapacity(r.Context(), tx, reservType, finalVisitAt, id); err != nil {
+			if errors.Is(err, errReservationSlotFull) {
+				writeError(w, r, http.StatusConflict, "no room left in this slot")
+			} else {
+				writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+			}
+			return
+		}
 	}
 
 	// ゲーム終了の区切りはstatus=doneへの更新で表現される。この時点でチーム全員の
