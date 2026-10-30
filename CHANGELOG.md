@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.0.18](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.17...v0.0.18) - 2026-10-30
+
+- fix(mcc): 採用通知QRのドメインをocf.wsoft.wsへ変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/195
+- chore(deps): update songmu/tagpr action to v1.21.4 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/197
+- remove: apps/shuttle-mockupを削除 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/198
+- feat(geofront): コレクションを14種にし、コンプリートでアイコン「コレクター」を解放する by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/188
+- feat(mcc): ユーザー詳細画面でコレクションをチェックボックスで確認・編集できるようにする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/199
+- ゲーム終了(status=done)時にミッションを判定してachievement_idsへ追記 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/200
+- sniperミッション(命中率90%+)を実装、shotsFired/shotsHitをmantleに転送 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/201
+- mcc: 予約詳細ページにその回のスコア/結果を表示 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/202
+- mantle: elementalミッション(エレメンタリオ5/5)を実装 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/203
+
 ## [v0.0.17](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.16...v0.0.17) - 2026-10-29
 
 - fix(shuttle): session_prepareのPodIDを文字列から数値に変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/179
