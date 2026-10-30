@@ -28,13 +28,15 @@ paths:
           application/json:
             schema:
               type: object
-              required: [visit_at, issuer]
+              required: [visit_at, issuer, type]
               properties:
                 visit_at:
                   type: string
                   format: date-time
                 issuer:
                   type: string
+                type:
+                  $ref: "#/components/schemas/ReservationType"
       responses:
         "201":
           description: 作成成功
@@ -60,7 +62,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ID"
     get:
-      summary: 予約詳細(予約者一覧を含む)
+      summary: 予約詳細(メンバー一覧を含む)
       responses:
         "200":
           description: OK
@@ -72,6 +74,9 @@ paths:
           $ref: "#/components/responses/NotFound"
     patch:
       summary: 予約更新
+      description: |
+        `table_id`/`checkpoint_id`はtypeがmisteryの予約でのみ意味を持つ
+        (reserv_mistery_teamをUPSERTする)。
       requestBody:
         required: true
         content:
@@ -84,8 +89,14 @@ paths:
                   format: date-time
                 issuer:
                   type: string
-                state:
-                  $ref: "#/components/schemas/ReservationState"
+                status:
+                  $ref: "#/components/schemas/ReservationStatus"
+                table_id:
+                  type: integer
+                  format: int64
+                checkpoint_id:
+                  type: integer
+                  format: int64
       responses:
         "200":
           description: 更新成功
@@ -98,7 +109,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     delete:
-      summary: 予約削除(予約者も連動削除)
+      summary: 予約削除(メンバーも連動削除)
       responses:
         "204":
           description: 削除成功
@@ -109,16 +120,10 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ID"
     post:
-      summary: 予約者を1件追加
-      description: チームは最大3名まで。
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                nickname:
-                  type: string
+      summary: メンバーの空き枠を1件追加
+      description: |
+        ユーザーの割り当ては必須ではない(予約登録後、ユーザーがセルフサービスで
+        割り当てる想定)。shooting型は最大3名まで。mistery型は人数上限なし。
       responses:
         "201":
           description: 追加成功
@@ -129,7 +134,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
-          description: 予約者が3名に達している
+          description: メンバーが3名に達している(shooting型のみ)
           content:
             application/json:
               schema:
@@ -139,10 +144,14 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ID"
     patch:
-      summary: 予約者の割り当て・ゲーム結果を更新
+      summary: メンバーの割り当て・ゲーム結果を更新
       description: |
         指定したフィールドだけを更新する(未指定のフィールドは変更しない)。
-        `user_id`/`pod_id`/`score`/`shots_fired`/`shots_hit`/`hits`のいずれか1つ以上が必要。
+        `user_id`/`pod_id`/`score`/`result`のいずれか1つ以上が必要。
+        `pod_id`/`score`/`result`はshooting型の予約のメンバーにのみ設定できる
+        (mistery型のメンバーに指定すると400)。
+        `result`にコレクションのデブリの種類名があれば、割り当て済みのユーザーの
+        コレクションに回収済みとして追加する。
       requestBody:
         required: true
         content:
@@ -159,14 +168,8 @@ paths:
                 score:
                   type: integer
                   format: int64
-                shots_fired:
-                  type: integer
-                  format: int32
-                shots_hit:
-                  type: integer
-                  format: int32
-                hits:
-                  $ref: "#/components/schemas/Hits"
+                result:
+                  $ref: "#/components/schemas/Result"
       responses:
         "200":
           description: 更新成功
@@ -177,7 +180,7 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: 予約者またはユーザーが見つからない
+          description: メンバーまたはユーザーが見つからない
           content:
             application/json:
               schema:
@@ -189,7 +192,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     delete:
-      summary: 予約者を1件削除
+      summary: メンバーを1件削除
       responses:
         "204":
           description: 削除成功
@@ -205,12 +208,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [nickname]
+              required: [name]
               properties:
-                nickname:
+                name:
                   type: string
-                high_score:
-                  $ref: "#/components/schemas/HighScore"
                 ranked:
                   type: boolean
                 warhead:
@@ -226,6 +227,8 @@ paths:
                 $ref: "#/components/schemas/User"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     get:
       summary: ユーザー一覧
       responses:
@@ -257,6 +260,7 @@ paths:
       description: |
         `high_score`を指定すると、当日(JST)のベストスコア(`daily_high_score`)も
         あわせて更新される(直接代入ではなくGREATESTで維持される点に注意)。
+        `icon`にコレクター(10)を指定できるのは、コレクションを全種そろえたユーザーだけ。
       requestBody:
         required: true
         content:
@@ -264,7 +268,7 @@ paths:
             schema:
               type: object
               properties:
-                nickname:
+                name:
                   type: string
                 high_score:
                   $ref: "#/components/schemas/HighScore"
@@ -283,6 +287,8 @@ paths:
                 $ref: "#/components/schemas/User"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -300,7 +306,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Ranking"
 
-  /api/users/{id}/acquaintances:
+  /api/users/{id}/friends:
     parameters:
       - $ref: "#/components/parameters/ID"
     post:
@@ -334,6 +340,13 @@ paths:
         キャンセル済みの予約は対象外。複数のチームに入っている場合、これから来る
         (または来場中の)チームのうち一番早いもの、なければ直近のものを返す。
         レスポンスの形は予約詳細と同じ。
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ReservationType"
+          description: 指定したアトラクションの予約のみに絞る。省略時はtype不問。
       responses:
         "200":
           description: OK
@@ -341,6 +354,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Reservation"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/users/{id}/collection:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      summary: ユーザーが回収したデブリ(コレクション)
+      description: |
+        ゲームの結果(reserv_memberの`result`)にデブリの種類名が入っていると回収済みになる。
+        種類名は antenna / battery / pod / supply / solar / xenon / suit / record /
+        bolt / tire / arm / wrench / ratchet / hammer の14種(この順がコレクションのNo.01〜14)。
+        回収した順(最初に回収した日時)に並ぶ。
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Collection"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -386,6 +419,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: 解放条件を満たしていない
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
 
   schemas:
     Error:
@@ -394,10 +433,14 @@ components:
         error:
           type: string
 
-    ReservationState:
+    ReservationStatus:
       type: string
-      enum: [ready, playing, completed, cancelled]
-      description: チームの進行状況。デフォルトはready。
+      enum: [accepted, playing, done, canceled, error]
+      description: チームの進行状況。デフォルトはaccepted。
+    ReservationType:
+      type: string
+      enum: [mistery, shooting]
+      description: どちらのアトラクションの予約か。1つの予約はどちらか一方のみに属する。
 
     HighScore:
       type: string
@@ -417,12 +460,31 @@ components:
       maximum: 10
       description: ランキングに表示するPodアイコンの種類。10(コレクター)はコレクションを全種そろえると選べる。
 
-    Hits:
+    Result:
       type: object
       additionalProperties:
         type: integer
         format: int64
       description: 何を何回撃ったか(デブリ・小惑星・コレクション等)をname→countで保持する。
+
+    Collection:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: デブリの種類数
+        found:
+          type: array
+          items:
+            type: object
+            properties:
+              debris:
+                type: string
+                description: デブリの種類名
+              found_at:
+                type: string
+                format: date-time
+                description: 最初に回収した日時
 
     Reservation:
       type: object
@@ -433,14 +495,26 @@ components:
         visit_at:
           type: string
           format: date-time
-        issued_at:
+        created_at:
           type: string
           format: date-time
         issuer:
           type: string
-        state:
-          $ref: "#/components/schemas/ReservationState"
-        attendees:
+        status:
+          $ref: "#/components/schemas/ReservationStatus"
+        type:
+          $ref: "#/components/schemas/ReservationType"
+        table_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: typeがmisteryの場合のみ値を持つ
+        checkpoint_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: typeがmisteryの場合のみ値を持つ
+        members:
           type: array
           items:
             $ref: "#/components/schemas/Attendee"
@@ -451,13 +525,9 @@ components:
         id:
           type: integer
           format: int64
-          description: reservation_id * 10 + チーム内連番(1〜3)
-        reservation_id:
+        reserv_id:
           type: integer
           format: int64
-        nickname:
-          type: string
-          nullable: true
         user_id:
           type: integer
           format: int64
@@ -466,21 +536,17 @@ components:
           type: integer
           format: int64
           nullable: true
-          description: クルーが使用する物理Podの識別番号
+          description: typeがshootingの場合のみ値を持つ。クルーが使用する物理Podの識別番号
         score:
           type: integer
           format: int64
-        shots_fired:
-          type: integer
-          format: int32
-        shots_hit:
-          type: integer
-          format: int32
-        hits:
-          allOf:
-            - $ref: "#/components/schemas/Hits"
           nullable: true
-          description: POST(作成直後)ではまだ結果がないためnull
+          description: typeがshootingの場合のみ値を持つ
+        result:
+          allOf:
+            - $ref: "#/components/schemas/Result"
+          nullable: true
+          description: typeがshootingの場合のみ値を持つ。まだ結果がない場合は空オブジェクト
         user:
           allOf:
             - $ref: "#/components/schemas/User"
@@ -493,20 +559,32 @@ components:
         id:
           type: integer
           format: int64
-        nickname:
+        name:
           type: string
-        high_score:
-          $ref: "#/components/schemas/HighScore"
-        ranked:
-          type: boolean
-          description: ランキングに掲載するか
-        warhead:
-          $ref: "#/components/schemas/Warhead"
         icon:
           $ref: "#/components/schemas/Icon"
         friend_code:
           type: string
           description: 知り合いとして追加してもらうための4文字のコード
+        ranked:
+          type: boolean
+          description: ランキングに掲載するか
+        warhead:
+          $ref: "#/components/schemas/Warhead"
+        high_score:
+          $ref: "#/components/schemas/HighScore"
+        achievement_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: クリアしたミッションのID
+        collectable_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: ゲットしたコレクタブルのID
 
     RankingEntry:
       type: object
@@ -517,7 +595,7 @@ components:
         id:
           type: integer
           format: int64
-        nickname:
+        name:
           type: string
         high_score:
           $ref: "#/components/schemas/HighScore"
@@ -557,7 +635,7 @@ components:
         id:
           type: integer
           format: int64
-        nickname:
+        name:
           type: string
         high_score:
           $ref: "#/components/schemas/HighScore"

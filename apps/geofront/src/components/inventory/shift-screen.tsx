@@ -8,7 +8,7 @@ import { DeptChip, Screen, ScreenBar } from "../screen";
 
 /** 謎解き冊子のQRから最初に開く本日の勤務予定(予約確認)。集合時間の10分前までは端末をひらけない */
 export function ShiftScreen() {
-  const teamState = useMyTeam();
+  const teamState = useMyTeam("mistery");
   const now = useNow();
   const team = teamState.status === "ready" ? teamState.team : null;
   const waiting = team !== null && isWaiting(team, now);

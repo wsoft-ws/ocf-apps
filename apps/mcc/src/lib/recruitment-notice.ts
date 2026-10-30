@@ -12,6 +12,11 @@ function formatDateTime(iso: string) {
   };
 }
 
+const RECRUIT_BASE_URL =
+  import.meta.env.VITE_SENTRY_ENVIRONMENT === "stg"
+    ? "https://ocf-stg.wsoft.ws"
+    : "https://ocf.wsoft.ws";
+
 export function recruitmentNoticeText(
   reservation: Reservation,
   attendee: Attendee,
@@ -19,7 +24,7 @@ export function recruitmentNoticeText(
   const teamID = padID(reservation.id, 4);
   const crewID = padID(attendee.id, 6);
   const visitAt = formatDateTime(reservation.visit_at);
-  const issuedAt = formatDateTime(reservation.issued_at);
+  const issuedAt = formatDateTime(reservation.created_at);
 
   return `{align:center}
 ^^^ORBITAL CLEANUP FORCE
@@ -55,7 +60,7 @@ OCF受付へ出勤してください。
 ^^POD ASSIGNMENT
 AUTHORIZED EQUIPMENT ACCESS
 
-{code:https://ocf.wsnet.jp/recruit?id=${attendee.id}; option:qrcode,6,M}
+{code:${RECRUIT_BASE_URL}/recruit?id=${attendee.id}; option:qrcode,6,M}
 
 ^^${crewID}
 _POD AUTHORIZATION ID_

@@ -28,18 +28,18 @@ public sealed class MantleClient(HttpClient http, Uri baseUrl)
             ?? throw new MantleException($"reservation {id}: empty response");
     }
 
-    /// <summary>予約の状態を更新する(ready|playing|completed|cancelled)</summary>
-    public async Task UpdateReservationStateAsync(long id, string state, CancellationToken ct = default)
+    /// <summary>予約の状態を更新する(accepted|playing|done|canceled|error)</summary>
+    public async Task UpdateReservationStateAsync(long id, string status, CancellationToken ct = default)
     {
-        using var res = await http.PatchAsJsonAsync(Url($"api/reservations/{id}"), new { state }, JsonOptions, ct);
+        using var res = await http.PatchAsJsonAsync(Url($"api/reservations/{id}"), new { status }, JsonOptions, ct);
         await EnsureSuccessAsync(res, ct);
     }
 
     /// <summary>予約者のゲーム結果(スコア等)を登録する</summary>
-    public async Task UpdateAttendeeResultAsync(long attendeeId, long score, int shotsFired, int shotsHit, IReadOnlyDictionary<string, long>? hits, CancellationToken ct = default)
+    public async Task UpdateAttendeeResultAsync(long attendeeId, long score, IReadOnlyDictionary<string, long>? result, CancellationToken ct = default)
     {
         using var res = await http.PatchAsJsonAsync(Url($"api/attendees/{attendeeId}"),
-            new { Score = score, ShotsFired = shotsFired, ShotsHit = shotsHit, Hits = hits }, JsonOptions, ct);
+            new { Score = score, Result = result }, JsonOptions, ct);
         await EnsureSuccessAsync(res, ct);
     }
 

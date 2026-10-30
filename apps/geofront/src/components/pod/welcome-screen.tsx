@@ -7,7 +7,7 @@ import { DeptChip, Screen, ScreenBar } from "../screen";
 
 /** 採用通知(予約確認)。求人票のQRから最初に開く。集合時間の10分前までは受付前の表示にする */
 export function WelcomeScreen() {
-  const teamState = useMyTeam();
+  const teamState = useMyTeam("shooting");
   const now = useNow();
   const team = teamState.status === "ready" ? teamState.team : null;
   const waiting = team !== null && isWaiting(team, now);

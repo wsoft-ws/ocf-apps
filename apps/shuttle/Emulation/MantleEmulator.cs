@@ -58,26 +58,26 @@ public sealed partial class MantleEmulator() : DelegatingHandler(new HttpClientH
         if (!match.Success) return (HttpStatusCode.NotFound, """{"error":"not found (emulator)"}""");
         var id = long.Parse(match.Groups[1].Value);
 
-        if (method == HttpMethod.Get) return (HttpStatusCode.OK, JsonSerializer.Serialize(Reservation(id, "ready"), Json));
+        if (method == HttpMethod.Get) return (HttpStatusCode.OK, JsonSerializer.Serialize(Reservation(id, "accepted"), Json));
         if (method == HttpMethod.Patch)
         {
-            var state = JsonDocument.Parse(body).RootElement.TryGetProperty("state", out var s) ? s.GetString() : null;
-            return (HttpStatusCode.OK, JsonSerializer.Serialize(new { id, state }, Json));
+            var status = JsonDocument.Parse(body).RootElement.TryGetProperty("status", out var s) ? s.GetString() : null;
+            return (HttpStatusCode.OK, JsonSerializer.Serialize(new { id, status }, Json));
         }
         return (HttpStatusCode.MethodNotAllowed, """{"error":"method not allowed (emulator)"}""");
     }
 
     // mantleのGET /api/reservations/{id}と同じ形(shuttleが使う項目のみ)
-    object Reservation(long id, string state) => new
+    object Reservation(long id, string status) => new
     {
         id,
-        state,
-        attendees = Pods.Select((pod, i) => new
+        status,
+        members = Pods.Select((pod, i) => new
         {
             id = id * 10 + i + 1,
-            reservation_id = id,
+            reserv_id = id,
             pod_id = pod.PodId,
-            user = pod.Warhead is { } warhead ? new { id = 1000 + i, nickname = $"emulated{i + 1}", warhead } : null,
+            user = pod.Warhead is { } warhead ? new { id = 1000 + i, name = $"emulated{i + 1}", warhead } : null,
         }),
     };
 

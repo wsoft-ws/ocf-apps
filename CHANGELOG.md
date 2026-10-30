@@ -1,5 +1,22 @@
 # Changelog
 
+## [v0.0.17](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.16...v0.0.17) - 2026-10-29
+
+- fix(shuttle): session_prepareのPodIDを文字列から数値に変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/179
+- feat(shuttle): UDPポートをTCP経由でネゴシエーションする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/181
+- fix(shuttle): 仮想デバイスの操作画面がクリックでフォーカスを奪わないようにする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/182
+- fix(shuttle): session_ready受信時にUDP送信先の設定結果をログに残す by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/183
+- feat(shuttle): クラシックコントローラー接続中は常にvalidなスティック照準にする by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/184
+- feat(shuttle): Homeボタンでボタン入力モードに切り替え、十字キーで照準操作 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/185
+- feat(shuttle): IRの出入りとジャイロで回った角度から、左右の画面への移動を判定する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/186
+- chore(deps): update dependency baseline-browser-mapping to v2.11.31 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/187
+- DBスキーマをmistery/shootingの2アトラクション対応に全面刷新 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/189
+- chore(deps): update tanstack-router monorepo by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/190
+- fix(ci): node:26でcorepackが同梱されなくなった問題に対応 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/191
+- docs(mantle): GET /api/users/{id}/reservationのtypeパラメータを追記 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/192
+- fix(shuttle): PodID未割当でsession_prepareを送らず即失敗させる by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/193
+- feat(mcc): mistery予約対応とtype別UIのてこ直し by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/194
+
 ## [v0.0.16](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.15...v0.0.16) - 2026-10-29
 
 - feat(shuttle): 3画面のどれを狙っているかをジャイロの向きで判定する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/161

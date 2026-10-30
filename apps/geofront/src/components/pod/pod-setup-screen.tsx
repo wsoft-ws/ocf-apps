@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { POD_ICONS, isPodIconUnlocked, podIconAt, podIconIndex, type PodIconId } from "../../data/pod-icons";
 import { usePodSettings, type WarheadId } from "../../data/pod-settings";
-import { isCollectionComplete, useCollection } from "../../lib/collection";
+import { isCollectionComplete, reloadCollection, useCollection } from "../../lib/collection";
 import { ensureUser, rememberUser, updateNickname, updatePodSettings } from "../../lib/current-user";
 import { formatClock, formatCountdown, isWaiting, useMyTeam, useNow } from "../../lib/team";
 import { AppTabs, AppWindow } from "../app-window";
@@ -34,7 +34,7 @@ export function PodSetupScreen() {
   const { icon: requestedIcon } = routeApi.useSearch();
   const navigate = useNavigate();
   const [pickerOpen, setPickerOpen] = useState(requestedIcon !== undefined);
-  const teamState = useMyTeam();
+  const teamState = useMyTeam("shooting");
   const now = useNow();
   const team = teamState.status === "ready" ? teamState.team : null;
   // 受付(集合時間の10分前)まではPodが割り当てられていない
@@ -45,9 +45,9 @@ export function PodSetupScreen() {
   const applyUser = useCallback(
     (user: Awaited<ReturnType<typeof ensureUser>>) => {
       setUserId(user.id);
-      setSavedNickname(user.nickname);
+      setSavedNickname(user.name);
       update({
-        name: user.nickname,
+        name: user.name,
         ...(user.ranked !== undefined && { ranked: user.ranked }),
         ...(user.warhead !== undefined && { warhead: WARHEADS[user.warhead]?.id ?? "heavy" }),
         ...(user.icon !== undefined && { icon: podIconAt(user.icon) }),
@@ -102,8 +102,8 @@ export function PodSetupScreen() {
         const user = await updateNickname(userId, trimmed);
         if (request !== nicknameRequest.current) return;
         rememberUser(user);
-        setSavedNickname(user.nickname);
-        update({ name: user.nickname });
+        setSavedNickname(user.name);
+        update({ name: user.name });
       } catch {
         if (request === nicknameRequest.current) setNicknameError(true);
       }
@@ -282,6 +282,11 @@ function IconPicker({
 
   useEffect(() => {
     sheetRef.current?.focus();
+  }, []);
+
+  // 解放状況はプレイで変わるので、開くたびにmantleから読み直す(端末に保存したユーザーは古いことがある)
+  useEffect(() => {
+    reloadCollection();
   }, []);
 
   return (

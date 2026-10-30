@@ -1,6 +1,6 @@
 # mantle
 
-OCF(アトラクション)の予約を管理する Go 製 REST API サーバー。外部 PostgreSQL に予約(`reservations`)、予約者(`attendees`)、ユーザー(`users`)を保存する。
+OCF(アトラクション)の予約を管理する Go 製 REST API サーバー。外部 PostgreSQL に予約(`reserv`)、予約メンバー(`reserv_member`)、ユーザー(`users`)を保存する。予約は`mistery`(謎解き)・`shooting`(シューティング)のいずれか一方のtypeに属する。
 
 外部に公開しない内部APIで、[apps/mcc](../mcc)のnginxが`/api`配下をこのサービスにreverse proxyする。
 
@@ -26,6 +26,8 @@ TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=
 
 ## API
 
-エンドポイント一覧・リクエスト/レスポンスの形は [`openapi.yaml`](./openapi.yaml) を参照([Swagger Editor](https://editor.swagger.io/)に貼ると見やすい)。`routes()`(`reservations.go`)と内容がずれていないか、ハンドラを変更したときはあわせて更新すること。
+エンドポイント一覧・リクエスト/レスポンスの形は [`openapi.yaml`](./openapi.yaml) を参照([Swagger Editor](https://editor.swagger.io/)に貼ると見やすい)。`routes()`(`common.go`)と内容がずれていないか、ハンドラを変更したときはあわせて更新すること。
 
-ユーザーは複数のチーム(予約)のクルーに割り当てられるが、同じチーム内で同じユーザーを複数のクルーに割り当てることはできない(`attendees (reservation_id, user_id)` のユニーク制約)。
+ユーザーは複数のチーム(予約)のクルーに割り当てられるが、同じチーム内で同じユーザーを複数のクルーに割り当てることはできない(`reserv_member (reserv_id, user_id)` のユニーク制約)。shooting型は1チーム最大3名(アプリ層でチェック)、mistery型は人数上限なし。
+
+同じユーザーがmistery/shooting両方の予約に同時に入っている場合、`GET /api/users/{id}/reservation`は`type`クエリパラメータ(`mistery`/`shooting`)で絞り込める。省略すると、来場予定が最も早い(または最も直近に来場した)予約をtype不問で返す。

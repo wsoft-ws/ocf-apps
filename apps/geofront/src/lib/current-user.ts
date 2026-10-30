@@ -5,7 +5,7 @@ const REGISTRATION_LOCK_TTL_MS = 30_000;
 
 export type CurrentUser = {
   id: number;
-  nickname: string;
+  name: string;
   ranked?: boolean;
   warhead?: number;
   icon?: number;
@@ -25,7 +25,14 @@ function randomNickname(): string {
 function getStoredUser(): CurrentUser | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as CurrentUser) : null;
+    if (!raw) return null;
+    // 旧スキーマ時代にlocalStorageへ保存された値には`nickname`しかなく、
+    // `name`を素通しで使うとPod設定の名前欄が空(undefined)になってしまう。
+    const stored = JSON.parse(raw) as CurrentUser & { nickname?: string };
+    if (stored.name === undefined && typeof stored.nickname === "string") {
+      stored.name = stored.nickname;
+    }
+    return stored;
   } catch {
     return null;
   }
@@ -105,7 +112,7 @@ async function createUser(): Promise<CurrentUser> {
   const res = await fetch("/api/users", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nickname: randomNickname() }),
+    body: JSON.stringify({ name: randomNickname() }),
   });
   if (!res.ok) throw new Error("failed to register user");
   const user = (await res.json()) as CurrentUser;
@@ -159,11 +166,11 @@ export async function fetchUser(id: number): Promise<CurrentUser> {
   return (await res.json()) as CurrentUser;
 }
 
-export async function updateNickname(id: number, nickname: string): Promise<CurrentUser> {
+export async function updateNickname(id: number, name: string): Promise<CurrentUser> {
   const res = await fetch(`/api/users/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nickname }),
+    body: JSON.stringify({ name }),
   });
   if (!res.ok) throw new Error("failed to update nickname");
   return (await res.json()) as CurrentUser;
@@ -190,7 +197,7 @@ export async function updatePodSettings(
 export type RankingEntry = {
   rank: number;
   id: number;
-  nickname: string;
+  name: string;
   high_score: string;
   icon?: number;
   /** friendsでのみ付く。自分と同じチームのクルーならtrue */
@@ -220,7 +227,7 @@ export class SelfAcquaintanceError extends Error {}
 
 /** 相手の知り合いコードを指定して知り合いを追加する。見つからなければAcquaintanceNotFoundError、自分のコードならSelfAcquaintanceErrorを投げる */
 export async function addAcquaintance(id: number, code: string): Promise<void> {
-  const res = await fetch(`/api/users/${id}/acquaintances`, {
+  const res = await fetch(`/api/users/${id}/friends`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code }),
@@ -233,14 +240,19 @@ export async function addAcquaintance(id: number, code: string): Promise<void> {
 export type Reservation = {
   id: number;
   visit_at: string;
-  issued_at: string;
-  state: string;
-  attendees?: { id: number }[];
+  created_at: string;
+  status: string;
+  type: string;
+  members?: { id: number }[];
 };
 
-/** 自分がクルーとして入っているチーム(予約)。どのチームにも入っていなければnull */
-export async function fetchMyReservation(userId: number): Promise<Reservation | null> {
-  const res = await fetch(`/api/users/${userId}/reservation`);
+/**
+ * 自分がクルーとして入っている、指定したアトラクション(mistery/shooting)のチーム
+ * (予約)。どのチームにも入っていなければnull。typeを指定しないと、両方のアトラクション
+ * の予約に同時に入っている場合に呼び出し元が期待しない方が返ることがある。
+ */
+export async function fetchMyReservation(userId: number, type: "mistery" | "shooting"): Promise<Reservation | null> {
+  const res = await fetch(`/api/users/${userId}/reservation?type=${type}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error("failed to fetch reservation");
   return (await res.json()) as Reservation;
@@ -248,7 +260,7 @@ export async function fetchMyReservation(userId: number): Promise<Reservation | 
 
 export type FriendCodeOwner = {
   id: number;
-  nickname: string;
+  name: string;
   high_score: string;
   icon: number;
   friend_code: string;
@@ -262,4 +274,18 @@ export async function lookupFriendCode(code: string): Promise<FriendCodeOwner> {
   if (res.status === 404) throw new AcquaintanceNotFoundError("user not found");
   if (!res.ok) throw new Error("failed to look up friend code");
   return (await res.json()) as FriendCodeOwner;
+}
+
+export type CollectionRecord = {
+  /** デブリの種類数 */
+  total: number;
+  /** 回収したデブリ(種類名と、最初に回収した日時)。回収した順 */
+  found: { debris: string; found_at: string }[];
+};
+
+/** 自分が回収したデブリ(コレクション)をmantleから取得する */
+export async function fetchCollection(userId: number): Promise<CollectionRecord> {
+  const res = await fetch(`/api/users/${userId}/collection`);
+  if (!res.ok) throw new Error("failed to fetch collection");
+  return (await res.json()) as CollectionRecord;
 }

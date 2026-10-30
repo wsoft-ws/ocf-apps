@@ -12,8 +12,11 @@ import {
   useUpdateReservation,
 } from "@/api/hooks";
 import {
-  RESERVATION_STATES,
-  RESERVATION_STATE_LABELS,
+  RESERVATION_CODE_PREFIX,
+  RESERVATION_MEMBER_LABEL,
+  RESERVATION_STATUS_LABELS,
+  RESERVATION_STATUSES,
+  RESERVATION_TYPE_LABELS,
   type Reservation,
 } from "@/api/types";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
@@ -59,6 +62,8 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
     toLocalInputValue(reservation.visit_at),
   );
   const [issuer, setIssuer] = useState(reservation.issuer);
+  const [tableId, setTableId] = useState(reservation.table_id?.toString() ?? "");
+  const [checkpointId, setCheckpointId] = useState(reservation.checkpoint_id?.toString() ?? "");
 
   const updateMutation = useUpdateReservation(reservationId);
   const deleteMutation = useDeleteReservation();
@@ -68,26 +73,31 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
   const assignPodMutation = useAssignAttendeePod(reservationId);
   const issueRecruitmentNoticeMutation = useIssueRecruitmentNotice();
 
+  const isShooting = reservation.type === "shooting";
+  const isMistery = reservation.type === "mistery";
+  const memberLabel = RESERVATION_MEMBER_LABEL[reservation.type];
+  const codePrefix = RESERVATION_CODE_PREFIX[reservation.type];
+
   return (
     <div className="max-w-2xl space-y-8">
       <div className="max-w-md space-y-4">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="text-xl font-semibold">MISSION#{reservationId}</h1>
+          <h1 className="text-xl font-semibold">{codePrefix}#{reservationId}</h1>
           <select
             className="h-9 rounded-md border bg-background px-3 text-sm"
-            value={reservation.state}
+            value={reservation.status}
             disabled={updateMutation.isPending}
-            onChange={(e) => updateMutation.mutate({ state: e.target.value })}
+            onChange={(e) => updateMutation.mutate({ status: e.target.value })}
           >
-            {RESERVATION_STATES.map((state) => (
-              <option key={state} value={state}>
-                {RESERVATION_STATE_LABELS[state]}
+            {RESERVATION_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {RESERVATION_STATUS_LABELS[status]}
               </option>
             ))}
           </select>
         </div>
         <p className="text-sm text-muted-foreground">
-          作成日時: {formatDateTime(reservation.issued_at)}
+          {RESERVATION_TYPE_LABELS[reservation.type]} ・ 作成日時: {formatDateTime(reservation.created_at)}
         </p>
 
         <form
@@ -97,6 +107,10 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
             updateMutation.mutate({
               visit_at: new Date(visitAt).toISOString(),
               issuer,
+              ...(isMistery && {
+                table_id: tableId === "" ? undefined : Number(tableId),
+                checkpoint_id: checkpointId === "" ? undefined : Number(checkpointId),
+              }),
             });
           }}
         >
@@ -120,6 +134,30 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
               onChange={(e) => setIssuer(e.target.value)}
             />
           </Field>
+          {isMistery && (
+            <>
+              <Field>
+                <FieldLabel htmlFor="table-id">テーブル番号</FieldLabel>
+                <Input
+                  id="table-id"
+                  type="number"
+                  placeholder="未設定"
+                  value={tableId}
+                  onChange={(e) => setTableId(e.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="checkpoint-id">チェックポイント</FieldLabel>
+                <Input
+                  id="checkpoint-id"
+                  type="number"
+                  placeholder="未設定"
+                  value={checkpointId}
+                  onChange={(e) => setCheckpointId(e.target.value)}
+                />
+              </Field>
+            </>
+          )}
           <div className="flex gap-2">
             <Button type="submit" disabled={updateMutation.isPending}>
               更新
@@ -128,7 +166,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
               triggerLabel="予約を削除"
               triggerVariant="destructive"
               title="この予約を削除しますか?"
-              description="クルーの情報も合わせて削除されます。この操作は取り消せません。"
+              description={`${memberLabel}の情報も合わせて削除されます。この操作は取り消せません。`}
               actionLabel="削除する"
               pending={deleteMutation.isPending}
               onConfirm={() =>
@@ -143,7 +181,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
 
       <div className="space-y-4">
         <h2 className="text-lg font-semibold">
-          クルー ({reservation.attendees?.length ?? 0}名)
+          {memberLabel} ({reservation.members?.length ?? 0}名)
         </h2>
 
         <div className="rounded-xl border bg-background shadow-sm">
@@ -152,20 +190,20 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
               <TableRow>
                 <TableHead>ID</TableHead>
                 <TableHead>ユーザー</TableHead>
-                <TableHead>Pod</TableHead>
+                {isShooting && <TableHead>Pod</TableHead>}
                 <TableHead className="w-0" />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {reservation.attendees?.length ? (
-                reservation.attendees.map((a) => (
+              {reservation.members?.length ? (
+                reservation.members.map((a) => (
                   <TableRow key={a.id}>
                     <TableCell>{a.id}</TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
                         {a.user && (
                           <span>
-                            {a.user.nickname} (#{a.user.id}, {a.user.high_score})
+                            {a.user.name} (#{a.user.id}, {a.user.high_score})
                           </span>
                         )}
                         <AssignUserForm
@@ -177,36 +215,40 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                         />
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col items-start gap-1">
-                        {a.pod_id != null && <span>#{a.pod_id}</span>}
-                        <AssignPodForm
-                          assigned={a.pod_id != null}
-                          pending={assignPodMutation.isPending}
-                          onAssign={(podId) =>
-                            assignPodMutation.mutate({ attendeeId: a.id, podId })
-                          }
-                        />
-                      </div>
-                    </TableCell>
+                    {isShooting && (
+                      <TableCell>
+                        <div className="flex flex-col items-start gap-1">
+                          {a.pod_id != null && <span>#{a.pod_id}</span>}
+                          <AssignPodForm
+                            assigned={a.pod_id != null}
+                            pending={assignPodMutation.isPending}
+                            onAssign={(podId) =>
+                              assignPodMutation.mutate({ attendeeId: a.id, podId })
+                            }
+                          />
+                        </div>
+                      </TableCell>
+                    )}
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          disabled={issueRecruitmentNoticeMutation.isPending}
-                          onClick={() =>
-                            issueRecruitmentNoticeMutation.mutate({
-                              reservation,
-                              attendee: a,
-                            })
-                          }
-                        >
-                          採用通知発行
-                        </Button>
+                        {isShooting && (
+                          <Button
+                            variant="outline"
+                            disabled={issueRecruitmentNoticeMutation.isPending}
+                            onClick={() =>
+                              issueRecruitmentNoticeMutation.mutate({
+                                reservation,
+                                attendee: a,
+                              })
+                            }
+                          >
+                            採用通知発行
+                          </Button>
+                        )}
                         <ConfirmActionButton
                           triggerLabel="削除"
                           triggerVariant="outline"
-                          title="このクルーを削除しますか?"
+                          title={`この${memberLabel}を削除しますか?`}
                           description="この操作は取り消せません。"
                           actionLabel="削除する"
                           pending={deleteAttendeeMutation.isPending}
@@ -218,8 +260,8 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-muted-foreground">
-                    クルーはまだいません。
+                  <TableCell colSpan={isShooting ? 4 : 3} className="text-muted-foreground">
+                    {memberLabel}はまだいません。
                   </TableCell>
                 </TableRow>
               )}
@@ -230,11 +272,12 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
         <Button
           variant="outline"
           disabled={
-            addAttendeeMutation.isPending || (reservation.attendees?.length ?? 0) >= 3
+            addAttendeeMutation.isPending ||
+            (isShooting && (reservation.members?.length ?? 0) >= 3)
           }
           onClick={() => addAttendeeMutation.mutate()}
         >
-          クルーを追加
+          {memberLabel}を追加
         </Button>
       </div>
     </div>

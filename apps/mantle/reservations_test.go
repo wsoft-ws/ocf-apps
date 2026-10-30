@@ -30,7 +30,7 @@ func testServer(t *testing.T) *server {
 	}
 	t.Cleanup(db.Close)
 
-	if _, err := db.Exec(ctx, `TRUNCATE reservations, attendees, users RESTART IDENTITY CASCADE`); err != nil {
+	if _, err := db.Exec(ctx, `TRUNCATE reserv, reserv_member, reserv_mistery_team, reserv_shooting_member, user_friends, user_shooting, users, collected_debris RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatalf("reset schema: %v", err)
 	}
 
@@ -67,6 +67,7 @@ func TestReservationCRUD(t *testing.T) {
 	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
 		"visit_at": visitAt,
 		"issuer":   "staff-a",
+		"type":     "shooting",
 	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: expected 201, got %d: %s", rec.Code, rec.Body.String())
@@ -75,7 +76,7 @@ func TestReservationCRUD(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode create response: %v", err)
 	}
-	if created.Issuer != "staff-a" || !created.VisitAt.Equal(visitAt) {
+	if created.Issuer != "staff-a" || !created.VisitAt.Equal(visitAt) || created.Type != "shooting" {
 		t.Fatalf("unexpected created reservation: %+v", created)
 	}
 
@@ -112,30 +113,30 @@ func TestReservationCRUD(t *testing.T) {
 	if updated.Issuer != "staff-b" || !updated.VisitAt.Equal(visitAt) {
 		t.Fatalf("unexpected updated reservation: %+v", updated)
 	}
-	if updated.State != "ready" {
-		t.Fatalf("expected default state ready, got %q", updated.State)
+	if updated.Status != "accepted" {
+		t.Fatalf("expected default status accepted, got %q", updated.Status)
 	}
 
-	// Update state
+	// Update status
 	rec = doJSON(t, mux, http.MethodPatch, "/api/reservations/1", map[string]any{
-		"state": "playing",
+		"status": "playing",
 	})
 	if rec.Code != http.StatusOK {
-		t.Fatalf("update state: expected 200, got %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("update status: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
-		t.Fatalf("decode update state response: %v", err)
+		t.Fatalf("decode update status response: %v", err)
 	}
-	if updated.State != "playing" {
-		t.Fatalf("expected state playing, got %q", updated.State)
+	if updated.Status != "playing" {
+		t.Fatalf("expected status playing, got %q", updated.Status)
 	}
 
-	// Update state with invalid value
+	// Update status with invalid value
 	rec = doJSON(t, mux, http.MethodPatch, "/api/reservations/1", map[string]any{
-		"state": "bogus",
+		"status": "bogus",
 	})
 	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("update invalid state: expected 400, got %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("update invalid status: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// Add attendee
@@ -143,11 +144,11 @@ func TestReservationCRUD(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("add attendee: expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
-	var attendee Attendee
+	var attendee Member
 	if err := json.Unmarshal(rec.Body.Bytes(), &attendee); err != nil {
 		t.Fatalf("decode attendee response: %v", err)
 	}
-	if attendee.ReservationID != 1 {
+	if attendee.ReservID != 1 {
 		t.Fatalf("unexpected attendee: %+v", attendee)
 	}
 
@@ -157,8 +158,8 @@ func TestReservationCRUD(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &withAttendee); err != nil {
 		t.Fatalf("decode get response: %v", err)
 	}
-	if len(withAttendee.Attendees) != 1 {
-		t.Fatalf("expected 1 attendee, got %d", len(withAttendee.Attendees))
+	if len(withAttendee.Members) != 1 {
+		t.Fatalf("expected 1 attendee, got %d", len(withAttendee.Members))
 	}
 
 	// Assign pod
@@ -168,7 +169,7 @@ func TestReservationCRUD(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("assign pod: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	var withPod Attendee
+	var withPod Member
 	if err := json.Unmarshal(rec.Body.Bytes(), &withPod); err != nil {
 		t.Fatalf("decode assign pod response: %v", err)
 	}
@@ -178,19 +179,17 @@ func TestReservationCRUD(t *testing.T) {
 
 	// Record game result
 	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", attendee.ID), map[string]any{
-		"score":       12500,
-		"shots_fired": 120,
-		"shots_hit":   97,
-		"hits":        map[string]int64{"debris": 85, "asteroid": 12},
+		"score":  12500,
+		"result": map[string]int64{"debris": 85, "asteroid": 12},
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("record result: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	var withResult Attendee
+	var withResult Member
 	if err := json.Unmarshal(rec.Body.Bytes(), &withResult); err != nil {
 		t.Fatalf("decode record result response: %v", err)
 	}
-	if withResult.Score != 12500 || withResult.ShotsFired != 120 || withResult.ShotsHit != 97 || withResult.Hits["debris"] != 85 || withResult.Hits["asteroid"] != 12 {
+	if withResult.Score == nil || *withResult.Score != 12500 || withResult.Result == nil || (*withResult.Result)["debris"] != 85 || (*withResult.Result)["asteroid"] != 12 {
 		t.Fatalf("unexpected attendee after recording result: %+v", withResult)
 	}
 	// pod_id set earlier must survive an update that doesn't touch it
@@ -214,5 +213,83 @@ func TestReservationCRUD(t *testing.T) {
 	rec = doJSON(t, mux, http.MethodGet, "/api/reservations/1", nil)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("get after delete: expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// mistery型は人数上限がなく(shootingの3名制限が適用されない)、Pod/スコアの
+// 概念を持たない代わりにtable_id/checkpoint_idを持つ。
+func TestMisteryReservation(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC),
+		"issuer":   "staff-a",
+		"type":     "mistery",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var created Reservation
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+
+	// 4人以上追加できる(shootingの3名制限が掛からない)
+	for i := 0; i < 4; i++ {
+		rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/reservations/%d/attendees", created.ID), nil)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("add attendee %d: expected 201, got %d: %s", i, rec.Code, rec.Body.String())
+		}
+	}
+
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/reservations/%d", created.ID), nil)
+	var got Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode get response: %v", err)
+	}
+	if len(got.Members) != 4 {
+		t.Fatalf("expected 4 members for a mistery reservation, got %d", len(got.Members))
+	}
+	// mistery型メンバーはshooting専用フィールド(score/result)を持たない
+	if got.Members[0].Score != nil || got.Members[0].Result != nil {
+		t.Fatalf("expected a mistery member to have no score/result, got %+v", got.Members[0])
+	}
+
+	// table_id/checkpoint_idの更新
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", created.ID), map[string]any{
+		"table_id":      3,
+		"checkpoint_id": 1,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update mistery team: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var updated Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("decode update response: %v", err)
+	}
+	if updated.TableID == nil || *updated.TableID != 3 || updated.CheckpointID == nil || *updated.CheckpointID != 1 {
+		t.Fatalf("unexpected mistery team fields: %+v", updated)
+	}
+
+	// pod_id/scoreのようなshooting専用フィールドは更新できない(400)
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", got.Members[0].ID), map[string]any{
+		"pod_id": 1,
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("assign pod to mistery member: expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 逆に、shooting型の予約にtable_id/checkpoint_idは設定できない(400)
+	rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC),
+		"issuer":   "staff-a",
+		"type":     "shooting",
+	})
+	var shooting Reservation
+	_ = json.Unmarshal(rec.Body.Bytes(), &shooting)
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", shooting.ID), map[string]any{
+		"table_id": 1,
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("set table_id on shooting reservation: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 }

@@ -1,0 +1,206 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+type Member struct {
+	ID       int64             `json:"id"`
+	ReservID int64             `json:"reserv_id"`
+	UserID   *int64            `json:"user_id,omitempty"`
+	PodID    *int64            `json:"pod_id,omitempty"`
+	Score    *int64            `json:"score,omitempty"`
+	// Result はポインタにして「mistery型メンバー(shooting専用情報を持たない)→nilで
+	// omitempty」と「shooting型メンバーでまだ結果がない→空マップ'{}'」を区別する
+	// (map自体はomitemptyだと空マップも省略されてしまい、仕様上区別できない)。
+	Result *map[string]int64 `json:"result,omitempty"`
+	User   *User             `json:"user,omitempty"`
+}
+
+func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
+	reservID, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	// FOR UPDATEでreserv行をロックし、同じ予約への同時addAttendeeを直列化する
+	// (ロックしないとCOUNTチェックがTOCTOUになり、shootingの3名制限を超えて
+	// 追加できてしまう)。
+	var reservType string
+	err = tx.QueryRow(r.Context(), `SELECT type FROM reserv WHERE id = $1 FOR UPDATE`, reservID).Scan(&reservType)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, r, http.StatusNotFound, "reservation not found")
+		return
+	} else if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+		return
+	}
+
+	// shootingのみチーム最大3名。misteryは上限なし。
+	if reservType == "shooting" {
+		var count int
+		if err := tx.QueryRow(r.Context(), `SELECT count(*) FROM reserv_member WHERE reserv_id = $1`, reservID).Scan(&count); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+			return
+		}
+		if count >= 3 {
+			writeError(w, r, http.StatusUnprocessableEntity, "attendee limit reached")
+			return
+		}
+	}
+
+	var m Member
+	if err := tx.QueryRow(r.Context(),
+		`INSERT INTO reserv_member (reserv_id) VALUES ($1) RETURNING id, reserv_id, user_id`,
+		reservID).Scan(&m.ID, &m.ReservID, &m.UserID); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+		return
+	}
+
+	if reservType == "shooting" {
+		if _, err := tx.Exec(r.Context(),
+			`INSERT INTO reserv_shooting_member (reserv_member_id, reserv_id) VALUES ($1, $2)`,
+			m.ID, reservID); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+			return
+		}
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, m)
+}
+
+func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var in struct {
+		UserID *int64           `json:"user_id"`
+		PodID  *int64           `json:"pod_id"`
+		Score  *int64           `json:"score"`
+		Result map[string]int64 `json:"result"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, r, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if in.UserID == nil && in.PodID == nil && in.Score == nil && in.Result == nil {
+		writeError(w, r, http.StatusBadRequest, "no fields to update")
+		return
+	}
+
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	var m Member
+	err = tx.QueryRow(r.Context(),
+		`UPDATE reserv_member SET user_id = COALESCE($1, user_id)
+		 WHERE id = $2
+		 RETURNING id, reserv_id, user_id`,
+		in.UserID, id).Scan(&m.ID, &m.ReservID, &m.UserID)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" { // foreign_key_violation
+		writeError(w, r, http.StatusNotFound, "user not found")
+		return
+	} else if isUniqueViolation(err, "reserv_member_reserv_id_user_id_key") {
+		writeError(w, r, http.StatusConflict, "user is already assigned to this team")
+		return
+	} else if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, r, http.StatusNotFound, "attendee not found")
+		return
+	} else if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
+		return
+	}
+
+	if in.PodID != nil || in.Score != nil || in.Result != nil {
+		// in.Resultがnilのままpgxに渡すとjson null(SQL NULLではない)としてCOALESCEに
+		// 渡り、既存の値を消してしまうため、nilのときはSQL NULLになる素のnilを渡す。
+		var resultArg any
+		if in.Result != nil {
+			resultArg = in.Result
+		}
+
+		err = tx.QueryRow(r.Context(),
+			`UPDATE reserv_shooting_member SET
+			   pod_id = COALESCE($1, pod_id),
+			   score = COALESCE($2, score),
+			   result = COALESCE($3, result)
+			 WHERE reserv_member_id = $4
+			 RETURNING pod_id, score, result`,
+			in.PodID, in.Score, resultArg, id).Scan(&m.PodID, &m.Score, &m.Result)
+		if isUniqueViolation(err, "reserv_shooting_member_reserv_id_pod_id_key") {
+			writeError(w, r, http.StatusConflict, "pod is already assigned to this team")
+			return
+		} else if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, r, http.StatusBadRequest, "this attendee does not belong to a shooting reservation")
+			return
+		} else if err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
+			return
+		}
+	}
+
+	// resultにコレクションのデブリがあれば、そのユーザーの回収済みにする
+	if in.Result != nil && m.UserID != nil {
+		if err := recordDebris(r.Context(), tx, *m.UserID, in.Result); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to record collection")
+			return
+		}
+	}
+
+	if in.UserID != nil {
+		if err := addTeamFriends(r.Context(), tx, m.ReservID, *in.UserID); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update friends")
+			return
+		}
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, m)
+}
+
+func (s *server) deleteAttendee(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+
+	tag, err := s.db.Exec(r.Context(), `DELETE FROM reserv_member WHERE id = $1`, id)
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to delete attendee")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, r, http.StatusNotFound, "attendee not found")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -95,7 +95,7 @@ public sealed class SessionManager : IUnityMessageHandler
         try
         {
             var reservation = await mantle.GetReservationAsync(sessionId, ct);
-            attendees = (reservation.Attendees ?? [])
+            attendees = (reservation.Members ?? [])
                 .Where(a => a.PodId is not null)
                 .Take(3)
                 .ToList();
@@ -103,6 +103,14 @@ public sealed class SessionManager : IUnityMessageHandler
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Error($"session {sessionId}: mantleへの問い合わせに失敗しました", ex);
+            return false;
+        }
+
+        if (attendees.Count == 0)
+        {
+            // pods=0件のままsession_prepareを送るとUnityが必ずsuccess:falseを返すだけなので、
+            // 往復せずここで失敗させ、原因(PodID未割当)をログに残す
+            Log.Error($"session {sessionId}: PodIDが割り当てられた参加者がいません(予約構成またはmantleエミュレーターのPods設定を確認してください)");
             return false;
         }
 
@@ -161,7 +169,7 @@ public sealed class SessionManager : IUnityMessageHandler
         // Unityはもう始まっているので、mantleの更新に失敗してもゲームは止めない(終了時にcompletedにする)
         try
         {
-            await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Playing, ct);
+            await mantle.UpdateReservationStateAsync(message.Sid, ReservationStatus.Playing, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -199,9 +207,9 @@ public sealed class SessionManager : IUnityMessageHandler
                     Log.Error($"session {message.Sid}: unknown pod in session_end result: pod={pod.PodId}");
                     continue;
                 }
-                await mantle.UpdateAttendeeResultAsync(attendeeId, pod.Score, pod.ShotsFired, pod.ShotsHit, MergeHits(pod.Hits), ct);
+                await mantle.UpdateAttendeeResultAsync(attendeeId, pod.Score, MergeHits(pod.Hits), ct);
             }
-            await mantle.UpdateReservationStateAsync(message.Sid, ReservationState.Completed, ct);
+            await mantle.UpdateReservationStateAsync(message.Sid, ReservationStatus.Done, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

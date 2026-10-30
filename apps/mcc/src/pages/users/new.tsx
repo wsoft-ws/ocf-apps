@@ -7,8 +7,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 export function NewUserPage() {
-  const [nickname, setNickname] = useState("");
-  const [highScore, setHighScore] = useState("0");
+  const [name, setName] = useState("");
   const navigate = useNavigate();
 
   const mutation = useCreateUser();
@@ -22,30 +21,19 @@ export function NewUserPage() {
         onSubmit={(e) => {
           e.preventDefault();
           mutation.mutate(
-            { nickname, high_score: highScore },
+            { name },
             { onSuccess: (user) => navigate(`/users/${user.id}`) },
           );
         }}
       >
         <Field>
-          <FieldLabel htmlFor="nickname">ニックネーム</FieldLabel>
+          <FieldLabel htmlFor="name">ニックネーム</FieldLabel>
           <Input
-            id="nickname"
+            id="name"
             type="text"
             required
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="high-score">ハイスコア</FieldLabel>
-          <Input
-            id="high-score"
-            type="number"
-            inputMode="numeric"
-            required
-            value={highScore}
-            onChange={(e) => setHighScore(e.target.value)}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
           />
         </Field>
         <Button type="submit" disabled={mutation.isPending}>
