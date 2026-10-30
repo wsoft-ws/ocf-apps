@@ -54,11 +54,16 @@ export const collectionSchema = z.object({
 });
 export type Collection = z.infer<typeof collectionSchema>;
 
+/** resultに入る、デブリ以外のキーの表示名(小惑星はデブリと同じ「名前→回数」、shots系は命中率として別表示する) */
+export const RESULT_ITEM_NAMES: Record<string, string> = { ...DEBRIS_NAMES, asteroid: "小惑星" };
+
 const memberSchema = z.object({
   id: z.number(),
   reserv_id: z.number(),
   user_id: z.number().nullable().optional(),
   pod_id: z.number().nullable().optional(),
+  score: z.number().nullable().optional(),
+  result: z.record(z.string(), z.number()).nullable().optional(),
   user: userSchema.nullable().optional(),
 });
 export type Attendee = z.infer<typeof memberSchema>;
