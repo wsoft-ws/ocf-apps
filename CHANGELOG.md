@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.0.19](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.18...v0.0.19) - 2026-10-30
+
+- 予約枠の同時受付数をアトラクション別に制限 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/204
+- feat(shuttle): mantleのベースURLを設定ファイルに保存する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/206
+
 ## [v0.0.18](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.17...v0.0.18) - 2026-10-30
 
 - fix(mcc): 採用通知QRのドメインをocf.wsoft.wsへ変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/195
