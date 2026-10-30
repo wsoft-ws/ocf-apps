@@ -48,7 +48,7 @@ namespace shuttle
             });
         }
 
-        // 入力したURLを次のmantleへのリクエストから使う。起動中だけ有効で、次回起動時はMANTLE_URL(またはデフォルト)に戻る
+        // 入力したURLを次のmantleへのリクエストから使い、設定ファイルに保存する(MANTLE_URL環境変数があれば次回起動時はそちらが優先される)
         void applyMantleUrlButton_Click(object? sender, EventArgs e)
         {
             if (mantle is null) return;
@@ -59,6 +59,7 @@ namespace shuttle
             }
             mantle.BaseUrl = url;
             mantleUrlInput.Text = url.ToString();
+            ShuttleSettings.SaveMantleUrl(url);
             Log.Info($"mantle: {url}");
         }
 

@@ -19,7 +19,9 @@ public sealed record ShuttleOptions
         var o = new ShuttleOptions();
         return o with
         {
-            MantleBaseUrl = Env("MANTLE_URL") is { } url ? ParseMantleUrl(url) ?? throw new FormatException($"MANTLE_URL is invalid: {url}") : o.MantleBaseUrl,
+            MantleBaseUrl = Env("MANTLE_URL") is { } url
+                ? ParseMantleUrl(url) ?? throw new FormatException($"MANTLE_URL is invalid: {url}")
+                : ShuttleSettings.LoadMantleUrl() ?? o.MantleBaseUrl,
             TcpPort = Env("TCP_PORT") is { } tcp ? int.Parse(tcp) : o.TcpPort,
             PodIds = Env("POD_IDS") is { } pods ? pods.Split(',', StringSplitOptions.TrimEntries).Select(long.Parse).ToList() : o.PodIds,
         };
