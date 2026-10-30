@@ -22,12 +22,15 @@ const (
 // judgeMissions はshooting型予約がdoneになったタイミングで呼ぶ。チーム全員分の
 // score/resultが揃っている前提でミッション成否を判定し、新たに成功したミッションを
 // user_shooting.achievement_idsに追記する(呼び出し元のトランザクション内で実行)。
+// Podを割り当てられなかった(=実際にプレイしていない)メンバーはscore/resultが
+// 初期値のまま残るだけなので、pod_id IS NOT NULLで対象から除く
+// (apps/shuttle/Session/SessionManager.csもPodを持つattendeeだけに結果を送る)。
 func judgeMissions(ctx context.Context, tx pgx.Tx, reservID int64) error {
 	rows, err := tx.Query(ctx,
 		`SELECT m.user_id, sm.score, sm.result
 		 FROM reserv_member m
 		 JOIN reserv_shooting_member sm ON sm.reserv_member_id = m.id
-		 WHERE m.reserv_id = $1`, reservID)
+		 WHERE m.reserv_id = $1 AND sm.pod_id IS NOT NULL`, reservID)
 	if err != nil {
 		return err
 	}
