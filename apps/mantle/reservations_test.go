@@ -340,3 +340,101 @@ func TestReservationSlotCapacity(t *testing.T) {
 		t.Fatalf("6th mistery create in same slot: expected 409, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+// 容量チェックは「重なる予約の件数」ではなく瞬間ごとの同時占有数のピークで行う。
+// 互いには重ならない予約同士(先頭3件と後続2件)をまとめて数えると実際には空きが
+// あるのに満杯と誤判定してしまうため、それが起きないことを確認する。
+func TestReservationSlotCapacityPeakOccupancy(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	base := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
+
+	for i := 0; i < 3; i++ {
+		rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+			"visit_at": base, "issuer": "staff-a", "type": "mistery",
+		})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("mistery @10:00 create %d: expected 201, got %d: %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	for i := 0; i < 2; i++ {
+		rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+			"visit_at": base.Add(15 * time.Minute), "issuer": "staff-a", "type": "mistery",
+		})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("mistery @10:15 create %d: expected 201, got %d: %s", i, rec.Code, rec.Body.String())
+		}
+	}
+
+	// 10:10開始は10:00組(10:15に終わる)と10:15組の両方と重なるが、同時に生きている
+	// のはどちらか一方だけなのでピークは4件にしかならず、2件まで(ピーク5件まで)は入る。
+	for i := 0; i < 2; i++ {
+		rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+			"visit_at": base.Add(10 * time.Minute), "issuer": "staff-a", "type": "mistery",
+		})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("mistery @10:10 create %d: expected 201, got %d: %s", i, rec.Code, rec.Body.String())
+		}
+	}
+
+	// 3件目でピークが6件になり容量(5)を超えるので409
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": base.Add(10 * time.Minute), "issuer": "staff-a", "type": "mistery",
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("3rd mistery @10:10 create: expected 409, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// 作成時だけでなく、予約を別の枠へ移動したり、キャンセル/エラーから復帰させて
+// 改めて枠を占有する場合も容量チェックが効くことを確認する。
+func TestReservationSlotCapacityOnUpdate(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	early := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
+	later := early.Add(time.Hour)
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": early, "issuer": "staff-a", "type": "shooting",
+	})
+	var first Reservation
+	_ = json.Unmarshal(rec.Body.Bytes(), &first)
+
+	rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": later, "issuer": "staff-a", "type": "shooting",
+	})
+	var second Reservation
+	_ = json.Unmarshal(rec.Body.Bytes(), &second)
+
+	// 既に埋まっている枠へ2件目を移動しようとすると409
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", second.ID), map[string]any{
+		"visit_at": early,
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("move into a full slot: expected 409, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 1件目をキャンセルすれば枠が空き、2件目を移動できる
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", first.ID), map[string]any{
+		"status": "canceled",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cancel 1st: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", second.ID), map[string]any{
+		"visit_at": early,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("move into a now-empty slot: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// キャンセルした1件目を同じ枠へ復帰させようとすると、2件目が既に入っているので409
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", first.ID), map[string]any{
+		"status": "accepted",
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("reactivate into a now-full slot: expected 409, got %d: %s", rec.Code, rec.Body.String())
+	}
+}

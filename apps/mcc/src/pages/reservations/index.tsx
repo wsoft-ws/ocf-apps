@@ -53,6 +53,33 @@ function overlapsSlot(a: Date, b: Date) {
 }
 
 /**
+ * typeの予約をatに1件追加したと仮定した場合の、瞬間ごとの同時占有数のピーク
+ * (mantle側のcheckReservationSlotCapacityと同じスイープ)。重なる予約の件数を
+ * そのまま合計すると、互いには重ならない予約同士をまとめて数えてしまい、実際には
+ * 空きがあるのに満杯と誤判定するため。
+ */
+function peakOccupancyIfAdded(schedule: ScheduleItem[], type: Reservation["type"], at: Date) {
+  const slotMs = RESERVATION_MINUTES * 60000;
+  const bounds: { at: number; delta: number }[] = [
+    { at: at.getTime(), delta: 1 },
+    { at: at.getTime() + slotMs, delta: -1 },
+  ];
+  for (const { reservation, visitAt } of schedule) {
+    if (reservation.type !== type || !overlapsSlot(visitAt, at)) continue;
+    bounds.push({ at: visitAt.getTime(), delta: 1 }, { at: visitAt.getTime() + slotMs, delta: -1 });
+  }
+  bounds.sort((a, b) => (a.at !== b.at ? a.at - b.at : a.delta - b.delta));
+
+  let occupancy = 0;
+  let peak = 0;
+  for (const b of bounds) {
+    occupancy += b.delta;
+    peak = Math.max(peak, occupancy);
+  }
+  return peak;
+}
+
+/**
  * 同じ枠に重なる予約を横に並べて表示するための列割り当て。misteryは最大5件まで
  * 同時に重なり得るので、重なっているもの同士をグループ化してグループ内で等分する
  * (重ならない予約まで含めて等分すると枠がどんどん狭くなってしまうため)。
@@ -153,12 +180,9 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
 
                 // typeごとの容量が両方埋まっている枠だけ新規作成リンクを隠す
                 // (例: misteryが5件埋まっていてもshootingがまだ空いていればクリックできる)。
-                const isFull = RESERVATION_TYPES.every((t) => {
-                  const count = schedule.filter(
-                    ({ reservation, visitAt }) => reservation.type === t && overlapsSlot(visitAt, slotDate),
-                  ).length;
-                  return count >= RESERVATION_CAPACITY[t];
-                });
+                const isFull = RESERVATION_TYPES.every(
+                  (t) => peakOccupancyIfAdded(schedule, t, slotDate) > RESERVATION_CAPACITY[t],
+                );
 
                 if (isFull) return null;
 
