@@ -17,6 +17,8 @@ import {
   RESERVATION_STATUS_LABELS,
   RESERVATION_STATUSES,
   RESERVATION_TYPE_LABELS,
+  RESULT_ITEM_NAMES,
+  type Attendee,
   type Reservation,
 } from "@/api/types";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
@@ -191,6 +193,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                 <TableHead>ID</TableHead>
                 <TableHead>ユーザー</TableHead>
                 {isShooting && <TableHead>Pod</TableHead>}
+                {isShooting && <TableHead>この回の結果</TableHead>}
                 <TableHead className="w-0" />
               </TableRow>
             </TableHeader>
@@ -229,6 +232,11 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                         </div>
                       </TableCell>
                     )}
+                    {isShooting && (
+                      <TableCell>
+                        <AttendeeResult attendee={a} />
+                      </TableCell>
+                    )}
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
                         {isShooting && (
@@ -260,7 +268,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={isShooting ? 4 : 3} className="text-muted-foreground">
+                  <TableCell colSpan={isShooting ? 5 : 3} className="text-muted-foreground">
                     {memberLabel}はまだいません。
                   </TableCell>
                 </TableRow>
@@ -280,6 +288,41 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
           {memberLabel}を追加
         </Button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * シューティングの結果(score/result)を表示する。
+ * Podが割り当てられていない(=まだ実際にプレイしていない)メンバーはscore/resultが
+ * DBの初期値(0/{})のまま返ってくるので、それを結果として表示しないよう「—」にする
+ * (mantle側のミッション判定がpod_id IS NOT NULLを参加の基準にしているのと揃えている)。
+ */
+function AttendeeResult({ attendee }: { attendee: Attendee }) {
+  if (attendee.pod_id == null) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+
+  const result = attendee.result ?? {};
+  const shotsFired = result.shotsFired;
+  const shotsHit = result.shotsHit;
+  const items = Object.entries(result).filter(
+    ([key, count]) => key !== "shotsFired" && key !== "shotsHit" && count > 0,
+  );
+
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      {attendee.score != null && <span>スコア: {attendee.score.toLocaleString()}</span>}
+      {shotsFired != null && shotsHit != null && (
+        <span>
+          命中率: {shotsFired > 0 ? `${Math.round((shotsHit / shotsFired) * 100)}%` : "—"} ({shotsHit}/{shotsFired})
+        </span>
+      )}
+      {items.length > 0 && (
+        <span className="text-muted-foreground">
+          {items.map(([key, count]) => `${RESULT_ITEM_NAMES[key] ?? key}×${count}`).join(", ")}
+        </span>
+      )}
     </div>
   );
 }
