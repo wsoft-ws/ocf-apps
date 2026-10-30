@@ -12,6 +12,11 @@ function formatDateTime(iso: string) {
   };
 }
 
+const RECRUIT_BASE_URL =
+  import.meta.env.VITE_SENTRY_ENVIRONMENT === "stg"
+    ? "https://ocf-stg.wsoft.ws"
+    : "https://ocf.wsoft.ws";
+
 export function recruitmentNoticeText(
   reservation: Reservation,
   attendee: Attendee,
@@ -55,7 +60,7 @@ OCF受付へ出勤してください。
 ^^POD ASSIGNMENT
 AUTHORIZED EQUIPMENT ACCESS
 
-{code:https://ocf.wsnet.jp/recruit?id=${attendee.id}; option:qrcode,6,M}
+{code:${RECRUIT_BASE_URL}/recruit?id=${attendee.id}; option:qrcode,6,M}
 
 ^^${crewID}
 _POD AUTHORIZATION ID_
