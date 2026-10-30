@@ -14,6 +14,46 @@ export const WARHEAD_NAMES = ["Heavy", "Spread", "Linear", "Magnetic"] as const;
 
 export const usersListSchema = z.array(userSchema);
 
+/** コレクションのデブリの種類名(mantleのcollection.goと同じ14種、この順がNo.01〜14) */
+export const DEBRIS_KINDS = [
+  "antenna",
+  "battery",
+  "pod",
+  "supply",
+  "solar",
+  "xenon",
+  "suit",
+  "record",
+  "bolt",
+  "tire",
+  "arm",
+  "wrench",
+  "ratchet",
+  "hammer",
+] as const;
+export const DEBRIS_NAMES: Record<(typeof DEBRIS_KINDS)[number], string> = {
+  antenna: "アンテナ",
+  battery: "蓄電池",
+  pod: "脱出ポッド",
+  supply: "補給船",
+  solar: "ソーラーパネル",
+  xenon: "キセノンジェットエンジン",
+  suit: "宇宙服",
+  record: "ゴールデンレコード",
+  bolt: "ボルト",
+  tire: "タイヤ",
+  arm: "ロボットアーム",
+  wrench: "レンチ",
+  ratchet: "ラチェット",
+  hammer: "ハンマー",
+};
+
+export const collectionSchema = z.object({
+  total: z.number(),
+  found: z.array(z.object({ debris: z.string(), found_at: z.string() })),
+});
+export type Collection = z.infer<typeof collectionSchema>;
+
 const memberSchema = z.object({
   id: z.number(),
   reserv_id: z.number(),

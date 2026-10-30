@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useParams } from "react-router";
 
-import { useUpdateUser, useUser } from "@/api/hooks";
-import { type User, WARHEAD_NAMES } from "@/api/types";
+import { useCollection, useSetCollection, useUpdateUser, useUser } from "@/api/hooks";
+import { DEBRIS_KINDS, DEBRIS_NAMES, type User, WARHEAD_NAMES } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -89,6 +89,60 @@ function UserDetailForm({ user }: { user: User }) {
           更新
         </Button>
       </form>
+
+      <UserCollectionSection userId={user.id} />
     </div>
+  );
+}
+
+function UserCollectionSection({ userId }: { userId: number }) {
+  const { data, isPending, isError, error } = useCollection(userId);
+
+  if (isPending) return <Skeleton className="h-40 w-full" />;
+  if (isError) return <p className="text-destructive">{error.message}</p>;
+
+  return <UserCollectionForm key={data.found.map((f) => f.debris).join(",")} userId={userId} found={data.found} />;
+}
+
+function UserCollectionForm({
+  userId,
+  found,
+}: {
+  userId: number;
+  found: { debris: string; found_at: string }[];
+}) {
+  const [checked, setChecked] = useState(() => new Set(found.map((f) => f.debris)));
+  const setCollectionMutation = useSetCollection(userId);
+
+  function toggle(debris: string) {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(debris)) next.delete(debris);
+      else next.add(debris);
+      return next;
+    });
+  }
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setCollectionMutation.mutate([...checked]);
+      }}
+    >
+      <h2 className="text-sm font-semibold">コレクション({checked.size} / {DEBRIS_KINDS.length})</h2>
+      <div className="grid grid-cols-2 gap-2">
+        {DEBRIS_KINDS.map((debris) => (
+          <label key={debris} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={checked.has(debris)} onChange={() => toggle(debris)} />
+            {DEBRIS_NAMES[debris]}
+          </label>
+        ))}
+      </div>
+      <Button type="submit" disabled={setCollectionMutation.isPending}>
+        コレクションを更新
+      </Button>
+    </form>
   );
 }

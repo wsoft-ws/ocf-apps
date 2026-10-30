@@ -376,6 +376,35 @@ paths:
                 $ref: "#/components/schemas/Collection"
         "404":
           $ref: "#/components/responses/NotFound"
+    put:
+      summary: 回収状況を直接書き換える(mcc運営画面用)
+      description: |
+        回収済みのデブリの種類名を丸ごと置き換える(指定しなかったデブリは未回収に戻る)。
+        既に回収済みの種類は、最初に回収した日時を保つ(作り直さない)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [debris]
+              properties:
+                debris:
+                  type: array
+                  items:
+                    type: string
+                  description: 回収済みにするデブリの種類名の一覧。既知の14種以外を含めると400。
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Collection"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/friend-codes/{code}:
     get:
