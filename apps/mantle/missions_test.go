@@ -139,15 +139,18 @@ func TestMissionsSniperAccuracyBoundary(t *testing.T) {
 	s := testServer(t)
 	mux := s.routes()
 
+	slot := 0
 	setup := func(name string, shotsFired, shotsHit int64) User {
 		rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{"name": name})
 		var u User
 		if err := json.Unmarshal(rec.Body.Bytes(), &u); err != nil {
 			t.Fatalf("decode user: %v", err)
 		}
+		// 筐体1台(容量1)の枠衝突を避けるため、呼び出しごとに別の時間枠を使う。
 		rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
-			"visit_at": time.Now().Add(time.Hour), "issuer": "staff", "type": "shooting",
+			"visit_at": time.Now().Add(time.Hour + time.Duration(slot)*reservationSlotMinutes*time.Minute), "issuer": "staff", "type": "shooting",
 		})
+		slot++
 		var reservation Reservation
 		if err := json.Unmarshal(rec.Body.Bytes(), &reservation); err != nil {
 			t.Fatalf("decode reservation: %v", err)
@@ -200,15 +203,18 @@ func TestMissionsElemental(t *testing.T) {
 	s := testServer(t)
 	mux := s.routes()
 
+	slot := 0
 	setup := func(name string, result map[string]int64) User {
 		rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{"name": name})
 		var u User
 		if err := json.Unmarshal(rec.Body.Bytes(), &u); err != nil {
 			t.Fatalf("decode user: %v", err)
 		}
+		// 筐体1台(容量1)の枠衝突を避けるため、呼び出しごとに別の時間枠を使う。
 		rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
-			"visit_at": time.Now().Add(time.Hour), "issuer": "staff", "type": "shooting",
+			"visit_at": time.Now().Add(time.Hour + time.Duration(slot)*reservationSlotMinutes*time.Minute), "issuer": "staff", "type": "shooting",
 		})
+		slot++
 		var reservation Reservation
 		if err := json.Unmarshal(rec.Body.Bytes(), &reservation); err != nil {
 			t.Fatalf("decode reservation: %v", err)

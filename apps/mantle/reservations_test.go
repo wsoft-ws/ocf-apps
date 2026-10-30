@@ -293,3 +293,50 @@ func TestMisteryReservation(t *testing.T) {
 		t.Fatalf("set table_id on shooting reservation: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+// shootingは筐体が1台なので同じ枠に2件目を取ろうとすると409、misteryはテーブルが
+// 複数あるので5件目まで取れて6件目で409になることを確認する。
+func TestReservationSlotCapacity(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	visitAt := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
+	nearby := visitAt.Add(5 * time.Minute) // 同じ15分枠に重なる時間
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": visitAt, "issuer": "staff-a", "type": "shooting",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("1st shooting create: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": nearby, "issuer": "staff-a", "type": "shooting",
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("2nd shooting create in same slot: expected 409, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 枠から十分離れていれば空いている
+	rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": visitAt.Add(time.Hour), "issuer": "staff-a", "type": "shooting",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("shooting create in a different slot: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	for i := 0; i < 5; i++ {
+		rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+			"visit_at": nearby, "issuer": "staff-a", "type": "mistery",
+		})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("mistery create %d: expected 201, got %d: %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": nearby, "issuer": "staff-a", "type": "mistery",
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("6th mistery create in same slot: expected 409, got %d: %s", rec.Code, rec.Body.String())
+	}
+}

@@ -46,6 +46,12 @@ paths:
                 $ref: "#/components/schemas/Reservation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "409":
+          description: 同じ時間枠がそのアトラクションの容量まで埋まっている
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     get:
       summary: 予約一覧
       responses:

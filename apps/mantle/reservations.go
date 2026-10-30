@@ -41,6 +41,23 @@ func validReservationType(t string) bool {
 	}
 }
 
+// reservationSlotMinutes はスケジュール表の1枠の幅(mcc側のRESERVATION_MINUTESと同じ)。
+// 同じ枠を使う予約数が多重予約チェックの対象になる。
+const reservationSlotMinutes = 15
+
+// reservationCapacity はアトラクションごとに同一枠へ同時に入れられる予約数。
+// シューティングは筐体1台なので1、謎解きはテーブルが複数あるので5まで許容する。
+func reservationCapacity(t string) int {
+	switch t {
+	case "shooting":
+		return 1
+	case "mistery":
+		return 5
+	default:
+		return 1
+	}
+}
+
 func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		VisitAt time.Time `json:"visit_at"`
@@ -60,13 +77,47 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	row := s.db.QueryRow(r.Context(),
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	// typeごとにロックして、容量チェックと直後のINSERTの間に別リクエストが
+	// 同じ枠へ割り込む競合(枠の数え過ごし)を防ぐ。
+	if _, err := tx.Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtext($1))`, in.Type); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
+		return
+	}
+
+	var count int
+	if err := tx.QueryRow(r.Context(),
+		`SELECT count(*) FROM reserv
+		 WHERE type = $1 AND status NOT IN ('canceled', 'error')
+		   AND visit_at > $2::timestamptz - make_interval(mins => $3)
+		   AND visit_at < $2::timestamptz + make_interval(mins => $3)`,
+		in.Type, in.VisitAt, reservationSlotMinutes).Scan(&count); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
+		return
+	}
+	if count >= reservationCapacity(in.Type) {
+		writeError(w, r, http.StatusConflict, "no room left in this slot")
+		return
+	}
+
+	row := tx.QueryRow(r.Context(),
 		`INSERT INTO reserv (visit_at, issuer, type) VALUES ($1, $2, $3)
 		 RETURNING id, visit_at, created_at, issuer, status, type`,
 		in.VisitAt, in.Issuer, in.Type)
 
 	var out Reservation
 	if err := row.Scan(&out.ID, &out.VisitAt, &out.CreatedAt, &out.Issuer, &out.Status, &out.Type); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
+		return
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
 		return
 	}

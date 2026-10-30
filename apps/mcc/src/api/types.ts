@@ -113,6 +113,15 @@ export const RESERVATION_CODE_PREFIX: Record<
   shooting: "MISSION",
 };
 
+/** 同じ時間枠に同時に入れられる予約数(mantle側のreservationCapacityと同じ)。 */
+export const RESERVATION_CAPACITY: Record<
+  (typeof RESERVATION_TYPES)[number],
+  number
+> = {
+  mistery: 5,
+  shooting: 1,
+};
+
 export const reservationSchema = z.object({
   id: z.number(),
   visit_at: z.string(),
