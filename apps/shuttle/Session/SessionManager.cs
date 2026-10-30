@@ -207,7 +207,12 @@ public sealed class SessionManager : IUnityMessageHandler
                     Log.Error($"session {message.Sid}: unknown pod in session_end result: pod={pod.PodId}");
                     continue;
                 }
-                await mantle.UpdateAttendeeResultAsync(attendeeId, pod.Score, MergeHits(pod.Hits), ct);
+                // mantleが命中率ミッションを判定できるよう、hitsとまとめてshotsFired/shotsHitも送る
+                // (session_endが最終結果なので、hitsが空でも常にこの2つは入った非nullのdictを送る)。
+                var result = MergeHits(pod.Hits) ?? [];
+                result["shotsFired"] = pod.ShotsFired;
+                result["shotsHit"] = pod.ShotsHit;
+                await mantle.UpdateAttendeeResultAsync(attendeeId, pod.Score, result, ct);
             }
             await mantle.UpdateReservationStateAsync(message.Sid, ReservationStatus.Done, ct);
         }
