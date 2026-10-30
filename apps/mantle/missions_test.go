@@ -195,6 +195,70 @@ func TestMissionsSniperAccuracyBoundary(t *testing.T) {
 	}
 }
 
+// elementalはエレメンタリオ5種(elementarioKinds)を全部倒していないと成立しないことを確かめる。
+func TestMissionsElemental(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	setup := func(name string, result map[string]int64) User {
+		rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{"name": name})
+		var u User
+		if err := json.Unmarshal(rec.Body.Bytes(), &u); err != nil {
+			t.Fatalf("decode user: %v", err)
+		}
+		rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+			"visit_at": time.Now().Add(time.Hour), "issuer": "staff", "type": "shooting",
+		})
+		var reservation Reservation
+		if err := json.Unmarshal(rec.Body.Bytes(), &reservation); err != nil {
+			t.Fatalf("decode reservation: %v", err)
+		}
+		rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/reservations/%d/attendees", reservation.ID), nil)
+		var seat Member
+		if err := json.Unmarshal(rec.Body.Bytes(), &seat); err != nil {
+			t.Fatalf("decode attendee: %v", err)
+		}
+		doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", seat.ID), map[string]any{"user_id": u.ID})
+		body := map[string]any{"pod_id": 1, "score": 1, "result": result}
+		doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", seat.ID), body)
+		rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", reservation.ID), map[string]any{"status": "done"})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("mark done: expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d", u.ID), nil)
+		var after User
+		if err := json.Unmarshal(rec.Body.Bytes(), &after); err != nil {
+			t.Fatalf("decode user: %v", err)
+		}
+		return after
+	}
+
+	hasElemental := func(u User) bool {
+		for _, id := range u.AchievementIDs {
+			if id == missionElemental {
+				return true
+			}
+		}
+		return false
+	}
+
+	all := map[string]int64{}
+	for _, kind := range elementarioKinds {
+		all[kind] = 1
+	}
+	if u := setup("all-five", all); !hasElemental(u) {
+		t.Fatalf("expected all 5 elementario kinds to earn elemental, got %+v", u.AchievementIDs)
+	}
+
+	missingOne := map[string]int64{}
+	for _, kind := range elementarioKinds[:len(elementarioKinds)-1] {
+		missingOne[kind] = 1
+	}
+	if u := setup("four-of-five", missingOne); hasElemental(u) {
+		t.Fatalf("expected 4 of 5 elementario kinds not to earn elemental, got %+v", u.AchievementIDs)
+	}
+}
+
 // Podを割り当てられなかった(=実際にプレイしなかった)メンバーは、score/resultが
 // 初期値のままでもミッションを受け取らないことを確かめる。
 func TestMissionsExcludeAttendeeWithoutPod(t *testing.T) {

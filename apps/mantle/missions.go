@@ -7,12 +7,12 @@ import (
 )
 
 // ミッションIDはgeofront側 data/pod.ts の MISSIONS 配列の並び順(1-indexed)と対応する。
-// elemental(4)はエレメント種別のキー名がまだ決まっていないため未実装。
 const (
-	missionRookie   = 1
-	missionSniper   = 2
-	missionAsteroid = 3
-	missionTeam     = 5
+	missionRookie    = 1
+	missionSniper    = 2
+	missionAsteroid  = 3
+	missionElemental = 4
+	missionTeam      = 5
 )
 
 const (
@@ -20,6 +20,20 @@ const (
 	missionSniperAccuracyPct = 90
 	missionTeamScore         = 200_000
 )
+
+// エレメンタリオ5種(色)のresultキー名。ocf-unityのEnemy.EffectId(1〜5、
+// Assets/_project/Prefabs/Enemies/エレメンタリオ配下の5プレハブと対応)を元にした
+// 名前で、1=赤→Heavy、2=緑→Spread、3=青→Linear、4=黄→Magnetic、5=紫→スコア倍率。
+// 2026-10-30時点、ocf-unity側にRecordShotHitの呼び出し元がまだ無く、このキーは
+// resultに含まれないため、elementalミッションは実質まだ成立しない(Unity側の
+// 配線待ち)。
+var elementarioKinds = []string{
+	"elementario_red",
+	"elementario_green",
+	"elementario_blue",
+	"elementario_yellow",
+	"elementario_purple",
+}
 
 // judgeMissions はshooting型予約がdoneになったタイミングで呼ぶ。チーム全員分の
 // score/resultが揃っている前提でミッション成否を判定し、新たに成功したミッションを
@@ -77,6 +91,9 @@ func judgeMissions(ctx context.Context, tx pgx.Tx, reservID int64) error {
 		if teamScore >= missionTeamScore {
 			earned = append(earned, missionTeam)
 		}
+		if hasAllElementario(m.result) {
+			earned = append(earned, missionElemental)
+		}
 		if len(earned) == 0 {
 			continue
 		}
@@ -88,4 +105,13 @@ func judgeMissions(ctx context.Context, tx pgx.Tx, reservID int64) error {
 		}
 	}
 	return nil
+}
+
+func hasAllElementario(result map[string]int64) bool {
+	for _, kind := range elementarioKinds {
+		if result[kind] <= 0 {
+			return false
+		}
+	}
+	return true
 }
