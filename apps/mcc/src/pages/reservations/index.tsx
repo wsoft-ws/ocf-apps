@@ -65,7 +65,11 @@ function peakOccupancyIfAdded(schedule: ScheduleItem[], type: Reservation["type"
     { at: at.getTime() + slotMs, delta: -1 },
   ];
   for (const { reservation, visitAt } of schedule) {
-    if (reservation.type !== type || !overlapsSlot(visitAt, at)) continue;
+    // mantle側のcheckReservationSlotCapacityと同じく、キャンセル済み/異常の予約は
+    // 枠を占有していないので稼働率に数えない。
+    if (reservation.type !== type) continue;
+    if (reservation.status === "canceled" || reservation.status === "error") continue;
+    if (!overlapsSlot(visitAt, at)) continue;
     bounds.push({ at: visitAt.getTime(), delta: 1 }, { at: visitAt.getTime() + slotMs, delta: -1 });
   }
   bounds.sort((a, b) => (a.at !== b.at ? a.at - b.at : a.delta - b.delta));
