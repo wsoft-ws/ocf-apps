@@ -9,8 +9,10 @@ import { toast } from "sonner";
 import { apiFetch } from "@/api/client";
 import {
   type Attendee,
+  type Collection,
   type Reservation,
   type User,
+  collectionSchema,
   reservationSchema,
   reservationsListSchema,
   userSchema,
@@ -226,5 +228,25 @@ export function useUpdateUser(id: number) {
       }),
     invalidateKey: ["users", id],
     successMessage: "ユーザーを更新しました。",
+  });
+}
+
+export function useCollection(userId: number) {
+  return useQuery({
+    queryKey: ["users", userId, "collection"],
+    queryFn: async () =>
+      collectionSchema.parse(await apiFetch<unknown>(`/api/users/${userId}/collection`)),
+  });
+}
+
+export function useSetCollection(userId: number) {
+  return useUserMutation({
+    mutationFn: (debris: string[]) =>
+      apiFetch<Collection>(`/api/users/${userId}/collection`, {
+        method: "PUT",
+        body: JSON.stringify({ debris }),
+      }),
+    invalidateKey: ["users", userId, "collection"],
+    successMessage: "コレクションを更新しました。",
   });
 }

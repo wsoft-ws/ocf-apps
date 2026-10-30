@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -71,6 +73,29 @@ func collectionComplete(ctx context.Context, tx pgx.Tx, userID int64) (bool, err
 	return count == len(debrisKinds), nil
 }
 
+// loadCollection はユーザーが回収したデブリを、回収した順に読む。
+func (s *server) loadCollection(ctx context.Context, userID int64) (Collection, error) {
+	rows, err := s.db.Query(ctx,
+		`SELECT debris, found_at FROM collected_debris
+		 WHERE user_id = $1 AND debris = ANY($2)
+		 ORDER BY found_at, debris`, userID, debrisKinds)
+	if err != nil {
+		return Collection{}, err
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (CollectedDebris, error) {
+		var d CollectedDebris
+		err := row.Scan(&d.Debris, &d.FoundAt)
+		return d, err
+	})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return Collection{}, err
+	}
+	if found == nil {
+		found = []CollectedDebris{}
+	}
+	return Collection{Total: len(debrisKinds), Found: found}, nil
+}
+
 // getCollection はユーザーが回収したデブリを、回収した順に返す。
 func (s *server) getCollection(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
@@ -88,26 +113,81 @@ func (s *server) getCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := s.db.Query(r.Context(),
-		`SELECT debris, found_at FROM collected_debris
-		 WHERE user_id = $1 AND debris = ANY($2)
-		 ORDER BY found_at, debris`, id, debrisKinds)
+	collection, err := s.loadCollection(r.Context(), id)
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to get collection")
 		return
 	}
-	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (CollectedDebris, error) {
-		var d CollectedDebris
-		err := row.Scan(&d.Debris, &d.FoundAt)
-		return d, err
-	})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, r, http.StatusInternalServerError, "failed to get collection")
+
+	writeJSON(w, http.StatusOK, collection)
+}
+
+// setCollection は運営(mcc)がユーザーの回収済みデブリを直接書き換える。回収状況を
+// 丸ごと置き換える(指定しなかったデブリは未回収に戻る)。既に回収済みのものは
+// 最初に回収した日時を保つ(作り直さない)。
+func (s *server) setCollection(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
 		return
 	}
-	if found == nil {
-		found = []CollectedDebris{}
+
+	var in struct {
+		Debris []string `json:"debris"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, r, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	for _, d := range in.Debris {
+		if !slices.Contains(debrisKinds, d) {
+			writeError(w, r, http.StatusBadRequest, "unknown debris: "+d)
+			return
+		}
 	}
 
-	writeJSON(w, http.StatusOK, Collection{Total: len(debrisKinds), Found: found})
+	tx, err := s.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update collection")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	var exists bool
+	if err := tx.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id).Scan(&exists); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update collection")
+		return
+	}
+	if !exists {
+		writeError(w, r, http.StatusNotFound, "user not found")
+		return
+	}
+
+	if _, err := tx.Exec(r.Context(),
+		`DELETE FROM collected_debris WHERE user_id = $1 AND NOT (debris = ANY($2::text[]))`,
+		id, in.Debris); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update collection")
+		return
+	}
+	if len(in.Debris) > 0 {
+		if _, err := tx.Exec(r.Context(),
+			`INSERT INTO collected_debris (user_id, debris)
+			 SELECT $1, unnest($2::text[])
+			 ON CONFLICT DO NOTHING`, id, in.Debris); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update collection")
+			return
+		}
+	}
+
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update collection")
+		return
+	}
+
+	collection, err := s.loadCollection(r.Context(), id)
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update collection")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, collection)
 }
