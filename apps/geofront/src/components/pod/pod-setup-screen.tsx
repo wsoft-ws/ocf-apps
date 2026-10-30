@@ -1,8 +1,9 @@
-import { Link } from "@tanstack/react-router";
+import { Link, getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { POD_ICONS, isPodIconUnlocked, podIconAt, podIconIndex, type PodIconId } from "../../data/pod-icons";
 import { usePodSettings, type WarheadId } from "../../data/pod-settings";
+import { isCollectionComplete, reloadCollection, useCollection } from "../../lib/collection";
 import { ensureUser, rememberUser, updateNickname, updatePodSettings } from "../../lib/current-user";
 import { formatClock, formatCountdown, isWaiting, useMyTeam, useNow } from "../../lib/team";
 import { AppTabs, AppWindow } from "../app-window";
@@ -20,6 +21,8 @@ const WARHEADS: { id: WarheadId; name: string; effect: string }[] = [
 
 type RegistrationStatus = "loading" | "failed" | "ready";
 
+const routeApi = getRouteApi("/_stage/blast/");
+
 /** シューティング側(人事部)のホーム。Pod設定.app */
 export function PodSetupScreen() {
   const nameId = useId();
@@ -28,7 +31,9 @@ export function PodSetupScreen() {
   const [savedNickname, setSavedNickname] = useState("");
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>("loading");
   const [nicknameError, setNicknameError] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const { icon: requestedIcon } = routeApi.useSearch();
+  const navigate = useNavigate();
+  const [pickerOpen, setPickerOpen] = useState(requestedIcon !== undefined);
   const teamState = useMyTeam("shooting");
   const now = useNow();
   const team = teamState.status === "ready" ? teamState.team : null;
@@ -64,9 +69,14 @@ export function PodSetupScreen() {
     }
   }
 
+  function closePicker() {
+    setPickerOpen(false);
+    if (requestedIcon !== undefined) void navigate({ to: "/blast", search: {}, replace: true });
+  }
+
   function changeIcon(icon: PodIconId) {
     update({ icon });
-    setPickerOpen(false);
+    closePicker();
     if (userId !== null) void updatePodSettings(userId, { icon: podIconIndex(icon) }).catch(() => {});
   }
 
@@ -115,7 +125,12 @@ export function PodSetupScreen() {
       scene="setup"
       overlay={
         pickerOpen && (
-          <IconPicker current={settings.icon} onCancel={() => setPickerOpen(false)} onApply={changeIcon} />
+          <IconPicker
+            current={settings.icon}
+            requested={requestedIcon}
+            onCancel={closePicker}
+            onApply={changeIcon}
+          />
         )
       }
       head={
@@ -247,19 +262,31 @@ export function PodSetupScreen() {
 /** アイコン.app。下から出るシートで、選んでから「これにする」で確定する */
 function IconPicker({
   current,
+  requested,
   onCancel,
   onApply,
 }: {
   current: PodIconId;
+  /** URL(?icon=)で指定された、最初に選んだ状態にしておきたいアイコン。まだ解放されていなければ選ばない */
+  requested?: PodIconId;
   onCancel: () => void;
   onApply: (icon: PodIconId) => void;
 }) {
-  const [draft, setDraft] = useState(current);
+  const collectionComplete = isCollectionComplete(useCollection());
+  const unlocked = (id: PodIconId) => isPodIconUnlocked(id, { collectionComplete });
+  const [draft, setDraft] = useState(requested ?? current);
+  // ロック中のアイコンは選べない。URLで指定されても、解放されるまでは今のアイコンのままにする
+  const selected = unlocked(draft) ? draft : current;
   const sheetRef = useRef<HTMLDivElement>(null);
-  const locked = POD_ICONS.filter((icon) => "unlock" in icon && !isPodIconUnlocked(icon.id));
+  const locked = POD_ICONS.filter((icon) => "unlock" in icon && !unlocked(icon.id));
 
   useEffect(() => {
     sheetRef.current?.focus();
+  }, []);
+
+  // 解放状況はプレイで変わるので、開くたびにmantleから読み直す(端末に保存したユーザーは古いことがある)
+  useEffect(() => {
+    reloadCollection();
   }, []);
 
   return (
@@ -278,21 +305,21 @@ function IconPicker({
         <div className="sheet__body">
           <div className="icon-preview">
             <span className="icon-preview__frame">
-              <PodIcon icon={draft} size={52} />
+              <PodIcon icon={selected} size={52} />
             </span>
             <span className="stack">
               <span className="icon-preview__caption">ランキングに表示されるアイコン</span>
-              <span className="icon-preview__name">{POD_ICONS[podIconIndex(draft)].name}</span>
+              <span className="icon-preview__name">{POD_ICONS[podIconIndex(selected)].name}</span>
             </span>
           </div>
           <div className="icon-grid">
             {POD_ICONS.map((icon) =>
-              isPodIconUnlocked(icon.id) ? (
+              unlocked(icon.id) ? (
                 <button
                   key={icon.id}
                   type="button"
                   className="icon-choice"
-                  aria-pressed={icon.id === draft}
+                  aria-pressed={icon.id === selected}
                   onClick={() => setDraft(icon.id)}
                 >
                   <PodIcon icon={icon.id} size={34} />
@@ -325,7 +352,7 @@ function IconPicker({
             <button type="button" className="sheet__cancel" onClick={onCancel}>
               やめる
             </button>
-            <button type="button" className="sheet__apply" onClick={() => onApply(draft)}>
+            <button type="button" className="sheet__apply" onClick={() => onApply(selected)}>
               これにする
             </button>
           </div>

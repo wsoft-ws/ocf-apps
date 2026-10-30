@@ -30,7 +30,7 @@ func testServer(t *testing.T) *server {
 	}
 	t.Cleanup(db.Close)
 
-	if _, err := db.Exec(ctx, `TRUNCATE reserv, reserv_member, reserv_mistery_team, reserv_shooting_member, user_friends, user_shooting, users RESTART IDENTITY CASCADE`); err != nil {
+	if _, err := db.Exec(ctx, `TRUNCATE reserv, reserv_member, reserv_mistery_team, reserv_shooting_member, user_friends, user_shooting, users, collected_debris RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatalf("reset schema: %v", err)
 	}
 

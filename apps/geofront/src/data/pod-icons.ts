@@ -1,6 +1,4 @@
-import { COLLECTION } from "./pod";
-
-/** ランキングに表示するPodアイコン。並び順がmantleに保存する番号(0〜9)になる */
+/** ランキングに表示するPodアイコン。並び順がmantleに保存する番号(0〜10)になる */
 export const POD_ICONS = [
   { id: "std", name: "ふつう" },
   { id: "blue", name: "ブルー" },
@@ -10,8 +8,9 @@ export const POD_ICONS = [
   { id: "ears", name: "ネコ" },
   { id: "antenna", name: "アンテナ" },
   { id: "star", name: "スター" },
-  { id: "helm", name: "ヘルメット", unlock: "コレクションで「宇宙ヘルメット」を回収" },
+  { id: "helm", name: "ヘルメット" },
   { id: "crown", name: "クラウン", unlock: "デイリーランキングで1位" },
+  { id: "collector", name: "コレクター", unlock: "コレクションを全14種そろえる" },
 ] as const;
 
 export type PodIconId = (typeof POD_ICONS)[number]["id"];
@@ -26,15 +25,14 @@ export function podIconIndex(id: PodIconId): number {
 
 /**
  * 解放条件つきのアイコンを使えるか。
- * TODO: コレクションはまだデザインの仮データ、デイリーランキングは未実装なので、
- * それぞれ実データにつないだらここを差し替える。
+ * TODO: デイリーランキングは未実装なので、実データにつないだらクラウンの判定を差し替える。
  */
-export function isPodIconUnlocked(id: PodIconId): boolean {
+export function isPodIconUnlocked(id: PodIconId, { collectionComplete }: { collectionComplete: boolean }): boolean {
   switch (id) {
-    case "helm":
-      return COLLECTION.some((debris) => debris.found?.icon === "helmet");
     case "crown":
       return false;
+    case "collector":
+      return collectionComplete;
     default:
       return true;
   }

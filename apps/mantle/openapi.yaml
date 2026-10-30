@@ -150,6 +150,8 @@ paths:
         `user_id`/`pod_id`/`score`/`result`のいずれか1つ以上が必要。
         `pod_id`/`score`/`result`はshooting型の予約のメンバーにのみ設定できる
         (mistery型のメンバーに指定すると400)。
+        `result`にコレクションのデブリの種類名があれば、割り当て済みのユーザーの
+        コレクションに回収済みとして追加する。
       requestBody:
         required: true
         content:
@@ -225,6 +227,8 @@ paths:
                 $ref: "#/components/schemas/User"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     get:
       summary: ユーザー一覧
       responses:
@@ -256,6 +260,7 @@ paths:
       description: |
         `high_score`を指定すると、当日(JST)のベストスコア(`daily_high_score`)も
         あわせて更新される(直接代入ではなくGREATESTで維持される点に注意)。
+        `icon`にコレクター(10)を指定できるのは、コレクションを全種そろえたユーザーだけ。
       requestBody:
         required: true
         content:
@@ -282,6 +287,8 @@ paths:
                 $ref: "#/components/schemas/User"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -350,6 +357,26 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/users/{id}/collection:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      summary: ユーザーが回収したデブリ(コレクション)
+      description: |
+        ゲームの結果(reserv_memberの`result`)にデブリの種類名が入っていると回収済みになる。
+        種類名は antenna / battery / pod / supply / solar / xenon / suit / record /
+        bolt / tire / arm / wrench / ratchet / hammer の14種(この順がコレクションのNo.01〜14)。
+        回収した順(最初に回収した日時)に並ぶ。
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Collection"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/friend-codes/{code}:
     get:
       summary: 知り合いコードの持ち主(追加前の確認用)
@@ -392,6 +419,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: 解放条件を満たしていない
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
 
   schemas:
     Error:
@@ -424,8 +457,8 @@ components:
       type: integer
       format: int32
       minimum: 0
-      maximum: 9
-      description: ランキングに表示するPodアイコンの種類。
+      maximum: 10
+      description: ランキングに表示するPodアイコンの種類。10(コレクター)はコレクションを全種そろえると選べる。
 
     Result:
       type: object
@@ -433,6 +466,25 @@ components:
         type: integer
         format: int64
       description: 何を何回撃ったか(デブリ・小惑星・コレクション等)をname→countで保持する。
+
+    Collection:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: デブリの種類数
+        found:
+          type: array
+          items:
+            type: object
+            properties:
+              debris:
+                type: string
+                description: デブリの種類名
+              found_at:
+                type: string
+                format: date-time
+                description: 最初に回収した日時
 
     Reservation:
       type: object

@@ -8,7 +8,7 @@ $$;
 CREATE TABLE IF NOT EXISTS users (
     id BIGSERIAL PRIMARY KEY,
     name TEXT NOT NULL,
-    -- icon: ランキングに表示するPodアイコンの種類(0~9、範囲はアプリ層で検証)。
+    -- icon: ランキングに表示するPodアイコンの種類(0~10、範囲はアプリ層で検証)。
     icon SMALLINT NOT NULL DEFAULT 0,
     friend_code TEXT NOT NULL DEFAULT random_friend_code()
 );
@@ -85,3 +85,12 @@ CREATE TABLE IF NOT EXISTS reserv_shooting_member (
 -- チーム内では同じPodを複数のメンバーに割り当てられない。
 CREATE UNIQUE INDEX IF NOT EXISTS reserv_shooting_member_reserv_id_pod_id_key
     ON reserv_shooting_member (reserv_id, pod_id);
+
+-- collected_debris: ユーザーが回収したコレクションのデブリ(最初に回収した日時)。
+-- ゲームの結果のresultにデブリの種類名があれば追加する。種類名の一覧はアプリ層(collection.go)で持つ。
+CREATE TABLE IF NOT EXISTS collected_debris (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    debris TEXT NOT NULL,
+    found_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, debris)
+);

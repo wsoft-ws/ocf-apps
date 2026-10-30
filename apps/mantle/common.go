@@ -75,6 +75,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/users/{id}/ranking", s.getRanking)
 	mux.HandleFunc("POST /api/users/{id}/friends", s.addFriend)
 	mux.HandleFunc("GET /api/users/{id}/reservation", s.getUserReservation)
+	mux.HandleFunc("GET /api/users/{id}/collection", s.getCollection)
 	mux.HandleFunc("GET /api/friend-codes/{code}", s.getFriendCode)
 	return mux
 }

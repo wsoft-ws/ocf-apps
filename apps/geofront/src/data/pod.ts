@@ -1,4 +1,4 @@
-// シューティング側(人事部)の画面に出す内容。数値はデザインの値で、プレイ結果の連携は未実装。
+// シューティング側(人事部)の画面に出す内容。文言や絵の情報で、プレイ結果はmantleから読む。
 
 export type MissionIcon = "star" | "scope" | "asteroid" | "elements" | "team";
 
@@ -10,79 +10,78 @@ export const MISSIONS: { id: string; icon: MissionIcon; title: string; note?: st
   { id: "team", icon: "team", title: "チームプレイヤー", note: "チーム合計", goal: "200,000+" },
 ];
 
-export const COLLECTION_TOTAL = 38;
-
-export type DebrisIcon = "telescope" | "engine" | "suit" | "helmet" | "disc" | "sheet";
-export type DebrisCategory = "kizai" | "soubi" | "seikatsu" | "fushigi";
+export type DebrisCategory = "kizai" | "kitai" | "soubi" | "kougu" | "fushigi";
 
 export const DEBRIS_CATEGORIES: { id: DebrisCategory | "all"; label: string }[] = [
   { id: "all", label: "すべて" },
   { id: "kizai", label: "機材" },
+  { id: "kitai", label: "機体" },
   { id: "soubi", label: "装備" },
-  { id: "seikatsu", label: "生活" },
+  { id: "kougu", label: "工具" },
   { id: "fushigi", label: "ふしぎ" },
 ];
 
+export type DebrisIcon =
+  | "antenna"
+  | "battery"
+  | "pod"
+  | "supply"
+  | "solar"
+  | "xenon"
+  | "suit"
+  | "record"
+  | "bolt"
+  | "tire"
+  | "arm"
+  | "wrench"
+  | "ratchet"
+  | "hammer";
+
 export type Debris = {
   no: string;
+  icon: DebrisIcon;
+  name: string;
   category: DebrisCategory;
-  /** 回収済みのものだけ持つ。ないものは未発見 */
-  found?: {
-    name: string;
-    icon: DebrisIcon;
-    tone: "pale" | "warm" | "mid" | "dark";
-    /** レア度(1〜3) */
-    rarity: 1 | 2 | 3;
-    note: string;
-    mission: string;
-    /** 回収した日(MM.DD)。省くと当日 */
-    date?: string;
-    time: string;
-  };
+  /** 絵の背景 */
+  tone: "pale" | "warm" | "mid" | "dark";
+  note: string;
+  mission: string;
+  /** 回収した日時(MM.DD HH:MM)。まだ見つけていなければ持たない。mantleの回収記録から付ける */
+  foundAt?: string;
 };
 
-// TODO: プレイ結果と連携したら回収状況を差し替える。今はデザインの値
+/** コレクションの全14種。並び順がNo.01〜14で、mantleのデブリの種類名(icon)と対応する */
 export const COLLECTION: Debris[] = [
-  {
-    no: "01",
-    category: "kizai",
-    found: { name: "宇宙望遠鏡", icon: "telescope", tone: "pale", rarity: 2, note: "古い観測機。レンズは割れていない。", mission: "M-02 デブリ帯の清掃", time: "13:12" },
-  },
-  {
-    no: "04",
-    category: "kizai",
-    found: { name: "キセノンエンジン", icon: "engine", tone: "warm", rarity: 2, note: "触るとまだ少し温かい。", mission: "M-03 推進器の残骸", time: "13:20" },
-  },
-  { no: "05", category: "kizai" },
-  {
-    no: "09",
-    category: "soubi",
-    found: { name: "宇宙服", icon: "suit", tone: "mid", rarity: 1, note: "サイズはL。袖に焦げあと。", mission: "M-01 はじめての回収", time: "13:05" },
-  },
-  {
-    no: "10",
-    category: "soubi",
-    found: { name: "宇宙ヘルメット", icon: "helmet", tone: "mid", rarity: 1, note: "バイザーに小さなひび。", mission: "M-01 はじめての回収", time: "13:06" },
-  },
-  {
-    no: "12",
-    category: "fushigi",
-    found: {
-      name: "円盤",
-      icon: "disc",
-      tone: "dark",
-      rarity: 3,
-      note: "同心円の溝と、読めない記号。どこの星のやつ？",
-      mission: "M-04 未登録の漂流物",
-      date: "10.29",
-      time: "13:31",
-    },
-  },
-  {
-    no: "20",
-    category: "seikatsu",
-    found: { name: "保温シート", icon: "sheet", tone: "warm", rarity: 1, note: "たたむと手のひらサイズ。", mission: "M-02 デブリ帯の清掃", time: "13:14" },
-  },
-  { no: "21", category: "seikatsu" },
-  { no: "37", category: "fushigi" },
+  { no: "01", icon: "antenna", name: "アンテナ", category: "kizai", tone: "pale", note: "まだ電波を拾おうとしている。", mission: "M-02 デブリ帯の清掃" },
+  { no: "02", icon: "battery", name: "蓄電池", category: "kizai", tone: "warm", note: "残量わずか。ほんのり温かい。", mission: "M-02 デブリ帯の清掃" },
+  { no: "03", icon: "pod", name: "脱出ポッド", category: "kitai", tone: "mid", note: "定員1名。ハッチは閉じたまま回収された。", mission: "M-03 漂流物の回収" },
+  { no: "04", icon: "supply", name: "補給船", category: "kitai", tone: "pale", note: "積み荷のラベルは、読めないほど擦れている。", mission: "M-05 大型デブリの曳航" },
+  { no: "05", icon: "solar", name: "ソーラーパネル", category: "kizai", tone: "pale", note: "片側だけ、きれいに磨かれている。", mission: "M-03 漂流物の回収" },
+  { no: "06", icon: "xenon", name: "キセノンジェットエンジン", category: "kizai", tone: "warm", note: "触るとまだ少し温かい。", mission: "M-03 推進器の残骸" },
+  { no: "07", icon: "suit", name: "宇宙服", category: "soubi", tone: "mid", note: "サイズはL。袖に焦げあと。", mission: "M-01 はじめての回収" },
+  { no: "08", icon: "record", name: "ゴールデンレコード", category: "fushigi", tone: "dark", note: "同心円の溝と、読めない記号。どこの星のやつ？", mission: "M-04 未登録の漂流物" },
+  { no: "09", icon: "bolt", name: "ボルト", category: "kougu", tone: "warm", note: "どこから外れたのかは不明。", mission: "M-01 はじめての回収" },
+  { no: "10", icon: "tire", name: "タイヤ", category: "kizai", tone: "pale", note: "宇宙で何を走っていたんだろう。", mission: "M-02 デブリ帯の清掃" },
+  { no: "11", icon: "arm", name: "ロボットアーム", category: "kizai", tone: "warm", note: "指が一本だけ曲がっている。", mission: "M-04 未登録の漂流物" },
+  { no: "12", icon: "wrench", name: "レンチ", category: "kougu", tone: "pale", note: "OCFの刻印入り。誰かの落とし物？", mission: "M-02 デブリ帯の清掃" },
+  { no: "13", icon: "ratchet", name: "ラチェット", category: "kougu", tone: "warm", note: "カチカチ鳴る。片方にしか回らない。", mission: "M-02 デブリ帯の清掃" },
+  { no: "14", icon: "hammer", name: "ハンマー", category: "kougu", tone: "pale", note: "柄に手形のくぼみ。", mission: "M-04 未登録の漂流物" },
 ];
+
+/** 開発中の画面確認用(?demo=full)。全14種を回収した場合の回収日時で、デザインの値 */
+export const DEMO_FULL_FOUND_AT: Record<string, string> = {
+  "01": "11.01 13:10",
+  "02": "11.01 13:11",
+  "03": "11.01 13:20",
+  "04": "11.01 13:40",
+  "05": "11.01 13:24",
+  "06": "11.01 13:22",
+  "07": "11.01 13:05",
+  "08": "10.29 13:31",
+  "09": "11.01 13:03",
+  "10": "11.01 13:14",
+  "11": "11.01 13:33",
+  "12": "11.01 13:12",
+  "13": "11.01 13:15",
+  "14": "11.01 13:35",
+};

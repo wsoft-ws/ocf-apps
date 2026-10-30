@@ -163,6 +163,14 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// resultにコレクションのデブリがあれば、そのユーザーの回収済みにする
+	if in.Result != nil && m.UserID != nil {
+		if err := recordDebris(r.Context(), tx, *m.UserID, in.Result); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to record collection")
+			return
+		}
+	}
+
 	if in.UserID != nil {
 		if err := addTeamFriends(r.Context(), tx, m.ReservID, *in.UserID); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to update friends")

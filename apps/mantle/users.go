@@ -36,7 +36,7 @@ func validWarhead(w int16) bool {
 }
 
 func validIcon(i int16) bool {
-	return i >= 0 && i <= 9
+	return i >= 0 && i <= 10
 }
 
 // friendCodeRetries は新規ユーザーの知り合いコードが既存と衝突したときに作り直す回数。
@@ -62,7 +62,13 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Icon != nil && !validIcon(*in.Icon) {
-		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 9")
+		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 10")
+		return
+	}
+	// コレクター(10)は、コレクションを全種そろえたユーザーだけ選べる。新規ユーザーは
+	// まだ何も回収していないので、常に選べない。
+	if in.Icon != nil && *in.Icon == collectorIcon {
+		writeError(w, r, http.StatusForbidden, "icon is locked")
 		return
 	}
 
@@ -183,7 +189,7 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Icon != nil && !validIcon(*in.Icon) {
-		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 9")
+		writeError(w, r, http.StatusBadRequest, "icon must be between 0 and 10")
 		return
 	}
 
@@ -195,6 +201,19 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
+
+	// コレクター(10)は、コレクションを全種そろえたユーザーだけ選べる。
+	if in.Icon != nil && *in.Icon == collectorIcon {
+		complete, err := collectionComplete(r.Context(), tx, id)
+		if err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update user")
+			return
+		}
+		if !complete {
+			writeError(w, r, http.StatusForbidden, "icon is locked")
+			return
+		}
+	}
 
 	tag, err := tx.Exec(r.Context(),
 		`UPDATE users SET name = COALESCE($1, name), icon = COALESCE($2, icon) WHERE id = $3`,
