@@ -7,16 +7,18 @@ import (
 )
 
 // ミッションIDはgeofront側 data/pod.ts の MISSIONS 配列の並び順(1-indexed)と対応する。
-// sniper(2)とelemental(4)は判定に使えるデータがresultにまだ無いため未実装。
+// elemental(4)はエレメント種別のキー名がまだ決まっていないため未実装。
 const (
 	missionRookie   = 1
+	missionSniper   = 2
 	missionAsteroid = 3
 	missionTeam     = 5
 )
 
 const (
-	missionRookieScore = 10_000
-	missionTeamScore   = 200_000
+	missionRookieScore       = 10_000
+	missionSniperAccuracyPct = 90
+	missionTeamScore         = 200_000
 )
 
 // judgeMissions はshooting型予約がdoneになったタイミングで呼ぶ。チーム全員分の
@@ -66,6 +68,11 @@ func judgeMissions(ctx context.Context, tx pgx.Tx, reservID int64) error {
 		}
 		if m.result["asteroid"] == 0 {
 			earned = append(earned, missionAsteroid)
+		}
+		// 命中率 = shotsHit/shotsFired。整数のまま比較してfloatの誤差を避ける。
+		// 1発も撃っていなければ命中率は定義できないので不成立とする。
+		if fired := m.result["shotsFired"]; fired > 0 && m.result["shotsHit"]*100 >= fired*missionSniperAccuracyPct {
+			earned = append(earned, missionSniper)
 		}
 		if teamScore >= missionTeamScore {
 			earned = append(earned, missionTeam)

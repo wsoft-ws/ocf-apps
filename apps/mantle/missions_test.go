@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// 予約がdoneになったタイミングで、rookie(個人スコア)とteam(チーム合計)の
+// 予約がdoneになったタイミングで、rookie(個人スコア)・sniper(命中率)・team(チーム合計)の
 // ミッションがachievement_idsに追記されることを確かめる。
 func TestMissionsJudgedOnReservationDone(t *testing.T) {
 	s := testServer(t)
@@ -34,12 +34,12 @@ func TestMissionsJudgedOnReservationDone(t *testing.T) {
 	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", seat.ID), map[string]any{"user_id": alice.ID})
 
 	// rookie(10,000+)とteam(200,000+、1人チームなので個人スコアと同じ)の両方を満たすスコア。
-	// 小惑星は1発も撃っていないのでasteroidミッションも成立する。pod_idも割り当てて
-	// 「実際にプレイした」状態にする(未割り当てだとミッション対象から除外される)。
+	// 小惑星は1発も撃っていないのでasteroidミッションも成立する。命中率は90/100=90%でsniperも成立する。
+	// pod_idも割り当てて「実際にプレイした」状態にする(未割り当てだとミッション対象から除外される)。
 	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", seat.ID), map[string]any{
 		"pod_id": 1,
 		"score":  250_000,
-		"result": map[string]int64{"debris": 10},
+		"result": map[string]int64{"debris": 10, "shotsFired": 100, "shotsHit": 90},
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("report result: expected 200, got %d: %s", rec.Code, rec.Body.String())
@@ -64,7 +64,7 @@ func TestMissionsJudgedOnReservationDone(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &after); err != nil {
 		t.Fatalf("decode user: %v", err)
 	}
-	want := []int64{missionRookie, missionAsteroid, missionTeam}
+	want := []int64{missionRookie, missionSniper, missionAsteroid, missionTeam}
 	if len(after.AchievementIDs) != len(want) {
 		t.Fatalf("expected achievements %v, got %+v", want, after.AchievementIDs)
 	}
@@ -130,6 +130,68 @@ func TestMissionsNotJudgedWhenUnmet(t *testing.T) {
 	}
 	if len(after.AchievementIDs) != 0 {
 		t.Fatalf("expected no achievements, got %+v", after.AchievementIDs)
+	}
+}
+
+// sniperは命中率90%未満では成立せず、1発も撃っていない(shotsFired=0)場合も
+// 0割りで成立したことにならないことを確かめる。
+func TestMissionsSniperAccuracyBoundary(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	setup := func(name string, shotsFired, shotsHit int64) User {
+		rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{"name": name})
+		var u User
+		if err := json.Unmarshal(rec.Body.Bytes(), &u); err != nil {
+			t.Fatalf("decode user: %v", err)
+		}
+		rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+			"visit_at": time.Now().Add(time.Hour), "issuer": "staff", "type": "shooting",
+		})
+		var reservation Reservation
+		if err := json.Unmarshal(rec.Body.Bytes(), &reservation); err != nil {
+			t.Fatalf("decode reservation: %v", err)
+		}
+		rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/reservations/%d/attendees", reservation.ID), nil)
+		var seat Member
+		if err := json.Unmarshal(rec.Body.Bytes(), &seat); err != nil {
+			t.Fatalf("decode attendee: %v", err)
+		}
+		doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", seat.ID), map[string]any{"user_id": u.ID})
+		doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", seat.ID), map[string]any{
+			"pod_id": 1,
+			"score":  1,
+			"result": map[string]int64{"shotsFired": shotsFired, "shotsHit": shotsHit},
+		})
+		rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", reservation.ID), map[string]any{"status": "done"})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("mark done: expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d", u.ID), nil)
+		var after User
+		if err := json.Unmarshal(rec.Body.Bytes(), &after); err != nil {
+			t.Fatalf("decode user: %v", err)
+		}
+		return after
+	}
+
+	hasSniper := func(u User) bool {
+		for _, id := range u.AchievementIDs {
+			if id == missionSniper {
+				return true
+			}
+		}
+		return false
+	}
+
+	if u := setup("just-under", 100, 89); hasSniper(u) {
+		t.Fatalf("expected 89%% accuracy not to earn sniper, got %+v", u.AchievementIDs)
+	}
+	if u := setup("exactly", 100, 90); !hasSniper(u) {
+		t.Fatalf("expected 90%% accuracy to earn sniper, got %+v", u.AchievementIDs)
+	}
+	if u := setup("no-shots", 0, 0); hasSniper(u) {
+		t.Fatalf("expected zero shotsFired not to earn sniper, got %+v", u.AchievementIDs)
 	}
 }
 
