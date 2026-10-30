@@ -211,6 +211,16 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// ゲーム終了の区切りはstatus=doneへの更新で表現される。この時点でチーム全員の
+	// score/resultが揃っている前提でミッションを判定する(行ごとの結果を送る
+	// updateAttendeeの時点ではチーム合計がまだ揃わないため、ここでまとめて行う)。
+	if in.Status != nil && *in.Status == "done" && reservType == "shooting" {
+		if err := judgeMissions(r.Context(), tx, id); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+			return
+		}
+	}
+
 	if _, err := tx.Exec(r.Context(),
 		`UPDATE reserv SET
 		   visit_at = COALESCE($1, visit_at),

@@ -1,0 +1,81 @@
+package main
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// ミッションIDはgeofront側 data/pod.ts の MISSIONS 配列の並び順(1-indexed)と対応する。
+// sniper(2)とelemental(4)は判定に使えるデータがresultにまだ無いため未実装。
+const (
+	missionRookie   = 1
+	missionAsteroid = 3
+	missionTeam     = 5
+)
+
+const (
+	missionRookieScore = 10_000
+	missionTeamScore   = 200_000
+)
+
+// judgeMissions はshooting型予約がdoneになったタイミングで呼ぶ。チーム全員分の
+// score/resultが揃っている前提でミッション成否を判定し、新たに成功したミッションを
+// user_shooting.achievement_idsに追記する(呼び出し元のトランザクション内で実行)。
+func judgeMissions(ctx context.Context, tx pgx.Tx, reservID int64) error {
+	rows, err := tx.Query(ctx,
+		`SELECT m.user_id, sm.score, sm.result
+		 FROM reserv_member m
+		 JOIN reserv_shooting_member sm ON sm.reserv_member_id = m.id
+		 WHERE m.reserv_id = $1`, reservID)
+	if err != nil {
+		return err
+	}
+
+	type member struct {
+		userID *int64
+		score  int64
+		result map[string]int64
+	}
+	var members []member
+	var teamScore int64
+	for rows.Next() {
+		var m member
+		if err := rows.Scan(&m.userID, &m.score, &m.result); err != nil {
+			rows.Close()
+			return err
+		}
+		teamScore += m.score
+		members = append(members, m)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	for _, m := range members {
+		if m.userID == nil {
+			continue
+		}
+		var earned []int64
+		if m.score >= missionRookieScore {
+			earned = append(earned, missionRookie)
+		}
+		if m.result["asteroid"] == 0 {
+			earned = append(earned, missionAsteroid)
+		}
+		if teamScore >= missionTeamScore {
+			earned = append(earned, missionTeam)
+		}
+		if len(earned) == 0 {
+			continue
+		}
+		if _, err := tx.Exec(ctx,
+			`UPDATE user_shooting SET achievement_ids = (
+			   SELECT array_agg(DISTINCT e ORDER BY e) FROM unnest(achievement_ids || $1::bigint[]) e
+			 ) WHERE user_id = $2`, earned, *m.userID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
