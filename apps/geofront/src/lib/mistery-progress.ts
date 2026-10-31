@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
-import { advanceReservation } from "./current-user";
+import { advanceReservation, fetchReservation, type MisteryProgress as RemoteMisteryProgress } from "./current-user";
 import {
   CHAT,
   CHAT_AFTER_TRUTH,
@@ -126,8 +126,19 @@ function checkpointOf(p: Progress): number {
 }
 
 let reservId: number | null = null;
-let lastSentCheckpoint = -1;
-let lastSentStatus = "";
+let lastSentKey = "";
+
+/** 自分のチームの予約ID。モジュール変数に無ければlocalStorageから復元する */
+function resolveReservId(): number | null {
+  if (reservId !== null) return reservId;
+  try {
+    const saved = localStorage.getItem(RESERV_KEY);
+    if (saved) reservId = Number(saved);
+  } catch {
+    // 読めなければ報告・同期のどちらも諦める
+  }
+  return reservId;
+}
 
 /** 自分のチームの予約IDを覚える。覚えたら今の進捗をすぐ一度報告する */
 export function attachReservation(id: number) {
@@ -138,30 +149,110 @@ export function attachReservation(id: number) {
   } catch {
     // 保存できなくても、このタブの中では報告できる
   }
-  lastSentCheckpoint = -1;
-  lastSentStatus = "";
+  lastSentKey = "";
   reportProgress(read());
 }
 
-/** 段階やstatusが前回の報告から変わっていれば、予約へ前進のみの報告を送る */
+/** チームで共有する進行状態だけを取り出す(hintsShown等の端末ローカルなUI状態は含めない) */
+function sharedProgress(p: Progress): RemoteMisteryProgress {
+  return {
+    stage: p.stage,
+    found: p.found,
+    note_added: p.noteAdded,
+    ending_step: p.endingStep,
+    decoded: p.decoded,
+    approved: p.approved,
+    cleared_at: p.clearedAt,
+    started_at: p.startedAt,
+  };
+}
+
+/** 進行が前回の報告から変わっていれば、予約へ前進のみの報告を送る */
 function reportProgress(p: Progress) {
-  if (reservId === null) {
-    try {
-      const saved = localStorage.getItem(RESERV_KEY);
-      if (saved) reservId = Number(saved);
-    } catch {
-      // 読めなければ報告しない
-    }
-    if (reservId === null) return;
-  }
-  if (!isStarted(p)) return;
-  const checkpoint = checkpointOf(p);
+  const id = resolveReservId();
+  if (id === null || !isStarted(p)) return;
   const status: "playing" | "done" = isCleared(p) ? "done" : "playing";
-  if (checkpoint === lastSentCheckpoint && status === lastSentStatus) return;
-  lastSentCheckpoint = checkpoint;
-  lastSentStatus = status;
+  const payload = { status, checkpoint_id: checkpointOf(p), progress: sharedProgress(p) };
+  // checkpoint_idだけで重複判定すると、decoded/approvedのように同じcheckpointの
+  // まま変わるフィールドの報告が永遠にスキップされてしまうため、送信内容全体で見る。
+  const key = JSON.stringify(payload);
+  if (key === lastSentKey) return;
+  lastSentKey = key;
   // 報告は進行の邪魔をしない。失敗しても次の変化でまた送られる
-  void advanceReservation(reservId, { status, checkpoint_id: checkpoint }).catch(() => {});
+  void advanceReservation(id, payload).catch(() => {});
+}
+
+/**
+ * スタッフ操作(リセット/巻き戻し)の結果を、advance_onlyの前進ガードを外して
+ * サーバーへそのまま書く。前進のみの報告(reportProgress)だと、巻き戻した新しい
+ * 値は「後退」としてサーバーに拒否されるか、そもそも未着手(isStarted=false)で
+ * 送られもしないため、次のポーリングで他端末が報告していた古い(進んだ)progressが
+ * この端末に戻ってきてしまい、リセット/巻き戻しが見た目には何も起きずに終わる。
+ */
+function reportStaffOverride(p: Progress) {
+  const id = resolveReservId();
+  if (id === null) return;
+  const status: "playing" | "done" = isCleared(p) ? "done" : "playing";
+  const payload = { status, checkpoint_id: checkpointOf(p), progress: sharedProgress(p) };
+  lastSentKey = JSON.stringify(payload);
+  void advanceReservation(id, payload, false).catch(() => {});
+}
+
+/**
+ * ローカルの進行とチームの他端末の進行(ポーリングで取得したremote)を合わせる。
+ * 単純に「進んでいる方で丸ごと上書き」はしない: 段階1では複数端末が別々の部屋を
+ * 同時に見つけることがあり、checkpointが並んでいても発見済みの部屋の内容が違う
+ * ことがあるため。foundは和集合、真偽値はOR、ending_stepはmaxで合成し、stageは
+ * 両者のstageとfoundの和集合から再計算する(submitAnswerの閾値と同じ3部屋)。
+ * startedAt/clearedAtはタイムスタンプなのでmax/minせず、ローカルが無ければ採用する。
+ */
+function mergeSharedProgress(local: Progress, remote: RemoteMisteryProgress | null | undefined): Partial<Progress> | null {
+  if (!remote) return null;
+  const found = Array.from(new Set([...local.found, ...(remote.found as NightRoom[])]));
+  const merged: Partial<Progress> = {
+    startedAt: local.startedAt ?? remote.started_at,
+    stage: Math.max(local.stage, remote.stage, found.length >= 3 ? 2 : 0),
+    found,
+    noteAdded: local.noteAdded || remote.note_added,
+    endingStep: Math.max(local.endingStep, remote.ending_step),
+    decoded: local.decoded || remote.decoded,
+    approved: local.approved || remote.approved,
+    clearedAt: local.clearedAt ?? remote.cleared_at,
+  };
+  const changed = (Object.keys(merged) as (keyof typeof merged)[]).some(
+    (k) => JSON.stringify(merged[k]) !== JSON.stringify(local[k]),
+  );
+  return changed ? merged : null;
+}
+
+const SYNC_INTERVAL_MS = 4000;
+
+/**
+ * チームの他端末の進行を定期的に取り込んで、誰かが進めたら自分の画面も進むようにする。
+ * MisteryScreen(謎解きの全画面が経由する共通コンポーネント)で1回呼べば全画面に効く。
+ */
+export function useMisterySync() {
+  useEffect(() => {
+    let cancelled = false;
+    async function tick() {
+      const id = resolveReservId();
+      if (id === null) return;
+      try {
+        const reservation = await fetchReservation(id);
+        if (cancelled) return;
+        const patch = mergeSharedProgress(read(), reservation.progress);
+        if (patch) update(patch);
+      } catch {
+        // 次のtickでまた試す
+      }
+    }
+    void tick();
+    const timer = window.setInterval(tick, SYNC_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
 }
 
 /** 進行状況。サーバー描画中と初回のハイドレーション中は最初の状態を返す */
@@ -300,10 +391,13 @@ export function jumpToStage(stage: number) {
     clearedAt: null,
     noteAdded: stage >= 5,
   }));
+  // 後退ジャンプだと前進のみの通常報告では巻き戻せないため、ここだけ無条件に書く
+  reportStaffOverride(read());
 }
 
 export function resetProgress() {
   update(DEFAULTS);
+  reportStaffOverride(read());
 }
 
 /** 開いている記録(古い順) */

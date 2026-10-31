@@ -13,15 +13,34 @@ import (
 )
 
 type Reservation struct {
-	ID           int64     `json:"id"`
-	VisitAt      time.Time `json:"visit_at"`
-	CreatedAt    time.Time `json:"created_at"`
-	Issuer       string    `json:"issuer"`
-	Status       string    `json:"status"`
-	Type         string    `json:"type"`
-	TableID      *int64    `json:"table_id,omitempty"`
-	CheckpointID *int64    `json:"checkpoint_id,omitempty"`
-	Members      []Member  `json:"members,omitempty"`
+	ID           int64            `json:"id"`
+	VisitAt      time.Time        `json:"visit_at"`
+	CreatedAt    time.Time        `json:"created_at"`
+	Issuer       string           `json:"issuer"`
+	Status       string           `json:"status"`
+	Type         string           `json:"type"`
+	TableID      *int64           `json:"table_id,omitempty"`
+	CheckpointID *int64           `json:"checkpoint_id,omitempty"`
+	Progress     *MisteryProgress `json:"progress,omitempty"`
+	Members      []Member         `json:"members,omitempty"`
+}
+
+// MisteryProgress はgeofront側の謎解き進行(mistery-progress.ts の Progress)のうち、
+// チームの複数端末間で合わせる必要がある項目だけを持つ。ClearedAt/StartedAtはJSの
+// Date.now()と揃えてエポックミリ秒。
+// ClearedAt/StartedAtにomitemptyを付けない: geofront側はnull(未設定)を明示的に
+// 送ってくるが、omitemptyだとnil(未クリア等)のときキー自体が消え、クライアントの
+// `local ?? remote`マージがundefinedを拾ってnullのはずの値を巻き戻せなくする
+// (isCleared/isStartedがnullとの比較のため、未クリアなのにクリア済みと誤判定する)。
+type MisteryProgress struct {
+	Stage      int      `json:"stage"`
+	Found      []string `json:"found"`
+	NoteAdded  bool     `json:"note_added"`
+	EndingStep int      `json:"ending_step"`
+	Decoded    bool     `json:"decoded"`
+	Approved   bool     `json:"approved"`
+	ClearedAt  *int64   `json:"cleared_at"`
+	StartedAt  *int64   `json:"started_at"`
 }
 
 func validReservationStatus(status string) bool {
@@ -229,10 +248,10 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 func (s *server) scanReservationRow(ctx context.Context, id int64) (Reservation, error) {
 	var res Reservation
 	err := s.db.QueryRow(ctx,
-		`SELECT r.id, r.visit_at, r.created_at, r.issuer, r.status, r.type, m.table_id, m.checkpoint_id
+		`SELECT r.id, r.visit_at, r.created_at, r.issuer, r.status, r.type, m.table_id, m.checkpoint_id, m.progress
 		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
 		 WHERE r.id = $1`, id).
-		Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &res.CheckpointID)
+		Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &res.CheckpointID, &res.Progress)
 	return res, err
 }
 
@@ -299,11 +318,12 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in struct {
-		VisitAt      *time.Time `json:"visit_at"`
-		Issuer       *string    `json:"issuer"`
-		Status       *string    `json:"status"`
-		TableID      *int64     `json:"table_id"`
-		CheckpointID *int64     `json:"checkpoint_id"`
+		VisitAt      *time.Time       `json:"visit_at"`
+		Issuer       *string          `json:"issuer"`
+		Status       *string          `json:"status"`
+		TableID      *int64           `json:"table_id"`
+		CheckpointID *int64           `json:"checkpoint_id"`
+		Progress     *MisteryProgress `json:"progress"`
 		// AdvanceOnly: 謎解きアプリ(geofront)からの自動進捗報告のように、進行を
 		// 前に進めることしかしない更新であることを表す。チーム内の複数端末が
 		// それぞれ報告しても、遅れた端末が進行を巻き戻さないようにする。
@@ -341,8 +361,8 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if (in.TableID != nil || in.CheckpointID != nil) && reservType != "mistery" {
-		writeError(w, r, http.StatusBadRequest, "table_id/checkpoint_id can only be set on a mistery reservation")
+	if (in.TableID != nil || in.CheckpointID != nil || in.Progress != nil) && reservType != "mistery" {
+		writeError(w, r, http.StatusBadRequest, "table_id/checkpoint_id/progress can only be set on a mistery reservation")
 		return
 	}
 
@@ -400,21 +420,42 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 
 	// reserv_mistery_teamはreservと1:1の付帯情報で、作成時には行を作らない
 	// (typeがmisteryでも空のテーブル/チェックポイントで行を持たせる必要はないため)。
-	// ここで初めてtable_id/checkpoint_idが来た時にUPSERTする。
-	if in.TableID != nil || in.CheckpointID != nil {
+	// ここで初めてtable_id/checkpoint_id/progressが来た時にUPSERTする。
+	if in.TableID != nil || in.CheckpointID != nil || in.Progress != nil {
 		// 前進のみ($4)の場合、checkpoint_idは今より大きい値が来たときだけ進める
 		// (GREATESTはNULLを無視するので、初回や未指定は既存/新規の非NULL側を採る)。
-		// 運営の手動更新では送った値をそのまま書く。
+		// progressも同じ基準(advance_only時はcheckpoint_idが既存以上のときだけ
+		// 上書き)で前進のみにする。チーム内の複数端末がほぼ同時にそれぞれの
+		// foundを報告すると、片方のfoundが一時的に欠けることがあるが、各端末が
+		// 定期ポーリングで互いのfoundを取り込んで再報告するため数秒で自己修復する。
+		// decoded/approvedはcheckpoint_idが変わらないまま真偽値だけ変わる更新
+		// (エンディングの同じステップ内の解読/承認)なので、checkpoint_idが並ぶ
+		// 2台が前後して報告すると後着が先着のtrue側を一時的にfalseへ戻すことが
+		// あるが、どちらかの端末が次のステップへ進めば(trueを保ったまま)その
+		// 報告で上書きされ直るので、foundと同じく一時的な食い違いとして許容する。
+		// (ponytail: ここでJSONBの配列・フィールドをマージする実装はしない。
+		// upgrade path: 本当に欠落/巻き戻りが問題になるならSQL側でfound配列や
+		// decoded/approvedをフィールド単位でマージする)。
+		// 運営の手動更新($4=false)では両方とも送った値をそのまま書く。
 		if _, err := tx.Exec(r.Context(), `
-			INSERT INTO reserv_mistery_team (reserv_id, table_id, checkpoint_id)
-			VALUES ($1, $2, $3)
+			INSERT INTO reserv_mistery_team (reserv_id, table_id, checkpoint_id, progress)
+			VALUES ($1, $2, $3, $5)
 			ON CONFLICT (reserv_id) DO UPDATE SET
 			  table_id = COALESCE(EXCLUDED.table_id, reserv_mistery_team.table_id),
 			  checkpoint_id = COALESCE(
 			    CASE WHEN $4 THEN GREATEST(reserv_mistery_team.checkpoint_id, EXCLUDED.checkpoint_id)
 			         ELSE EXCLUDED.checkpoint_id END,
-			    reserv_mistery_team.checkpoint_id)
-			`, id, in.TableID, in.CheckpointID, in.AdvanceOnly); err != nil {
+			    reserv_mistery_team.checkpoint_id),
+			  progress = CASE
+			    WHEN EXCLUDED.progress IS NULL THEN reserv_mistery_team.progress
+			    WHEN NOT $4 THEN EXCLUDED.progress
+			    WHEN EXCLUDED.checkpoint_id IS NOT NULL
+			         AND (reserv_mistery_team.checkpoint_id IS NULL
+			              OR EXCLUDED.checkpoint_id >= reserv_mistery_team.checkpoint_id)
+			      THEN EXCLUDED.progress
+			    ELSE reserv_mistery_team.progress
+			  END
+			`, id, in.TableID, in.CheckpointID, in.AdvanceOnly, in.Progress); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 			return
 		}

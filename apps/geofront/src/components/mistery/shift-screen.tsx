@@ -1,7 +1,7 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { startWork } from "../../lib/mistery-progress";
+import { isStarted, startWork, useMisteryProgress } from "../../lib/mistery-progress";
 import { formatClock, isWaiting, useMyTeam, useNow } from "../../lib/team";
 import { ArrivalNotice } from "./chat-entries";
 import { ItemIcon } from "./item-icons";
@@ -19,8 +19,13 @@ export function ShiftScreen() {
   const now = useNow();
   const navigate = useNavigate();
   const [checking, setChecking] = useState(false);
+  const progress = useMisteryProgress();
   const team = teamState.status === "ready" ? teamState.team : null;
   const waiting = team !== null && isWaiting(team, now);
+
+  // チームの他端末が業務を開始すると、同期でこの端末のstartedAtも入るので
+  // 待機画面に留まらず追従する(このスクリーン自体は進行を表示しないため)。
+  if (isStarted(progress)) return <Navigate to="/mistery" replace />;
 
   return (
     <MisteryScreen

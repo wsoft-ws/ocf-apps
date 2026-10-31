@@ -56,6 +56,11 @@ CREATE TABLE IF NOT EXISTS reserv_mistery_team (
     checkpoint_id BIGINT
 );
 
+-- progress: チームで共有する進行状態(JSONB)。mistery-progress.tsのProgressのうち、
+-- 複数端末間で合わせる必要がある項目のみ(stage/found/note_added/ending_step/
+-- decoded/approved/cleared_at/started_at)。hintsShown等の端末ローカルなUI状態は含めない。
+ALTER TABLE reserv_mistery_team ADD COLUMN IF NOT EXISTS progress JSONB;
+
 -- reserv_member: チームの空き枠/割り当て済みメンバー。user_idは未割り当てを許容する
 -- (予約登録後、ユーザーがセルフサービスで割り当てるため)。人数上限はテーブル構造では
 -- 持たず、shootingのみアプリ層のCOUNTチェックで3名までに制限する(misteryは上限なし)。
