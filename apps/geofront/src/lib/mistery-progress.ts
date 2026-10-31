@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import { advanceReservation } from "./current-user";
 import {
   CHAT,
   CHAT_AFTER_TRUTH,
@@ -51,6 +52,8 @@ export type ChatEntry =
   | { kind: "go" };
 
 const STORAGE_KEY = "ocf.mistery-progress";
+/** 進捗の報告先(自分のチームの予約ID)。端末をまたいでも報告できるよう保存する */
+const RESERV_KEY = "ocf.mistery-reserv-id";
 
 const DEFAULTS: Progress = {
   startedAt: null,
@@ -102,6 +105,56 @@ function update(patch: Partial<Progress> | ((p: Progress) => Partial<Progress>))
     // 保存できなくても、このタブの中では続けられる
   }
   for (const listener of listeners) listener();
+  reportProgress(current);
+}
+
+// --- 進捗の報告(運営がmccで把握できるよう、予約へ段階とstatusを送る) ---
+
+/** 進行を1本の整数チェックポイント(0〜12)にまとめる。常に前に進むだけの値 */
+function checkpointOf(p: Progress): number {
+  if (!isStarted(p)) return 0;
+  if (p.stage < 5) return p.stage + 1; // 段階0〜4 → 1〜5
+  if (!p.noteAdded) return 6; // 真相に到達(エンディング前)
+  return 7 + p.endingStep; // 検疫室の6ステップ → 7〜12(12でクリア)
+}
+
+let reservId: number | null = null;
+let lastSentCheckpoint = -1;
+let lastSentStatus = "";
+
+/** 自分のチームの予約IDを覚える。覚えたら今の進捗をすぐ一度報告する */
+export function attachReservation(id: number) {
+  if (reservId === id) return;
+  reservId = id;
+  try {
+    localStorage.setItem(RESERV_KEY, String(id));
+  } catch {
+    // 保存できなくても、このタブの中では報告できる
+  }
+  lastSentCheckpoint = -1;
+  lastSentStatus = "";
+  reportProgress(read());
+}
+
+/** 段階やstatusが前回の報告から変わっていれば、予約へ前進のみの報告を送る */
+function reportProgress(p: Progress) {
+  if (reservId === null) {
+    try {
+      const saved = localStorage.getItem(RESERV_KEY);
+      if (saved) reservId = Number(saved);
+    } catch {
+      // 読めなければ報告しない
+    }
+    if (reservId === null) return;
+  }
+  if (!isStarted(p)) return;
+  const checkpoint = checkpointOf(p);
+  const status: "playing" | "done" = isCleared(p) ? "done" : "playing";
+  if (checkpoint === lastSentCheckpoint && status === lastSentStatus) return;
+  lastSentCheckpoint = checkpoint;
+  lastSentStatus = status;
+  // 報告は進行の邪魔をしない。失敗しても次の変化でまた送られる
+  void advanceReservation(reservId, { status, checkpoint_id: checkpoint }).catch(() => {});
 }
 
 /** 進行状況。サーバー描画中と初回のハイドレーション中は最初の状態を返す */

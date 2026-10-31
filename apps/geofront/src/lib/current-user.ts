@@ -258,6 +258,23 @@ export async function fetchMyReservation(userId: number, type: "mistery" | "shoo
   return (await res.json()) as Reservation;
 }
 
+/**
+ * 謎解きの進捗を予約に報告する。advance_only付きなので、チーム内の複数端末が
+ * それぞれ報告しても、遅れた端末が進行(status/checkpoint_id)を巻き戻さない。
+ * 運営はmccの予約(CASE)詳細でこの値を見られる。
+ */
+export async function advanceReservation(
+  id: number,
+  input: { status?: "playing" | "done"; checkpoint_id?: number },
+): Promise<void> {
+  const res = await fetch(`/api/reservations/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...input, advance_only: true }),
+  });
+  if (!res.ok) throw new Error("failed to advance reservation");
+}
+
 export type FriendCodeOwner = {
   id: number;
   name: string;

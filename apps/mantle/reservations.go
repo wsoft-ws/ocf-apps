@@ -33,6 +33,22 @@ func validReservationStatus(status string) bool {
 	}
 }
 
+// reservationStatusRank は前進のみ(advance_only)の更新で、statusが前に進む更新か
+// どうかを判定するための順序。accepted→playing→doneの一方向だけを許す。
+// canceled/errorは運営が手動で付ける終端状態なので、自動報告では上書きしない(-1)。
+func reservationStatusRank(status string) int {
+	switch status {
+	case "accepted":
+		return 0
+	case "playing":
+		return 1
+	case "done":
+		return 2
+	default: // canceled, error
+		return -1
+	}
+}
+
 func validReservationType(t string) bool {
 	switch t {
 	case "mistery", "shooting":
@@ -277,6 +293,11 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		Status       *string    `json:"status"`
 		TableID      *int64     `json:"table_id"`
 		CheckpointID *int64     `json:"checkpoint_id"`
+		// AdvanceOnly: 謎解きアプリ(geofront)からの自動進捗報告のように、進行を
+		// 前に進めることしかしない更新であることを表す。チーム内の複数端末が
+		// それぞれ報告しても、遅れた端末が進行を巻き戻さないようにする。
+		// 運営(mcc)からの手動編集では付けず、従来どおり送った値をそのまま書く。
+		AdvanceOnly bool `json:"advance_only"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, r, http.StatusBadRequest, "invalid request body")
@@ -312,6 +333,13 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	if (in.TableID != nil || in.CheckpointID != nil) && reservType != "mistery" {
 		writeError(w, r, http.StatusBadRequest, "table_id/checkpoint_id can only be set on a mistery reservation")
 		return
+	}
+
+	// 前進のみの報告では、statusを後退させたり終端状態(canceled/error/done)から
+	// 引き戻したりしない。前に進まない報告はstatusの指定が無かったものとして扱う。
+	if in.AdvanceOnly && in.Status != nil &&
+		reservationStatusRank(*in.Status) <= reservationStatusRank(currentStatus) {
+		in.Status = nil
 	}
 
 	// 時間を移動した、またはキャンセル/エラーから復帰して改めてその枠を占有する
@@ -363,13 +391,19 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	// (typeがmisteryでも空のテーブル/チェックポイントで行を持たせる必要はないため)。
 	// ここで初めてtable_id/checkpoint_idが来た時にUPSERTする。
 	if in.TableID != nil || in.CheckpointID != nil {
+		// 前進のみ($4)の場合、checkpoint_idは今より大きい値が来たときだけ進める
+		// (GREATESTはNULLを無視するので、初回や未指定は既存/新規の非NULL側を採る)。
+		// 運営の手動更新では送った値をそのまま書く。
 		if _, err := tx.Exec(r.Context(), `
 			INSERT INTO reserv_mistery_team (reserv_id, table_id, checkpoint_id)
 			VALUES ($1, $2, $3)
 			ON CONFLICT (reserv_id) DO UPDATE SET
 			  table_id = COALESCE(EXCLUDED.table_id, reserv_mistery_team.table_id),
-			  checkpoint_id = COALESCE(EXCLUDED.checkpoint_id, reserv_mistery_team.checkpoint_id)
-			`, id, in.TableID, in.CheckpointID); err != nil {
+			  checkpoint_id = COALESCE(
+			    CASE WHEN $4 THEN GREATEST(reserv_mistery_team.checkpoint_id, EXCLUDED.checkpoint_id)
+			         ELSE EXCLUDED.checkpoint_id END,
+			    reserv_mistery_team.checkpoint_id)
+			`, id, in.TableID, in.CheckpointID, in.AdvanceOnly); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 			return
 		}

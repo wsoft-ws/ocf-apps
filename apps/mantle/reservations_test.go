@@ -294,6 +294,69 @@ func TestMisteryReservation(t *testing.T) {
 	}
 }
 
+// 前進のみ(advance_only)の更新では、謎解きアプリの複数端末がそれぞれ進捗を
+// 報告しても、checkpoint_id/statusが後退しないことを確認する。運営(mcc)の
+// 手動更新(advance_onlyなし)では送った値がそのまま入る。
+func TestMisteryReservationAdvanceOnly(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC),
+		"issuer":   "staff-a",
+		"type":     "mistery",
+	})
+	var created Reservation
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+
+	patch := func(body map[string]any) Reservation {
+		t.Helper()
+		rec := doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", created.ID), body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("patch %v: expected 200, got %d: %s", body, rec.Code, rec.Body.String())
+		}
+		var r Reservation
+		if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil {
+			t.Fatalf("decode patch response: %v", err)
+		}
+		return r
+	}
+
+	// ある端末が段階3まで進めて、業務開始(playing)を報告する
+	got := patch(map[string]any{"status": "playing", "checkpoint_id": 3, "advance_only": true})
+	if got.Status != "playing" || got.CheckpointID == nil || *got.CheckpointID != 3 {
+		t.Fatalf("after advance to 3: %+v", got)
+	}
+
+	// 遅れた端末が段階1を報告しても、進行は巻き戻らない
+	got = patch(map[string]any{"status": "playing", "checkpoint_id": 1, "advance_only": true})
+	if got.CheckpointID == nil || *got.CheckpointID != 3 {
+		t.Fatalf("backward checkpoint should be ignored: %+v", got)
+	}
+
+	// 先に進む報告は反映される
+	got = patch(map[string]any{"checkpoint_id": 5, "advance_only": true})
+	if got.CheckpointID == nil || *got.CheckpointID != 5 {
+		t.Fatalf("forward checkpoint should apply: %+v", got)
+	}
+
+	// クリア(done)後に、別端末のplaying報告でstatusが引き戻らない
+	got = patch(map[string]any{"status": "done", "checkpoint_id": 12, "advance_only": true})
+	if got.Status != "done" || got.CheckpointID == nil || *got.CheckpointID != 12 {
+		t.Fatalf("after done: %+v", got)
+	}
+	got = patch(map[string]any{"status": "playing", "checkpoint_id": 6, "advance_only": true})
+	if got.Status != "done" || *got.CheckpointID != 12 {
+		t.Fatalf("playing after done should be ignored: %+v", got)
+	}
+
+	// 運営の手動更新(advance_onlyなし)は、後退でもそのまま書ける(やり直し対応)
+	got = patch(map[string]any{"status": "playing", "checkpoint_id": 2})
+	if got.Status != "playing" || *got.CheckpointID != 2 {
+		t.Fatalf("manual override should apply: %+v", got)
+	}
+}
+
 // shootingは筐体が1台なので同じ枠に2件目を取ろうとすると409、misteryはテーブルが
 // 複数あるので5件目まで取れて6件目で409になることを確認する。
 func TestReservationSlotCapacity(t *testing.T) {
