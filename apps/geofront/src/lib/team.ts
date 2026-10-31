@@ -87,3 +87,9 @@ export function formatCountdown(until: Date, now: Date) {
   const mmss = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return h > 0 ? `${h}:${mmss}` : mmss;
 }
+
+/** 謎解きのグループの人数(書き置きの絵の人数)。わからなければ4人 */
+export function useGroupSize(): number {
+  const state = useMyTeam("mistery");
+  return state.status === "ready" && state.team.people > 0 ? state.team.people : 4;
+}

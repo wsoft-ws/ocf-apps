@@ -1,7 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { isCleared, unlockedRecords, useMisteryProgress, useMisterySync } from "../../lib/mistery-progress";
+import {
+  canGoShooting,
+  finishShooting,
+  unlockedRecords,
+  useMisteryProgress,
+  useMisterySync,
+} from "../../lib/mistery-progress";
+import { useShootingDone, useShootingPolling } from "../../lib/shooting-booking";
 import { AppWindow } from "../app-window";
 import { useStage } from "../flow/stage-context";
 import { LockIcon } from "../pod/pod-icon";
@@ -46,6 +53,7 @@ export function MisteryScreen({
 }) {
   const [staffOpen, setStaffOpen] = useState(false);
   useMisterySync();
+  useShootingReturn();
 
   return (
     <Screen
@@ -90,7 +98,7 @@ function MisteryTabs({ current }: { current: MisteryTab }) {
           className="app-tabs__tab"
           // /mistery は他のタブの親パスなので、完全一致のときだけLinkに選択中と判定させる
           activeOptions={{ exact: tab === "chat" }}
-          // 検疫室(/mistery/quarantine)はチャットタブの中なので、選択中は画面側から指定する
+          // 貸出申請(/mistery/loan)はチャットタブの中なので、選択中は画面側から指定する
           aria-current={tab === current ? "page" : undefined}
         >
           {label}
@@ -129,14 +137,28 @@ function StaffLogo({ onLongPress }: { onLongPress: () => void }) {
   );
 }
 
-/** シューティングへの入口。謎解きをクリアした端末だけ開く */
+/**
+ * 発進許可証を出したあと(段階6)、予約したシューティングを遊び終えたら翌朝の書き置きへ進める。
+ * シューティングの結果はshuttleが予約をdoneにすることで届くので、段階6の間だけ予約を見に行く。
+ */
+function useShootingReturn() {
+  const progress = useMisteryProgress();
+  const waiting = progress.stage === 6;
+  const done = useShootingDone();
+  useShootingPolling(waiting);
+  useEffect(() => {
+    if (waiting && done) finishShooting();
+  }, [waiting, done]);
+}
+
+/** シューティングへの入口。予約があるチームが貸出申請を通したあとに開く */
 function ShootingChip() {
   const { travel, travelButtonRef } = useStage();
   const progress = useMisteryProgress();
 
-  if (!isCleared(progress)) {
+  if (!canGoShooting(progress)) {
     return (
-      <span className="shooting-chip shooting-chip--locked" title="謎解きをクリアすると開きます">
+      <span className="shooting-chip shooting-chip--locked" title="貸出申請が承認されると開きます">
         <LockIcon size={12} color="currentColor" />
         シューティング
       </span>

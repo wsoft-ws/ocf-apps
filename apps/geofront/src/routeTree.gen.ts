@@ -21,8 +21,8 @@ import { Route as StageBlastRankingRouteImport } from './routes/_stage/blast/ran
 import { Route as StageBlastTicketRouteImport } from './routes/_stage/blast/ticket'
 import { Route as StageMisteryIndexRouteImport } from './routes/_stage/mistery/index'
 import { Route as StageMisteryItemsRouteImport } from './routes/_stage/mistery/items'
+import { Route as StageMisteryLoanRouteImport } from './routes/_stage/mistery/loan'
 import { Route as StageMisteryMapRouteImport } from './routes/_stage/mistery/map'
-import { Route as StageMisteryQuarantineRouteImport } from './routes/_stage/mistery/quarantine'
 import { Route as StageMisteryShiftRouteImport } from './routes/_stage/mistery/shift'
 import { Route as StageMisteryRecordsIndexRouteImport } from './routes/_stage/mistery/records/index'
 import { Route as StageMisteryRecordsRecordRouteImport } from './routes/_stage/mistery/records/$record'
@@ -86,14 +86,14 @@ const StageMisteryItemsRoute = StageMisteryItemsRouteImport.update({
   path: '/items',
   getParentRoute: () => StageMisteryRouteRoute,
 } as any)
+const StageMisteryLoanRoute = StageMisteryLoanRouteImport.update({
+  id: '/loan',
+  path: '/loan',
+  getParentRoute: () => StageMisteryRouteRoute,
+} as any)
 const StageMisteryMapRoute = StageMisteryMapRouteImport.update({
   id: '/map',
   path: '/map',
-  getParentRoute: () => StageMisteryRouteRoute,
-} as any)
-const StageMisteryQuarantineRoute = StageMisteryQuarantineRouteImport.update({
-  id: '/quarantine',
-  path: '/quarantine',
   getParentRoute: () => StageMisteryRouteRoute,
 } as any)
 const StageMisteryShiftRoute = StageMisteryShiftRouteImport.update({
@@ -124,8 +124,8 @@ export interface FileRoutesByFullPath {
   '/blast/ranking': typeof StageBlastRankingRoute
   '/blast/ticket': typeof StageBlastTicketRoute
   '/mistery/items': typeof StageMisteryItemsRoute
+  '/mistery/loan': typeof StageMisteryLoanRoute
   '/mistery/map': typeof StageMisteryMapRoute
-  '/mistery/quarantine': typeof StageMisteryQuarantineRoute
   '/mistery/shift': typeof StageMisteryShiftRoute
   '/blast/': typeof StageBlastIndexRoute
   '/mistery/': typeof StageMisteryIndexRoute
@@ -140,8 +140,8 @@ export interface FileRoutesByTo {
   '/blast/ranking': typeof StageBlastRankingRoute
   '/blast/ticket': typeof StageBlastTicketRoute
   '/mistery/items': typeof StageMisteryItemsRoute
+  '/mistery/loan': typeof StageMisteryLoanRoute
   '/mistery/map': typeof StageMisteryMapRoute
-  '/mistery/quarantine': typeof StageMisteryQuarantineRoute
   '/mistery/shift': typeof StageMisteryShiftRoute
   '/blast': typeof StageBlastIndexRoute
   '/mistery': typeof StageMisteryIndexRoute
@@ -160,8 +160,8 @@ export interface FileRoutesById {
   '/_stage/blast/ranking': typeof StageBlastRankingRoute
   '/_stage/blast/ticket': typeof StageBlastTicketRoute
   '/_stage/mistery/items': typeof StageMisteryItemsRoute
+  '/_stage/mistery/loan': typeof StageMisteryLoanRoute
   '/_stage/mistery/map': typeof StageMisteryMapRoute
-  '/_stage/mistery/quarantine': typeof StageMisteryQuarantineRoute
   '/_stage/mistery/shift': typeof StageMisteryShiftRoute
   '/_stage/blast/': typeof StageBlastIndexRoute
   '/_stage/mistery/': typeof StageMisteryIndexRoute
@@ -180,8 +180,8 @@ export interface FileRouteTypes {
     | '/blast/ranking'
     | '/blast/ticket'
     | '/mistery/items'
+    | '/mistery/loan'
     | '/mistery/map'
-    | '/mistery/quarantine'
     | '/mistery/shift'
     | '/blast/'
     | '/mistery/'
@@ -196,8 +196,8 @@ export interface FileRouteTypes {
     | '/blast/ranking'
     | '/blast/ticket'
     | '/mistery/items'
+    | '/mistery/loan'
     | '/mistery/map'
-    | '/mistery/quarantine'
     | '/mistery/shift'
     | '/blast'
     | '/mistery'
@@ -215,8 +215,8 @@ export interface FileRouteTypes {
     | '/_stage/blast/ranking'
     | '/_stage/blast/ticket'
     | '/_stage/mistery/items'
+    | '/_stage/mistery/loan'
     | '/_stage/mistery/map'
-    | '/_stage/mistery/quarantine'
     | '/_stage/mistery/shift'
     | '/_stage/blast/'
     | '/_stage/mistery/'
@@ -315,18 +315,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StageMisteryItemsRouteImport
       parentRoute: typeof StageMisteryRouteRoute
     }
+    '/_stage/mistery/loan': {
+      id: '/_stage/mistery/loan'
+      path: '/loan'
+      fullPath: '/mistery/loan'
+      preLoaderRoute: typeof StageMisteryLoanRouteImport
+      parentRoute: typeof StageMisteryRouteRoute
+    }
     '/_stage/mistery/map': {
       id: '/_stage/mistery/map'
       path: '/map'
       fullPath: '/mistery/map'
       preLoaderRoute: typeof StageMisteryMapRouteImport
-      parentRoute: typeof StageMisteryRouteRoute
-    }
-    '/_stage/mistery/quarantine': {
-      id: '/_stage/mistery/quarantine'
-      path: '/quarantine'
-      fullPath: '/mistery/quarantine'
-      preLoaderRoute: typeof StageMisteryQuarantineRouteImport
       parentRoute: typeof StageMisteryRouteRoute
     }
     '/_stage/mistery/shift': {
@@ -375,8 +375,8 @@ const StageBlastRouteRouteWithChildren = StageBlastRouteRoute._addFileChildren(
 
 interface StageMisteryRouteRouteChildren {
   StageMisteryItemsRoute: typeof StageMisteryItemsRoute
+  StageMisteryLoanRoute: typeof StageMisteryLoanRoute
   StageMisteryMapRoute: typeof StageMisteryMapRoute
-  StageMisteryQuarantineRoute: typeof StageMisteryQuarantineRoute
   StageMisteryShiftRoute: typeof StageMisteryShiftRoute
   StageMisteryIndexRoute: typeof StageMisteryIndexRoute
   StageMisteryRecordsRecordRoute: typeof StageMisteryRecordsRecordRoute
@@ -385,8 +385,8 @@ interface StageMisteryRouteRouteChildren {
 
 const StageMisteryRouteRouteChildren: StageMisteryRouteRouteChildren = {
   StageMisteryItemsRoute: StageMisteryItemsRoute,
+  StageMisteryLoanRoute: StageMisteryLoanRoute,
   StageMisteryMapRoute: StageMisteryMapRoute,
-  StageMisteryQuarantineRoute: StageMisteryQuarantineRoute,
   StageMisteryShiftRoute: StageMisteryShiftRoute,
   StageMisteryIndexRoute: StageMisteryIndexRoute,
   StageMisteryRecordsRecordRoute: StageMisteryRecordsRecordRoute,

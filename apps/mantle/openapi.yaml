@@ -604,14 +604,13 @@ components:
           type: array
           items:
             type: string
-        note_added:
-          type: boolean
-        ending_step:
-          type: integer
-        decoded:
-          type: boolean
         approved:
           type: boolean
+          description: 最終問題(在庫貸出申請書)が承認されたか
+        booked:
+          type: boolean
+          nullable: true
+          description: 申請が承認されたときにシューティングの予約があったか(エンディングの分岐)。承認前はnull
         cleared_at:
           type: integer
           format: int64

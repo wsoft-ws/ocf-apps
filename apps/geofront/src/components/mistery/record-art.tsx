@@ -1,5 +1,5 @@
 import scratchesUrl from "../../assets/meteor-scratches.jpg";
-import { NoteDrawing } from "./item-icons";
+import { PostDrawing } from "./item-icons";
 
 /** 防犯カメラ 4F-02 の1コマ */
 export function CameraFrame() {
@@ -144,9 +144,9 @@ export function ScratchesPhoto({ rounded = false }: { rounded?: boolean }) {
   );
 }
 
-export type ViewerItem = "cam" | "weight" | "scratch" | "note";
+export type ViewerItem = "cam" | "weight" | "scratch" | "post";
 
-export function ViewerArt({ item }: { item: ViewerItem }) {
+export function ViewerArt({ item, people }: { item: ViewerItem; people?: number }) {
   switch (item) {
     case "cam":
       return <CameraFrame />;
@@ -154,10 +154,10 @@ export function ViewerArt({ item }: { item: ViewerItem }) {
       return <WeightGraph />;
     case "scratch":
       return <ScratchesPhoto />;
-    case "note":
+    case "post":
       return (
         <div className="viewer__note">
-          <NoteDrawing />
+          <PostDrawing people={people} />
         </div>
       );
   }

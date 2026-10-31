@@ -6,13 +6,16 @@ import {
   isStarted,
   jumpToStage,
   resetProgress,
+  setBookingOverride,
   stateLabel,
   useMisteryProgress,
 } from "../../lib/mistery-progress";
+import { useShootingBooking } from "../../lib/shooting-booking";
+import { formatClock } from "../../lib/team";
 
 const PIN = "2424";
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "←"];
-const JUMPS = ["① 箱", "② 地図", "③ メモ", "④ 傷", "⑤ 方角", "エンディング"];
+const JUMPS = ["① 保管場所", "② 地図", "③ メモ", "④ 傷", "⑤ 方角", "申請書", "発進前", "書き置き"];
 
 /** スタッフモード。PINのあと、段階ジャンプ・正解を入力・リセットができる */
 export function StaffSheet({ onClose }: { onClose: () => void }) {
@@ -77,21 +80,23 @@ function PinPad({ onUnlock }: { onUnlock: () => void }) {
 function StaffActions({ onClose }: { onClose: () => void }) {
   const progress = useMisteryProgress();
   const navigate = useNavigate();
+  const booking = useShootingBooking();
   const [resetArmed, setResetArmed] = useState(false);
-  const endingOpen = progress.noteAdded;
+  const hasBooking = booking.status === "booked";
+  const booked = progress.bookingOverride ?? hasBooking;
 
   function jump(stage: number) {
-    jumpToStage(stage);
+    jumpToStage(stage, hasBooking);
     onClose();
-    void navigate({ to: stage >= 5 ? "/mistery/quarantine" : "/mistery" });
+    void navigate({ to: stage === 5 ? "/mistery/loan" : "/mistery" });
   }
 
   function answer() {
     const before = progress;
-    enterCorrectAnswer();
+    enterCorrectAnswer(hasBooking);
     onClose();
-    if (!isStarted(before)) void navigate({ to: "/mistery" });
-    else if (before.stage >= 5 && !before.noteAdded) void navigate({ to: "/mistery/quarantine" });
+    // 申請書の上で押したら、提出してチャットへもどる
+    if (!isStarted(before) || before.stage === 5) void navigate({ to: "/mistery" });
   }
 
   function reset() {
@@ -103,7 +108,10 @@ function StaffActions({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="staff">
-      <span className="staff__state">いまの状態：{stateLabel(progress)}</span>
+      <span className="staff__state">
+        いまの状態：{stateLabel(progress)}　／　シューティング{" "}
+        {booked ? `${booking.status === "booked" ? formatClock(booking.at) : ""} 予約あり` : "予約なし"}
+      </span>
       <span className="staff__label">段階へジャンプ</span>
       <div className="staff__jumps">
         {JUMPS.map((label, i) => (
@@ -111,13 +119,16 @@ function StaffActions({ onClose }: { onClose: () => void }) {
             key={label}
             type="button"
             className="staff__jump"
-            aria-pressed={(i < 5 && progress.stage === i && !endingOpen) || (i === 5 && endingOpen)}
+            aria-pressed={isStarted(progress) && progress.stage === i}
             onClick={() => jump(i)}
           >
             {label}
           </button>
         ))}
       </div>
+      <button type="button" className="staff__toggle" onClick={() => setBookingOverride(!booked)}>
+        {booked ? "シューティング予約：あり → なしにする" : "シューティング予約：なし → ありにする"}
+      </button>
       <div className="staff__actions">
         <button type="button" className="mistery-button staff__action" onClick={answer}>
           正解を入力

@@ -1,5 +1,5 @@
-import { HINTS, QUESTIONS } from "../../data/mistery";
-import { toggleHint, useMisteryProgress } from "../../lib/mistery-progress";
+import { HINTS } from "../../data/mistery";
+import { questionOf, toggleHint, useMisteryProgress } from "../../lib/mistery-progress";
 
 export function HintButton({ onClick }: { onClick: () => void }) {
   return (
@@ -15,7 +15,8 @@ export function HintButton({ onClick }: { onClick: () => void }) {
 /** 回答ドックの「ヒント」から開くシート。いまの段階のヒント1・2を開ける */
 export function HintSheet({ onClose }: { onClose: () => void }) {
   const progress = useMisteryProgress();
-  const stage = Math.min(progress.stage, 4);
+  const { stage } = progress;
+  const hints = HINTS[stage] ?? [];
 
   return (
     <div className="sheet-layer">
@@ -31,8 +32,8 @@ export function HintSheet({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="sheet__body">
-          <span className="hints__question">{QUESTIONS[stage].text}</span>
-          {HINTS[stage].map(([label, ...texts], i) => (
+          <span className="hints__question">{questionOf(stage, progress.day)}</span>
+          {hints.map(([label, ...texts], i) => (
             <div key={label} className="hints__card">
               <span className="hints__label">{label}</span>
               <div className="hints__buttons">

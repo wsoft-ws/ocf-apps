@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { useMisteryProgress } from "../../lib/mistery-progress";
-import { ItemIcon, NoteDrawing } from "./item-icons";
+import { useGroupSize } from "../../lib/team";
+import { ItemIcon, PostDrawing } from "./item-icons";
 import { MisteryScreen } from "./mistery-screen";
 import { PhotoViewer } from "./photo-viewer";
 
@@ -13,9 +14,10 @@ const ITEMS = [
   { no: 5, name: "透明フィルム2", note: "写しA・B・C（3枚の円）" },
 ] as const;
 
-/** 受付で渡したクリアファイルの中身。真相のあとは書き置きの写真が加わる */
+/** 受付で渡したクリアファイルの中身。翌朝には書き置きの写真が加わる */
 export function ItemsScreen() {
   const progress = useMisteryProgress();
+  const people = useGroupSize();
   const [noteOpen, setNoteOpen] = useState(false);
 
   return (
@@ -24,7 +26,7 @@ export function ItemsScreen() {
       title="遺留品.app"
       tab="items"
       flush
-      overlay={noteOpen && <PhotoViewer item="note" onClose={() => setNoteOpen(false)} />}
+      overlay={noteOpen && <PhotoViewer item="post" people={people} onClose={() => setNoteOpen(false)} />}
     >
       <div className="mistery-body">
         <span className="mistery-lead">受付で渡したクリアファイルの中身です。チャットで「No.4」と言われたら、手元のこれ。</span>
@@ -55,15 +57,15 @@ export function ItemsScreen() {
             </span>
           </div>
         ))}
-        {progress.noteAdded && (
+        {progress.stage >= 7 && (
           <button type="button" className="item-row item-row--zoom" onClick={() => setNoteOpen(true)}>
             <span className="item-row__icon item-row__icon--photo">
-              <NoteDrawing width={54} height={38} />
+              <PostDrawing people={people} width={54} height={35} />
             </span>
             <span className="item-row__main">
               <span className="item-row__no item-row__no--photo">写真</span>
               <span className="item-row__name">書き置き</span>
-              <span className="item-row__note">検疫室で見つかった</span>
+              <span className="item-row__note">返されたゴールデンレコードの上に</span>
             </span>
           </button>
         )}

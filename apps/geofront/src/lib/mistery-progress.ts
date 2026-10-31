@@ -3,24 +3,41 @@ import { useEffect, useSyncExternalStore } from "react";
 import { advanceReservation, fetchReservation, type MisteryProgress as RemoteMisteryProgress } from "./current-user";
 import {
   CHAT,
-  CHAT_AFTER_TRUTH,
-  CLEARED_LINE,
+  CHAT6,
+  CHAT7,
+  CHAT7_BOOKED,
+  CHAT7_UNBOOKED,
+  CHAT8,
+  HINTS,
+  LOAN_ANSWER,
+  LOAN_DEFAULT_TIME,
+  MORNING_NOTE,
   NIGHT_ROOMS,
+  QUESTIONS,
+  S508_LINE,
+  type Day,
   type Floor,
+  type Line,
+  type LoanField,
   type NightRoom,
   type Person,
   type RecordKey,
+  type SceneKind,
 } from "../data/mistery";
 
 /**
  * 謎解きの進行。この端末(localStorage)に保存し、リロードしても続きから遊べる。
- * stageは回答ドックの段階(0〜4)で、14を入れると5(真相とエンディング)になる。
+ * stageは物語の段階:
+ * 0〜4 回答ドックの謎(①保管場所 ②地図 ③メモ ④傷 ⑤方角)、5 真相と最終問題(貸出申請書)、
+ * 6 承認・シューティング前(予約あり)、7 翌朝の書き置き(HIを読む)、8 業務完了。
  */
 export type Progress = {
   startedAt: number | null;
   stage: number;
-  /** 段階1で見つけた部屋(入れた順) */
-  found: NightRoom[];
+  /** 段階1で入れた部屋(入れた順)。月曜にS508を入れたときもここに残す(坂井が返す) */
+  found: Found[];
+  /** 段階1でいま答えている曜日の回答枠 */
+  day: Day;
   /** 段階ごとに入れた答え(段階1はfoundに入る) */
   answers: string[];
   /** 記録が開いた時刻 */
@@ -33,15 +50,20 @@ export type Progress = {
   hintsShown: Record<string, boolean>;
   /** 一度でも開いたヒント(クリア時の回数) */
   hintsUsed: Record<string, true>;
-  /** 検疫室へ向かい、遺留品に書き置きが加わったか */
-  noteAdded: boolean;
-  /** エンディングの何ステップ目か(0〜5) */
-  endingStep: number;
-  decoded: boolean;
+  /** 書きかけの在庫貸出申請書。受け渡し日時は0:00からの分 */
+  loan: { time: number; room: string; item: string | null; kind: string | null };
+  /** 申請してまちがっていた欄。nullはまだ申請していないか、書き直し中 */
+  loanErrors: LoanField[] | null;
   approved: boolean;
+  /** 申請が承認されたとき、シューティングの予約があったか(エンディングの分岐)。未承認はnull */
+  booked: boolean | null;
+  /** スタッフモードでシューティングの予約あり/なしを切り替えた値。nullは実際の予約に従う */
+  bookingOverride: boolean | null;
   clearedAt: number | null;
   floor: Floor;
 };
+
+type Found = NightRoom | "S508";
 
 export type ChatEntry =
   | { kind: "intro" }
@@ -49,9 +71,17 @@ export type ChatEntry =
   | { kind: "mine"; text: string }
   | { kind: "record"; record: RecordKey }
   | { kind: "truth" }
-  | { kind: "go" };
+  | { kind: "notice"; tag: string; text: string; alarm: boolean }
+  | { kind: "scene"; scene: SceneKind; text: string }
+  /** 在庫貸出申請書をひらくボタン(段階5の間だけ最後に出る) */
+  | { kind: "form" }
+  /** 発進許可証をひらくボタン(段階6の間だけ最後に出る) */
+  | { kind: "permit" }
+  /** 書き置きの写真 */
+  | { kind: "post" }
+  | { kind: "done" };
 
-const STORAGE_KEY = "ocf.mistery-progress";
+const STORAGE_KEY = "ocf.mistery-progress.v2";
 /** 進捗の報告先(自分のチームの予約ID)。端末をまたいでも報告できるよう保存する */
 const RESERV_KEY = "ocf.mistery-reserv-id";
 
@@ -59,16 +89,18 @@ const DEFAULTS: Progress = {
   startedAt: null,
   stage: 0,
   found: [],
+  day: "mon",
   answers: [],
   recordTimes: {},
   opened: [],
   unreadAt: -1,
   hintsShown: {},
   hintsUsed: {},
-  noteAdded: false,
-  endingStep: 0,
-  decoded: false,
+  loan: { time: LOAN_DEFAULT_TIME, room: "", item: null, kind: null },
+  loanErrors: null,
   approved: false,
+  booked: null,
+  bookingOverride: null,
   clearedAt: null,
   floor: "3F",
 };
@@ -108,21 +140,27 @@ function update(patch: Partial<Progress> | ((p: Progress) => Partial<Progress>))
   reportProgress(current);
 }
 
+const ROOM_OF_DAY = Object.fromEntries(NIGHT_ROOMS.map((n) => [n.day, n.room])) as Record<Day, NightRoom>;
+const DAY_OF_ROOM = Object.fromEntries(NIGHT_ROOMS.map((n) => [n.room, n.day])) as Record<NightRoom, Day>;
+const isNightRoom = (a: string): a is NightRoom => a in DAY_OF_ROOM;
+const isFound = (a: string): a is Found => a === "S508" || isNightRoom(a);
+
+/** 段階1で見つけた夜の部屋(S508は含めない) */
+const foundRooms = (p: Progress): NightRoom[] => p.found.filter(isNightRoom);
+
 // --- 進捗の報告(運営がmccで把握できるよう、予約へ段階とstatusを送る) ---
 
 /**
- * 進行を1本の整数チェックポイント(0〜13)にまとめる。何も解いていなければ0で、
- * 答えを正解するたびに1つずつ増える(常に前に進むだけの値)。
- * 段階1は夜回りで3部屋を見つける間、見つけた数だけ別々に増える(他の段階は
- * 1問につき1回答なので、answers.length相当はstage自体が表す)。
+ * 進行を1本の整数チェックポイント(0〜11)にまとめる。何も解いていなければ0で、
+ * 正解したり物語が進んだりするたびに増える(常に前に進むだけの値)。
+ * mccのMISTERY_CHECKPOINT_LABELSと同じ対応。
  */
 function checkpointOf(p: Progress): number {
-  if (!isStarted(p)) return 0;
-  if (p.stage === 0) return 0; // まだ最初の答えを解いていない
-  if (p.stage === 1) return 1 + p.found.length; // 段階0を解いて1、見つけた部屋ごとに+1(1〜3)
-  if (p.stage < 5) return p.stage + 2; // 段階2〜4 → 4〜6(段階0の1問+部屋3問の続き)
-  if (!p.noteAdded) return 7; // 真相に到達(エンディング前)
-  return 8 + p.endingStep; // 検疫室の6ステップ → 8〜13(13でクリア)
+  if (!isStarted(p) || p.stage === 0) return 0;
+  if (p.stage === 1) return 1 + foundRooms(p).length; // 段階0を解いて1、見つけた部屋ごとに+1(1〜3)
+  if (p.stage < 5) return p.stage + 2; // 段階2〜4 → 4〜6
+  if (p.stage === 5) return p.approved ? 8 : 7; // 真相・申請書 → 承認
+  return p.stage + 3; // 6 シューティング前 → 9、7 書き置き → 10、8 クリア → 11
 }
 
 let reservId: number | null = null;
@@ -161,10 +199,8 @@ function buildReportPayload(p: Progress) {
     progress: {
       stage: p.stage,
       found: p.found,
-      note_added: p.noteAdded,
-      ending_step: p.endingStep,
-      decoded: p.decoded,
       approved: p.approved,
+      booked: p.booked,
       cleared_at: p.clearedAt,
       started_at: p.startedAt,
     },
@@ -176,7 +212,7 @@ function reportProgress(p: Progress) {
   const id = resolveReservId();
   if (id === null || !isStarted(p)) return;
   const payload = buildReportPayload(p);
-  // checkpoint_idだけで重複判定すると、decoded/approvedのように同じcheckpointの
+  // checkpoint_idだけで重複判定すると、foundのS508のように同じcheckpointの
   // まま変わるフィールドの報告が永遠にスキップされてしまうため、送信内容全体で見る。
   const key = JSON.stringify(payload);
   if (key === lastSentKey) return;
@@ -204,29 +240,38 @@ function reportStaffOverride(p: Progress) {
  * ローカルの進行とチームの他端末の進行(ポーリングで取得したremote)を合わせる。
  * 単純に「進んでいる方で丸ごと上書き」はしない: 段階1では複数端末が別々の部屋を
  * 同時に見つけることがあり、checkpointが並んでいても発見済みの部屋の内容が違う
- * ことがあるため。foundは和集合、真偽値はOR、ending_stepはmaxで合成し、stageは
- * 両者のstageとfoundの和集合から再計算する(submitAnswerの閾値と同じ3部屋)。
+ * ことがあるため。foundは和集合、approvedはOR、stageは両者のstageとfoundの和集合
+ * から再計算する(3部屋そろうと段階2)。bookedは承認した端末が決めた値を使う。
  * startedAt/clearedAtはタイムスタンプなのでmax/minせず、ローカルが無ければ採用する。
  */
 function mergeSharedProgress(local: Progress, remote: RemoteMisteryProgress | null | undefined): Partial<Progress> | null {
   if (!remote) return null;
   // remote.foundはmantleに保存された生の文字列なので、未知の部屋名(手動編集等)が
-  // 混ざっていてもROOM_RECORD[room]参照で壊れないようisNightRoomで絞る。
-  const found = Array.from(new Set([...local.found, ...remote.found.filter(isNightRoom)]));
+  // 混ざっていても壊れないようisFoundで絞る。
+  const found = Array.from(new Set([...local.found, ...(remote.found ?? []).filter(isFound)]));
+  const nights = found.filter(isNightRoom).length;
+  const stage = Math.max(local.stage, remote.stage ?? 0, nights >= NIGHT_ROOMS.length ? 2 : 0);
   const merged: Partial<Progress> = {
-    startedAt: local.startedAt ?? remote.started_at,
-    stage: Math.max(local.stage, remote.stage, found.length >= NIGHT_ROOMS.length ? 2 : 0),
+    startedAt: local.startedAt ?? remote.started_at ?? null,
+    stage,
     found,
-    noteAdded: local.noteAdded || remote.note_added,
-    endingStep: Math.max(local.endingStep, remote.ending_step),
-    decoded: local.decoded || remote.decoded,
-    approved: local.approved || remote.approved,
-    clearedAt: local.clearedAt ?? remote.cleared_at,
+    approved: local.approved || !!remote.approved || stage >= 6,
+    booked: local.booked ?? remote.booked ?? null,
+    clearedAt: local.clearedAt ?? remote.cleared_at ?? null,
   };
+  // 他の端末で段階1の回答枠が埋まったら、まだ空いている曜日へ回答枠を移す
+  if (ROOM_OF_DAY[local.day] && found.includes(ROOM_OF_DAY[local.day])) merged.day = nextOpenDay(found, local.day);
   const changed = (Object.keys(merged) as (keyof typeof merged)[]).some(
     (k) => JSON.stringify(merged[k]) !== JSON.stringify(local[k]),
   );
-  return changed ? merged : null;
+  if (!changed) return null;
+  // 他の端末が先に進めた物語も、この端末で「ここから新着」として読めるようにする
+  if (merged.stage !== local.stage || merged.found?.length !== local.found.length) {
+    const next = { ...local, ...merged };
+    merged.unreadAt = settledLength(local);
+    stampRecords(local, next, merged);
+  }
+  return merged;
 }
 
 const SYNC_INTERVAL_MS = 4000;
@@ -274,8 +319,20 @@ export function useProgressReady(): boolean {
 }
 
 export const isStarted = (p: Progress) => p.startedAt !== null;
-export const isSolved = (p: Progress) => p.stage >= 5;
-export const isCleared = (p: Progress) => p.clearedAt !== null;
+const isCleared = (p: Progress) => p.clearedAt !== null;
+/** 回答ドックを出す段階(謎①〜⑤と、書き置きのHI) */
+export const hasDock = (p: Progress) => p.stage <= 4 || p.stage === 7;
+/** シューティングへ行ける(予約ありで申請が承認された) */
+export const canGoShooting = (p: Progress) => p.approved && p.booked === true && p.stage >= 6;
+
+/** いまの段階の問い(段階1は選んでいる曜日の回答枠) */
+export function questionOf(stage: number, day: Day) {
+  if (stage === 1) return NIGHT_ROOMS.find((n) => n.day === day)?.question ?? "";
+  return QUESTIONS[stage]?.text ?? "";
+}
+
+/** いまの段階にヒントがあるか */
+export const hasHints = (stage: number) => (HINTS[stage]?.length ?? 0) > 0;
 
 /** 全角→半角・小文字→大文字・空白やハイフンを除き、3桁の数字だけならSを付ける */
 function normalizeAnswer(raw: string) {
@@ -287,42 +344,82 @@ function normalizeAnswer(raw: string) {
   return /^\d{3}$/.test(s) ? `S${s}` : s;
 }
 
-const ROOM_RECORD = Object.fromEntries(NIGHT_ROOMS.map((n) => [n.room, n.record])) as Record<NightRoom, RecordKey>;
-const isNightRoom = (a: string): a is NightRoom => a in ROOM_RECORD;
+/** まだ見つけていない曜日(fromの次から順に探す) */
+function nextOpenDay(found: readonly string[], from: Day): Day {
+  const order = NIGHT_ROOMS.map((n) => n.day);
+  const start = order.indexOf(from);
+  for (let i = 1; i <= order.length; i++) {
+    const day = order[(start + i) % order.length];
+    if (!found.includes(ROOM_OF_DAY[day])) return day;
+  }
+  return from;
+}
 
-/** いまの段階の正解(段階1はまだ見つけていない部屋のひとつ) */
+/** いまの段階の正解(段階1は選んでいる曜日の部屋) */
 function correctAnswer(p: Progress) {
-  if (p.stage === 1) return NIGHT_ROOMS.find((n) => !p.found.includes(n.room))?.room ?? "S301";
-  return ["S308", "", "S101", "BACK", "14"][Math.min(p.stage, 4)];
+  if (p.stage === 1) return ROOM_OF_DAY[p.day];
+  return ({ 0: "S308", 2: "S101", 3: "BACK", 4: "14", 7: "HI" } as Record<number, string>)[p.stage] ?? "";
 }
 
-function advance(p: Progress, patch: Partial<Progress>, typed: string) {
-  const answers = [...p.answers];
-  if (p.stage !== 1) answers[p.stage] = typed;
+/**
+ * チャットの最後に出る一時的なボタン(申請書・発進許可証)を除いた長さ。
+ * 物語が進むと、新着はちょうどこの位置から始まる。
+ */
+function settledLength(p: Progress) {
+  const log = chatLog(p);
+  return log.length - log.filter((e) => e.kind === "form" || e.kind === "permit").length;
+}
+
+/** 新しく開いた記録に、開いた時刻を付ける */
+function stampRecords(before: Progress, after: Progress, patch: Partial<Progress>) {
   const now = Date.now();
-  const recordTimes = { ...p.recordTimes };
-  if (p.stage === 0) recordTimes.box = now;
-  if (p.stage === 1 && isNightRoom(typed)) recordTimes[ROOM_RECORD[typed]] = now;
-  if (p.stage === 2) recordTimes.s101 = now;
-  update({ ...patch, answers, recordTimes, unreadAt: chatLog(p).length });
+  const times = { ...before.recordTimes };
+  const was = new Set(unlockedRecords(before));
+  for (const r of unlockedRecords(after)) if (!was.has(r) && !times[r]) times[r] = now;
+  patch.recordTimes = times;
 }
 
-/** 回答ドックの答えを確かめて、正解なら次の段階へ進める */
-export function submitAnswer(raw: string): "correct" | "wrong" | "duplicate" | "empty" {
+/** 物語を進める。新しく届いた分に「ここから新着」を付け、開いた記録に時刻を付ける */
+function advance(p: Progress, patch: Partial<Progress>, typed?: string) {
+  const answers = [...p.answers];
+  if (typed !== undefined && p.stage !== 1) answers[p.stage] = typed;
+  const next = { ...p, ...patch, answers };
+  const full: Partial<Progress> = { ...patch, answers, unreadAt: settledLength(p) };
+  stampRecords(p, next, full);
+  update(full);
+}
+
+export type AnswerResult = "correct" | "wrong" | "duplicate" | "empty" | "s508";
+
+/** 回答ドックの答えを確かめて、正解なら物語を進める */
+export function submitAnswer(raw: string): AnswerResult {
   const p = read();
   const a = normalizeAnswer(raw);
   if (!a) return "empty";
-  if (p.stage === 1 && isNightRoom(a)) {
-    if (p.found.includes(a)) return "duplicate";
-    const found = [...p.found, a];
-    advance(p, { found, stage: found.length === NIGHT_ROOMS.length ? 2 : 1 }, a);
+  if (!hasDock(p)) return "wrong";
+  if (p.stage === 1) {
+    const room = ROOM_OF_DAY[p.day];
+    if (p.found.includes(room)) return "duplicate";
+    // 月曜の糸を左右逆に張るとS508。不正解ではなく坂井が「右から張ってあった」と返す
+    if (a === "S508" && p.day === "mon" && !p.found.includes("S508")) {
+      advance(p, { found: [...p.found, "S508"] });
+      return "s508";
+    }
+    if (a !== room) return "wrong";
+    const found: Found[] = [...p.found, room];
+    const done = found.filter(isNightRoom).length === NIGHT_ROOMS.length;
+    advance(p, { found, stage: done ? 2 : 1, day: done ? p.day : nextOpenDay(found, p.day) });
     return "correct";
   }
-  if (p.stage !== 1 && p.stage < 5 && a === correctAnswer(p)) {
-    advance(p, { stage: p.stage + 1 }, a);
-    return "correct";
-  }
-  return "wrong";
+  if (a !== correctAnswer(p)) return "wrong";
+  if (p.stage === 7) advance(p, { stage: 8, clearedAt: Date.now() }, a);
+  else advance(p, { stage: p.stage + 1 }, a);
+  return "correct";
+}
+
+/** 段階1で答える曜日を選ぶ */
+export function chooseDay(day: Day) {
+  update({ day });
 }
 
 /** 持ち物チェックのあと、チャットを開く */
@@ -348,53 +445,95 @@ export function setFloor(floor: Floor) {
   update({ floor });
 }
 
-/** 真相のあと「検疫室へ向かう」。書き置きの写真が遺留品に加わる */
-export function addNote() {
-  update({ noteAdded: true });
+// --- 最終問題：在庫貸出申請書 ---
+
+/** 申請書の欄を書き換える。承認後は書き換えられない */
+export function editLoan(patch: Partial<Progress["loan"]>) {
+  update((p) => (p.approved ? {} : { loan: { ...p.loan, ...patch }, loanErrors: null }));
 }
 
-/** エンディングの下のボタン。解読・承認はその場で済ませてから次へ進む */
-export function nextEndingStep() {
+/** 申請書の答え合わせ。まちがっている欄を返す */
+function loanErrorsOf(loan: Progress["loan"]): LoanField[] {
+  const errors: LoanField[] = [];
+  if (loan.time !== LOAN_ANSWER.time) errors.push("time");
+  if (normalizeAnswer(loan.room) !== LOAN_ANSWER.room) errors.push("room");
+  if (loan.item !== LOAN_ANSWER.item) errors.push("item");
+  if (loan.kind !== LOAN_ANSWER.kind) errors.push("kind");
+  return errors;
+}
+
+/** 申請する。4つの欄がすべて正しければ承認される */
+export function submitLoan() {
   update((p) => {
-    if (p.endingStep === 1 && !p.decoded) return { decoded: true };
-    if (p.endingStep === 3 && !p.approved) return { approved: true };
-    return { endingStep: p.endingStep + 1 };
+    if (p.approved) return {};
+    const errors = loanErrorsOf(p.loan);
+    return errors.length ? { loanErrors: errors } : { loanErrors: [], approved: true };
   });
 }
 
-/** 帰還方位を入れて発進準備。14ならクリア */
-export function launch(raw: string) {
-  if (normalizeAnswer(raw) !== "14") return false;
-  update({ endingStep: 5, clearedAt: Date.now() });
-  return true;
+/**
+ * 承認された申請書を出して、チャット⑦へ進む。
+ * シューティングの予約があれば発進許可証(段階6)、なければPod隊が道を空けてそのまま翌朝(段階7)。
+ */
+export function finishLoan(hasBooking: boolean) {
+  const p = read();
+  if (!p.approved || p.stage !== 5) return;
+  const booked = p.bookingOverride ?? hasBooking;
+  advance(p, { stage: booked ? 6 : 7, booked });
 }
+
+/** シューティングを終えて戻ってきた。翌朝の書き置きが届く */
+export function finishShooting() {
+  const p = read();
+  if (p.stage !== 6) return;
+  advance(p, { stage: 7 });
+}
+
+// --- スタッフモード ---
 
 /** スタッフモードの「正解を入力」 */
-export function enterCorrectAnswer() {
+export function enterCorrectAnswer(hasBooking: boolean) {
   const p = read();
   if (!isStarted(p)) return startWork();
-  if (p.stage < 5) return void submitAnswer(correctAnswer(p));
-  if (!p.noteAdded) return addNote();
-  if (p.endingStep === 4) return void launch("14");
-  if (p.endingStep < 4) nextEndingStep();
+  if (hasDock(p)) return void submitAnswer(correctAnswer(p));
+  if (p.stage === 5) {
+    if (!p.approved) {
+      update({ loan: { time: LOAN_ANSWER.time, room: LOAN_ANSWER.room, item: LOAN_ANSWER.item, kind: LOAN_ANSWER.kind } });
+      submitLoan();
+    }
+    return finishLoan(hasBooking);
+  }
+  if (p.stage === 6) finishShooting();
 }
 
-/** スタッフモードの段階ジャンプ。5はエンディングの最初 */
-export function jumpToStage(stage: number) {
-  const all = NIGHT_ROOMS.map((n) => n.room);
-  const answers = ["S308", "", "S101", "BACK", "14"].slice(0, stage);
-  update((p) => ({
-    startedAt: p.startedAt ?? Date.now(),
-    stage,
-    found: stage >= 2 ? all : [],
-    answers,
-    unreadAt: -1,
-    endingStep: 0,
-    decoded: false,
-    approved: false,
-    clearedAt: null,
-    noteAdded: stage >= 5,
-  }));
+/** スタッフモードのシューティング予約あり/なしの切り替え(これからの分岐と、いまのチャットの両方に効く) */
+export function setBookingOverride(booked: boolean) {
+  update((p) => ({ bookingOverride: booked, booked: p.booked === null ? null : booked }));
+}
+
+/** スタッフモードの段階ジャンプ */
+export function jumpToStage(stage: number, hasBooking: boolean) {
+  const answers = ["S308", "", "S101", "BACK", "14", "", "", "HI"].slice(0, stage);
+  update((p) => {
+    const booked = stage >= 6 ? (p.bookingOverride ?? hasBooking) : null;
+    // 予約なしのチームは段階6(発進前)を飛ばして翌朝へ
+    const to = stage === 6 && !booked ? 7 : stage;
+    const next: Progress = {
+      ...p,
+      startedAt: p.startedAt ?? Date.now(),
+      stage: to,
+      found: to >= 2 ? NIGHT_ROOMS.map((n) => n.room) : [],
+      day: "mon",
+      answers,
+      unreadAt: -1,
+      loan: to >= 6 ? { ...LOAN_ANSWER } : DEFAULTS.loan,
+      loanErrors: null,
+      approved: to >= 6,
+      booked,
+      clearedAt: to >= 8 ? Date.now() : null,
+    };
+    return next;
+  });
   // 後退ジャンプだと前進のみの通常報告では巻き戻せないため、ここだけ無条件に書く
   reportStaffOverride(read());
 }
@@ -408,8 +547,9 @@ export function resetProgress() {
 export function unlockedRecords(p: Progress): RecordKey[] {
   const records: RecordKey[] = [];
   if (p.stage >= 1) records.push("box");
-  for (const room of p.found) records.push(ROOM_RECORD[room]);
+  for (const room of foundRooms(p)) records.push(DAY_OF_ROOM[room]);
   if (p.stage >= 3) records.push("s101");
+  if (p.stage >= 7) records.push("post");
   return records;
 }
 
@@ -434,12 +574,16 @@ export function clearStats(p: Progress) {
 /** いまの段階までに届いたチャット */
 export function chatLog(p: Progress): ChatEntry[] {
   const log: ChatEntry[] = [{ kind: "intro" }];
-  const say = ([person, text]: [Person, string]) => log.push({ kind: "message", person, text });
+  const line = (l: Line) => {
+    if (l[0] === "sys") log.push({ kind: "notice", tag: l[2]?.alarm ? "警報" : "システム", text: l[1], alarm: !!l[2]?.alarm });
+    else if (l[0] === "scene") log.push({ kind: "scene", scene: l[1], text: l[2] });
+    else log.push({ kind: "message", person: l[0], text: l[1] });
+  };
   const mine = (text: string) => log.push({ kind: "mine", text });
   const record = (r: RecordKey) => log.push({ kind: "record", record: r });
 
   for (let i = 0; i < CHAT.length && i <= Math.min(p.stage, 4); i++) {
-    CHAT[i].forEach(say);
+    CHAT[i].forEach(line);
     if (i === 0 && p.stage > 0) {
       mine(p.answers[0] || "S308");
       record("box");
@@ -447,7 +591,8 @@ export function chatLog(p: Progress): ChatEntry[] {
     if (i === 1)
       for (const room of p.found) {
         mine(room);
-        record(ROOM_RECORD[room]);
+        if (room === "S508") line(S508_LINE);
+        else record(DAY_OF_ROOM[room]);
       }
     if (i === 2 && p.stage > 2) {
       mine(p.answers[2] || "S101");
@@ -456,18 +601,49 @@ export function chatLog(p: Progress): ChatEntry[] {
     if (i === 3 && p.stage > 3) mine(p.answers[3] || "BACK");
     if (i === 4 && p.stage > 4) mine(p.answers[4] || "14");
   }
-  if (isSolved(p)) {
+  if (p.stage >= 5) {
     log.push({ kind: "truth" });
-    CHAT_AFTER_TRUTH.forEach(say);
-    log.push({ kind: "go" });
-    if (isCleared(p)) say(CLEARED_LINE);
+    CHAT6.forEach(line);
+    if (p.stage === 5) log.push({ kind: "form" });
+  }
+  if (p.stage >= 6) {
+    mine("在庫貸出申請書を提出");
+    CHAT7.forEach(line);
+    if (p.booked) {
+      CHAT7_BOOKED.forEach(line);
+      if (p.stage === 6) log.push({ kind: "permit" });
+    } else CHAT7_UNBOOKED.forEach(line);
+  }
+  if (p.stage >= 7) {
+    log.push({ kind: "notice", tag: "翌朝", text: MORNING_NOTE, alarm: false });
+    log.push({ kind: "post" });
+    record("post");
+  }
+  if (p.stage >= 8) {
+    mine(p.answers[7] || "HI");
+    CHAT8.forEach(line);
+    log.push({ kind: "done" });
   }
   return log;
 }
 
+const STAGE_NAMES = [
+  "① 遺留品の保管場所",
+  "② 地図の謎",
+  "③ 宇宙人のメモ",
+  "④ 隕石の傷",
+  "⑤ 帰り道",
+  "最終問題（申請書）",
+  "承認済み・シューティング前",
+  "書き置き（HI）",
+  "クリア",
+];
+
 /** スタッフモードに出す「いまの状態」 */
 export function stateLabel(p: Progress) {
   if (!isStarted(p)) return "勤務予定";
-  if (isSolved(p)) return isCleared(p) ? "クリア済み" : `エンディング ${p.endingStep + 1}/6`;
-  return `段階 ${p.stage}${p.stage === 1 ? `（${p.found.length}/3）` : ""}`;
+  const name = STAGE_NAMES[p.stage] ?? `段階 ${p.stage}`;
+  if (p.stage === 1) return `${name}（${foundRooms(p).length}/3）`;
+  if (p.stage === 5 && p.approved) return `${name}・承認済み`;
+  return name;
 }
