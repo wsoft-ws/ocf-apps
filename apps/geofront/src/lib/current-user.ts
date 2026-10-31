@@ -237,12 +237,29 @@ export async function addAcquaintance(id: number, code: string): Promise<void> {
   if (!res.ok) throw new Error("failed to add acquaintance");
 }
 
+/**
+ * mistery予約でチームの複数端末間で共有する進行状態。geofront側のProgress
+ * (mistery-progress.ts)のうち、同期が必要な項目だけを持つ(snake_caseはmantleの
+ * JSONタグそのまま)。
+ */
+export type MisteryProgress = {
+  stage: number;
+  found: string[];
+  note_added: boolean;
+  ending_step: number;
+  decoded: boolean;
+  approved: boolean;
+  cleared_at: number | null;
+  started_at: number | null;
+};
+
 export type Reservation = {
   id: number;
   visit_at: string;
   created_at: string;
   status: string;
   type: string;
+  progress?: MisteryProgress | null;
   members?: { id: number }[];
 };
 
@@ -258,14 +275,21 @@ export async function fetchMyReservation(userId: number, type: "mistery" | "shoo
   return (await res.json()) as Reservation;
 }
 
+/** 予約を1件取得する。謎解きの進捗(progress)をチームの他端末からポーリングするために使う */
+export async function fetchReservation(id: number): Promise<Reservation> {
+  const res = await fetch(`/api/reservations/${id}`);
+  if (!res.ok) throw new Error("failed to fetch reservation");
+  return (await res.json()) as Reservation;
+}
+
 /**
  * 謎解きの進捗を予約に報告する。advance_only付きなので、チーム内の複数端末が
- * それぞれ報告しても、遅れた端末が進行(status/checkpoint_id)を巻き戻さない。
+ * それぞれ報告しても、遅れた端末が進行(status/checkpoint_id/progress)を巻き戻さない。
  * 運営はmccの予約(CASE)詳細でこの値を見られる。
  */
 export async function advanceReservation(
   id: number,
-  input: { status?: "playing" | "done"; checkpoint_id?: number },
+  input: { status?: "playing" | "done"; checkpoint_id?: number; progress?: MisteryProgress },
 ): Promise<void> {
   const res = await fetch(`/api/reservations/${id}`, {
     method: "PATCH",

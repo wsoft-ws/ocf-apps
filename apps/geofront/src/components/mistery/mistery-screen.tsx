@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useRef, useState, type ReactNode } from "react";
 
-import { isCleared, unlockedRecords, useMisteryProgress } from "../../lib/mistery-progress";
+import { isCleared, unlockedRecords, useMisteryProgress, useMisterySync } from "../../lib/mistery-progress";
 import { AppWindow } from "../app-window";
 import { useStage } from "../flow/stage-context";
 import { LockIcon } from "../pod/pod-icon";
@@ -45,6 +45,7 @@ export function MisteryScreen({
   children: ReactNode;
 }) {
   const [staffOpen, setStaffOpen] = useState(false);
+  useMisterySync();
 
   return (
     <Screen

@@ -501,3 +501,85 @@ func TestReservationSlotCapacityOnUpdate(t *testing.T) {
 		t.Fatalf("reactivate into a now-full slot: expected 409, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+// progressはcheckpoint_idと同じ基準で前進のみ更新される(geofrontの複数端末が
+// 前後してポーリング結果を報告しても、古い方のfoundで新しい方を巻き戻さない)。
+// 一方、運営(mcc)の手動更新(advance_only=false)は常に送った値で上書きする。
+func TestReservationMisteryProgressAdvanceOnly(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC), "issuer": "staff-a", "type": "mistery",
+	})
+	var created Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode created reservation: %v", err)
+	}
+	id := created.ID
+
+	patch := func(body map[string]any) Reservation {
+		rec := doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", id), body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("patch: expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		var got Reservation
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatalf("decode patched reservation: %v", err)
+		}
+		return got
+	}
+
+	// 1台目が段階1(部屋S301を発見)まで進んだことを報告する。
+	got := patch(map[string]any{
+		"advance_only": true, "checkpoint_id": 2,
+		"progress": map[string]any{"stage": 1, "found": []string{"S301"}},
+	})
+	if got.Progress == nil || len(got.Progress.Found) != 1 || got.Progress.Found[0] != "S301" {
+		t.Fatalf("expected progress.found=[S301], got %+v", got.Progress)
+	}
+
+	// 遅れて届いた、まだS301を知らない(checkpoint_idが低い)古い報告は無視される。
+	got = patch(map[string]any{
+		"advance_only": true, "checkpoint_id": 1,
+		"progress": map[string]any{"stage": 1, "found": []string{}},
+	})
+	if got.Progress == nil || len(got.Progress.Found) != 1 || got.Progress.Found[0] != "S301" {
+		t.Fatalf("stale advance_only report should not roll back found, got %+v", got.Progress)
+	}
+
+	// 2台目がS402を見つけて同じcheckpoint_idで報告(同時発見でcheckpointが並ぶケース)。
+	// 境界(>=)なので上書きされる。
+	got = patch(map[string]any{
+		"advance_only": true, "checkpoint_id": 2,
+		"progress": map[string]any{"stage": 1, "found": []string{"S402"}},
+	})
+	if got.Progress == nil || len(got.Progress.Found) != 1 || got.Progress.Found[0] != "S402" {
+		t.Fatalf("same-checkpoint advance_only report should overwrite, got %+v", got.Progress)
+	}
+
+	// checkpoint_idを指定しない(progressのみの)advance_only報告は、既存checkpointと
+	// 比較できないため上書きされない。
+	got = patch(map[string]any{
+		"advance_only": true,
+		"progress":     map[string]any{"stage": 0, "found": []string{}},
+	})
+	if got.Progress == nil || len(got.Progress.Found) != 1 || got.Progress.Found[0] != "S402" {
+		t.Fatalf("advance_only report without checkpoint_id should not overwrite, got %+v", got.Progress)
+	}
+
+	// 運営の手動更新(advance_only=false)はcheckpoint_idの大小に関わらず送った値で上書きする。
+	got = patch(map[string]any{
+		"checkpoint_id": 0,
+		"progress":      map[string]any{"stage": 0, "found": []string{}},
+	})
+	if got.Progress == nil || len(got.Progress.Found) != 0 {
+		t.Fatalf("manual (non advance_only) update should overwrite unconditionally, got %+v", got.Progress)
+	}
+
+	// progressを指定しない更新では、既存のprogressが消えない。
+	got = patch(map[string]any{"table_id": 5})
+	if got.Progress == nil || len(got.Progress.Found) != 0 {
+		t.Fatalf("update without progress should keep existing progress, got %+v", got.Progress)
+	}
+}
