@@ -12,6 +12,7 @@ import {
   useUpdateReservation,
 } from "@/api/hooks";
 import {
+  MISTERY_CHECKPOINT_LABELS,
   RESERVATION_CODE_PREFIX,
   RESERVATION_MEMBER_LABEL,
   RESERVATION_STATUS_LABELS,
@@ -150,13 +151,19 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
               </Field>
               <Field>
                 <FieldLabel htmlFor="checkpoint-id">チェックポイント</FieldLabel>
-                <Input
+                <select
                   id="checkpoint-id"
-                  type="number"
-                  placeholder="未設定"
+                  className="h-9 rounded-md border bg-background px-3 text-sm"
                   value={checkpointId}
                   onChange={(e) => setCheckpointId(e.target.value)}
-                />
+                >
+                  <option value="">未設定</option>
+                  {MISTERY_CHECKPOINT_LABELS.map((label, value) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
               </Field>
             </>
           )}
