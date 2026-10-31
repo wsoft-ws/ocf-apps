@@ -4,7 +4,8 @@ using System.Text.RegularExpressions;
 namespace shuttle.Pods;
 
 /// <param name="Device">WiiリモコンのMACアドレスか仮想デバイスのID(NormalizeDeviceでそろえたもの)</param>
-public sealed record PodAssignment(string Device, long PodId);
+/// <param name="CenterOnly">trueなら左右の画面へ移らず、常に中央の画面を狙っているものとして扱う</param>
+public sealed record PodAssignment(string Device, long PodId, bool CenterOnly = false);
 
 /// <summary>
 /// デバイス(WiiリモコンのMACアドレスか仮想デバイス)とPodIDの対応。画面から設定し、%LOCALAPPDATA%\shuttle\pods.jsonに保存する。
@@ -20,7 +21,7 @@ public static partial class PodAssignments
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "shuttle", "pods.json");
 
     // 保存形式。以前はMACアドレスしかなかったので"mac"として保存していた
-    sealed record Entry(string? Device, string? Mac, long PodId);
+    sealed record Entry(string? Device, string? Mac, long PodId, bool CenterOnly = false);
 
     /// <summary>保存した対応を読む。ファイルがない・壊れているときは空(ログに出す)</summary>
     public static IReadOnlyList<PodAssignment> Load()
@@ -30,7 +31,7 @@ public static partial class PodAssignments
             if (!File.Exists(FilePath)) return [];
             var loaded = JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(FilePath), Json) ?? [];
             return loaded
-                .Select(e => NormalizeDevice(e.Device ?? e.Mac) is { } device ? new PodAssignment(device, e.PodId) : null)
+                .Select(e => NormalizeDevice(e.Device ?? e.Mac) is { } device ? new PodAssignment(device, e.PodId, e.CenterOnly) : null)
                 .OfType<PodAssignment>()
                 .ToList();
         }

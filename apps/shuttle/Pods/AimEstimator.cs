@@ -114,6 +114,9 @@ public sealed class AimEstimator
     /// <summary>直近の左右の角速度(deg/s、校正後)。静止しているのに0から離れていればドリフトしている(デバッグ表示用)</summary>
     public double YawRate { get; private set; }
 
+    /// <summary>trueなら、IRの出入りによる画面の切り替えを行わず、常に中央の画面を狙っているものとして扱う</summary>
+    public bool CenterOnly { get; set; }
+
     /// <summary>今向いている方向をcenter画面の中央とみなす(リセンター)。Aボタンなどで呼ぶ</summary>
     public void ResetToCenter()
     {
@@ -231,7 +234,7 @@ public sealed class AimEstimator
     // 端以外で見失った・入ってきたときは判定できないので、今の画面を保つ。
     void SwitchScreenByIr(IrExit exit, Vector2 ir)
     {
-        if (exit.Edge == 0 || exit.Elapsed > IrMaxMoveGap) return;
+        if (CenterOnly || exit.Edge == 0 || exit.Elapsed > IrMaxMoveGap) return;
         var entry = ir.X <= IrEntryEdge ? -1 : ir.X >= 1 - IrEntryEdge ? 1 : 0;
         if (entry == 0) return;
 

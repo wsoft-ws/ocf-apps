@@ -10,6 +10,7 @@ public sealed class PodAssignmentForm : Form
 {
     const string DeviceColumn = "Device";
     const string PodIdColumn = "PodId";
+    const string CenterOnlyColumn = "CenterOnly";
     const string StateColumn = "State";
     const string CurrentColumn = "Current";
     const string BatteryColumn = "Battery";
@@ -37,7 +38,7 @@ public sealed class PodAssignmentForm : Form
         MinimumSize = new Size(600, 300);
         BuildLayout();
 
-        foreach (var a in PodAssignments.Load()) grid.Rows.Add(a.Device, a.PodId.ToString());
+        foreach (var a in PodAssignments.Load()) grid.Rows.Add(a.Device, a.PodId.ToString(), a.CenterOnly);
         RefreshDevices();
         timer.Tick += (_, _) => RefreshDevices();
         timer.Start();
@@ -54,7 +55,8 @@ public sealed class PodAssignmentForm : Form
         {
             Text = "WiiリモコンのMACアドレスか仮想デバイスごとにPodIDを決める。PodIDが空の行は使わない。\n"
                 + "1つも割り当てがなければ、検出順にPOD_IDSを割り当てる。検出したリモコンは自動で行に追加される。\n"
-                + "仮想デバイスはWiiリモコンの代わりにマウスで操作する。割り当てると操作画面が開く。",
+                + "仮想デバイスはWiiリモコンの代わりにマウスで操作する。割り当てると操作画面が開く。\n"
+                + "「中央のみ」にしたWiiリモコンは左右の画面へ移らず、常に中央を狙っているものとして扱う。",
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(3, 3, 3, 8),
@@ -62,6 +64,7 @@ public sealed class PodAssignmentForm : Form
 
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = DeviceColumn, HeaderText = "MACアドレス / 仮想デバイス", FillWeight = 140 });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = PodIdColumn, HeaderText = "PodID", FillWeight = 60 });
+        grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = CenterOnlyColumn, HeaderText = "中央のみ", FillWeight = 60 });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = StateColumn, HeaderText = "状態", ReadOnly = true, FillWeight = 120 });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = CurrentColumn, HeaderText = "今のPod", ReadOnly = true, FillWeight = 60 });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = BatteryColumn, HeaderText = "電池", ReadOnly = true, FillWeight = 50 });
@@ -96,7 +99,7 @@ public sealed class PodAssignmentForm : Form
         foreach (var device in devices.Keys)
         {
             if (!rows.Exists(r => DeviceOf(r) == device))
-                rows.Add(grid.Rows[grid.Rows.Add(device, "")]);
+                rows.Add(grid.Rows[grid.Rows.Add(device, "", false)]);
         }
 
         foreach (var row in rows)
@@ -122,7 +125,7 @@ public sealed class PodAssignmentForm : Form
     void AddVirtual()
     {
         var device = PodAssignments.NextVirtual(Rows().Select(DeviceOf).OfType<string>());
-        var index = grid.Rows.Add(device, "");
+        var index = grid.Rows.Add(device, "", false);
         grid.CurrentCell = grid.Rows[index].Cells[PodIdColumn];
         grid.BeginEdit(true);
     }
@@ -154,7 +157,8 @@ public sealed class PodAssignmentForm : Form
                 errors.Add($"{row.Index + 1}行目: PodIDは1以上の整数にしてください ({podText})");
                 continue;
             }
-            assignments.Add(new PodAssignment(device, podId));
+            var centerOnly = row.Cells[CenterOnlyColumn].Value is true;
+            assignments.Add(new PodAssignment(device, podId, centerOnly));
         }
         errors.AddRange(assignments.GroupBy(a => a.Device).Where(g => g.Count() > 1).Select(g => $"デバイスが重複しています: {g.Key}"));
         errors.AddRange(assignments.GroupBy(a => a.PodId).Where(g => g.Count() > 1).Select(g => $"PodIDが重複しています: {g.Key}"));
