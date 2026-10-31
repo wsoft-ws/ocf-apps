@@ -64,6 +64,39 @@ for (int i = 0; i < 20; i++) crossing.Update(new AimSample(0.01, null, null, Vec
 var entered = crossing.Update(new AimSample(0.01, new Vector2(0.01f, 0.5f), null, Vector3.UnitZ));
 Check(entered.Screen == ScreenSide.Right, "IR screen crossing still works across cached polling intervals");
 
+var gyroOnly = Calibrated();
+AimEstimate gyroResult = default;
+for (int i = 0; i < 100; i++)
+    gyroResult = gyroOnly.Update(Sample(raw: 6000));
+Check(gyroResult.Screen == ScreenSide.Center && Math.Abs(gyroOnly.YawRate) > 1,
+    "Gyro rotation alone cannot change the selected screen");
+
+var irOnly = Calibrated();
+Check(Cross(irOnly, 0.99f, 0.01f).Screen == ScreenSide.Right,
+    "IR crossing selects the right screen even when calibrated gyro reports no rotation");
+Check(Cross(irOnly, 0.99f, 0.01f).Screen == ScreenSide.Right,
+    "IR crossing cannot move beyond the rightmost screen");
+Check(Cross(irOnly, 0.01f, 0.99f).Screen == ScreenSide.Center &&
+      Cross(irOnly, 0.01f, 0.99f).Screen == ScreenSide.Left,
+    "IR crossing selects the left screen without requiring gyro rotation");
+
+var returns = Calibrated();
+Check(Cross(returns, 0.99f, 0.99f).Screen == ScreenSide.Center,
+    "Returning through the same IR edge keeps the current screen");
+Check(Cross(returns, 0.99f, 0.01f, gapSamples: 4).Screen == ScreenSide.Center,
+    "A brief IR dropout does not move the screen");
+Check(Cross(returns, 0.99f, 0.01f, gapSamples: 310).Screen == ScreenSide.Center,
+    "A long IR dropout does not move the screen");
+Check(Cross(returns, 0.5f, 0.01f).Screen == ScreenSide.Center,
+    "Losing IR away from an edge does not move the screen");
+
+static AimEstimate Cross(AimEstimator estimator, float exitX, float entryX, int gapSamples = 20)
+{
+    estimator.Update(Sample(ir: new(exitX, 0.5f)));
+    for (int i = 0; i < gapSamples; i++) estimator.Update(Sample());
+    return estimator.Update(Sample(ir: new(entryX, 0.5f)));
+}
+
 static void CheckPosition(AimEstimate next, AimEstimate previous)
 {
     if (!next.Valid || Math.Abs(next.X - previous.X) > 1e-12 || Math.Abs(next.Y - previous.Y) > 1e-12)
