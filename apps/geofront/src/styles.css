@@ -3163,6 +3163,18 @@ input {
   color: var(--mute);
 }
 
+.dock__room {
+  justify-content: center;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.dock__room[aria-pressed="true"]:not([data-found="true"]) {
+  border: 2.5px solid var(--ink);
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
 .dock__room[data-found="true"] {
   border-style: solid;
   border-color: var(--ink);
@@ -3436,7 +3448,7 @@ input {
 
 .staff__jumps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -3452,6 +3464,18 @@ input {
 
 .staff__jump[aria-pressed="true"] {
   background: var(--pale);
+}
+
+.staff__toggle {
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .staff__actions {
@@ -3990,158 +4014,583 @@ input {
   color: var(--ground-alert);
 }
 
-/* 検疫室(エンディング) */
-.mistery-body.ending {
+/* チャットのお知らせ(システム・警報・翌朝) */
+.notice {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 2px dashed var(--dash);
+  border-radius: 12px;
+  background: #f7f2ec;
+  color: var(--ink);
+}
+
+.notice[data-alarm="true"] {
+  border: 2.5px solid var(--ground-alert);
+  background: #fbede2;
+  color: var(--ground-alert);
+}
+
+.notice__tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+.notice[data-alarm="true"] .notice__tag {
+  color: var(--ground-alert);
+}
+
+.notice__text {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+/* チャットの映像の演出 */
+.scene {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  background: #2e2a2b;
+}
+
+.scene__art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+.scene__text {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--paper);
+}
+
+.scene__pull {
+  animation: pull 2.4s ease-in 0.6s both;
+}
+
+.scene__pull--early {
+  animation-delay: 0.4s;
+}
+
+.scene__depart {
+  animation: depart 3s ease-in 0.8s both;
+}
+
+.scene__rec {
+  animation: blink 1s steps(2) infinite;
+}
+
+@keyframes pull {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-110px) scale(0.3);
+    opacity: 0;
+  }
+}
+
+@keyframes depart {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(230px, -100px) scale(0.4);
+    opacity: 0.2;
+  }
+}
+
+@keyframes blink {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.2;
+  }
+}
+
+/* チャットの中のボタン(申請書・発進許可証) */
+.chat-card {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  background: var(--ground-accent);
+  box-shadow: 0 4px 0 var(--ink);
+  color: var(--on-accent);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.chat-card--permit {
+  border-color: var(--orbit-ink);
+  background: var(--orbit-accent);
+  box-shadow: 0 4px 0 var(--orbit-ink);
+  color: var(--orbit-ink);
+}
+
+.chat-card__icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid currentColor;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.chat-card--permit .chat-card__icon {
+  border-color: var(--orbit-ink);
+  background: var(--orbit-light);
+}
+
+.chat-card__main {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-card__title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.chat-card__sub {
+  font-size: 13px;
+}
+
+.chat-card__go {
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 書き置きの写真 */
+.post-photo {
+  display: block;
+}
+
+.post-photo--chat {
+  align-self: stretch;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 4px 0 var(--ink);
+  transform: rotate(-1deg);
+}
+
+.post-photo--chat.is-new {
+  animation-name: rise-tilted;
+}
+
+@keyframes rise-tilted {
+  from {
+    opacity: 0;
+    transform: translateY(10px) rotate(-1deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-1deg);
+  }
+}
+
+/* 業務完了 */
+.done-card {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  background: var(--ink);
+  box-shadow: 0 4px 0 #1e1b1c;
+  color: var(--paper);
+}
+
+.done-card__kicker {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: var(--pale);
+}
+
+.done-card__title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.done-card__stats {
+  font-family: var(--font-display), var(--font-body);
+  font-size: 15px;
+}
+
+.done-card__text {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #e9dccf;
+}
+
+.done-card__guide {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--pale);
+}
+
+/* 発進許可証(軌道・人事部の色) */
+.permit {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  background: #1e2640;
+  color: var(--orbit-light);
+  animation: fade 0.2s ease-out;
+}
+
+.permit__bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 14px 0;
+}
+
+.permit__close {
+  height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--orbit-light);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--orbit-light);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.permit__center {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 18px 28px;
+}
+
+.permit__card {
+  overflow: hidden;
+  border: 3px solid var(--orbit-ink);
+  border-radius: 22px;
+  background: var(--orbit-paper);
+  box-shadow: 0 6px 0 #0e1325;
+  color: var(--orbit-ink);
+  animation: pop 0.4s ease-out both;
+}
+
+.permit__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 3px solid var(--orbit-ink);
+  background: var(--orbit-accent);
+}
+
+.permit__kicker {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+.permit__route {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.permit__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 18px 22px;
+}
+
+.permit__title {
+  font-family: var(--font-display), var(--font-body);
+  font-size: 34px;
+  font-weight: 300;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.permit__grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 16px;
+  align-items: baseline;
+}
+
+.permit__key {
+  font-size: 13px;
+  color: var(--orbit-muted);
+}
+
+.permit__group {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.permit__time {
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.permit__value {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.permit__foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 2px dashed #c9d1e6;
+}
+
+.permit__stamp {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 70px;
+  height: 70px;
+  border: 3px solid #4e68c9;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 3px var(--orbit-paper),
+    inset 0 0 0 5px #4e68c9;
+  color: #4e68c9;
+  font-size: 18px;
+  font-weight: 700;
+  transform: rotate(-10deg);
+}
+
+.permit__text {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+/* 最終問題：在庫貸出申請書 */
+.mistery-body.loan {
   gap: 12px;
   padding: 12px 14px 14px;
 }
 
-.ending .record-art {
-  border-radius: 12px;
-}
-
-.ending__title {
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.ending__title-row {
+.loan__bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.ending__filled {
-  font-size: 12px;
-  color: var(--sub);
-}
-
-.ending__kicker {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--sub);
-}
-
-.ending__text {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.85;
-}
-
-.ending__badge {
-  align-self: flex-start;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--pale);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.ending__note {
-  padding: 12px;
-  border: 2px solid var(--ink);
-  background: #ffffff;
-  box-shadow: 0 3px 0 var(--ink);
-  transform: rotate(-1.5deg);
-}
-
-.ending__decoded {
+.loan__sheet {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 14px;
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  background: var(--wash);
-  animation: decode 2.6s ease-out both;
-}
-
-.ending__decoded-label {
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  color: var(--sub);
-}
-
-.ending__decoded-text {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.8;
-}
-
-.stock-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
   border: 2.5px solid var(--ink);
   border-radius: 16px;
   background: #ffffff;
-  box-shadow: 0 3px 0 var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
 }
 
-.stock-card__main {
+.loan__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 2px solid var(--ink);
+  background: var(--tile-warm);
+}
+
+.loan__title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.loan__code {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.loan__meta {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.stock-card__name {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.stock-card__place {
+  padding: 10px 14px;
+  border-bottom: 1.5px dotted var(--line);
   font-size: 13px;
+}
+
+.loan__meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.loan__meta-key {
   color: var(--sub);
 }
 
-.stock-card__status {
-  align-self: flex-start;
-  padding: 2px 10px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: #f7f2ec;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.loan-form {
+.loan__field {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  background: #ffffff;
-}
-
-.loan-form__row {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 12px;
+  gap: 8px;
+  padding: 12px 14px;
   border-bottom: 1.5px dotted var(--line);
 }
 
-.loan-form__key {
-  flex-shrink: 0;
-  font-size: 13px;
+.loan__field:last-child {
+  border-bottom: 0;
+}
+
+.loan__field[data-error="true"] {
+  background: #fbede2;
+  box-shadow: inset 4px 0 0 var(--ground-alert);
+}
+
+.loan__label {
+  font-size: 14px;
   font-weight: 700;
+}
+
+.loan__label-sub {
+  font-weight: 500;
   color: var(--sub);
 }
 
-.loan-form__value {
-  font-size: 15px;
-  font-weight: 700;
-  text-align: right;
+.loan__time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
+.loan__step {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.loan__clock {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.loan__clock-part {
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.loan__clock-time {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.loan__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.loan__options--kinds {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.loan__option {
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.loan__option--kind {
+  font-size: 15px;
+}
+
+.loan__option[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.loan__sheet:disabled .loan__step,
+.loan__sheet:disabled .loan__option {
+  cursor: default;
+}
+
+.loan__error {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ground-alert);
+}
+
+.loan__boss {
+  animation: rise 0.3s ease-out;
+}
+
+.loan__status {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ground-alert);
+}
+
+.loan__status:empty {
+  display: none;
+}
+
+/* 最終問題：在庫貸出申請書の承認印 */
 .approval {
   display: flex;
   align-items: center;
@@ -4190,149 +4639,6 @@ input {
   color: var(--sub);
 }
 
-.insert-disc {
-  animation: insert-disc 1.8s ease-in-out 0.3s both;
-}
-
-.insert-glow {
-  transform-origin: 216px 80px;
-  animation: glow 1.2s ease-out 2.1s both;
-}
-
-.bearing {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 12px;
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  background: #ffffff;
-}
-
-.bearing__label {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.bearing__input {
-  font-size: 22px;
-  letter-spacing: 0.2em;
-}
-
-.bearing__send {
-  padding: 0 16px;
-  font-size: 15px;
-}
-
-.launch-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-  background: #ffffff;
-}
-
-.launch-panel__row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-}
-
-.launch-panel__value {
-  font-family: var(--font-display);
-  font-weight: 600;
-}
-
-.launch-panel__bar {
-  display: block;
-  height: 14px;
-  overflow: hidden;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--wash);
-}
-
-.launch-panel__charge {
-  display: block;
-  width: 72%;
-  height: 100%;
-  background: var(--ground-accent);
-  animation: charge 1.6s ease-out both;
-}
-
-.launch-panel__status {
-  font-size: 13px;
-  color: var(--sub);
-}
-
-.alarm {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  border: 2.5px solid var(--ground-alert);
-  border-radius: 14px;
-  background: #fbede2;
-  animation: alarm 0.9s ease-in-out 1.6s 3 both;
-}
-
-.alarm__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ground-alert);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.alarm__text {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.6;
-}
-
-.ending__boss {
-  animation: rise 0.4s ease-out 2.4s both;
-}
-
-.ending__stats {
-  align-self: center;
-  font-family: "Outfit", "Zen Maru Gothic", sans-serif;
-  font-size: 13px;
-  color: var(--sub);
-  animation: rise 0.4s ease-out 2.8s both;
-}
-
-.ending__wait {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 52px;
-  font-size: 14px;
-  color: var(--sub);
-}
-
-.to-shooting {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  height: 52px;
-  border: 2.5px solid var(--orbit-ink);
-  border-radius: 999px;
-  background: var(--orbit-accent);
-  box-shadow: 0 4px 0 var(--orbit-ink);
-  color: var(--orbit-ink);
-  font-size: 16px;
-  font-weight: 700;
-  cursor: pointer;
-  animation: rise 0.4s ease-out 3s both;
-}
-
 @keyframes rise {
   from {
     opacity: 0;
@@ -4367,19 +4673,6 @@ input {
   }
 }
 
-@keyframes decode {
-  0% {
-    opacity: 0;
-    filter: blur(6px);
-    letter-spacing: 0.3em;
-  }
-  100% {
-    opacity: 1;
-    filter: none;
-    letter-spacing: normal;
-  }
-}
-
 @keyframes stamp {
   from {
     opacity: 0;
@@ -4388,48 +4681,6 @@ input {
   to {
     opacity: 1;
     transform: scale(1) rotate(-12deg);
-  }
-}
-
-@keyframes insert-disc {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(152px) scale(0.35);
-  }
-}
-
-@keyframes glow {
-  from {
-    opacity: 0.9;
-    transform: scale(0.6);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.4);
-  }
-}
-
-@keyframes charge {
-  from {
-    width: 0;
-  }
-  to {
-    width: 72%;
-  }
-}
-
-@keyframes alarm {
-  0%,
-  100% {
-    transform: none;
-  }
-  25% {
-    transform: translateX(-3px);
-  }
-  75% {
-    transform: translateX(3px);
   }
 }
 

@@ -32,15 +32,16 @@ type Reservation struct {
 // 送ってくるが、omitemptyだとnil(未クリア等)のときキー自体が消え、クライアントの
 // `local ?? remote`マージがundefinedを拾ってnullのはずの値を巻き戻せなくする
 // (isCleared/isStartedがnullとの比較のため、未クリアなのにクリア済みと誤判定する)。
+//
+// Bookedは貸出申請が承認されたときにシューティングの予約があったか(エンディングの
+// 分岐)で、承認前はnull。ClearedAt/StartedAtと同じ理由でomitemptyを付けない。
 type MisteryProgress struct {
-	Stage      int      `json:"stage"`
-	Found      []string `json:"found"`
-	NoteAdded  bool     `json:"note_added"`
-	EndingStep int      `json:"ending_step"`
-	Decoded    bool     `json:"decoded"`
-	Approved   bool     `json:"approved"`
-	ClearedAt  *int64   `json:"cleared_at"`
-	StartedAt  *int64   `json:"started_at"`
+	Stage     int      `json:"stage"`
+	Found     []string `json:"found"`
+	Approved  bool     `json:"approved"`
+	Booked    *bool    `json:"booked"`
+	ClearedAt *int64   `json:"cleared_at"`
+	StartedAt *int64   `json:"started_at"`
 }
 
 func validReservationStatus(status string) bool {
@@ -432,14 +433,13 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		// 上書き)で前進のみにする。チーム内の複数端末がほぼ同時にそれぞれの
 		// foundを報告すると、片方のfoundが一時的に欠けることがあるが、各端末が
 		// 定期ポーリングで互いのfoundを取り込んで再報告するため数秒で自己修復する。
-		// decoded/approvedはcheckpoint_idが変わらないまま真偽値だけ変わる更新
-		// (エンディングの同じステップ内の解読/承認)なので、checkpoint_idが並ぶ
-		// 2台が前後して報告すると後着が先着のtrue側を一時的にfalseへ戻すことが
-		// あるが、どちらかの端末が次のステップへ進めば(trueを保ったまま)その
-		// 報告で上書きされ直るので、foundと同じく一時的な食い違いとして許容する。
+		// 月曜にS508を入れたとき(foundへS508が加わる)のように、checkpoint_idが
+		// 変わらないまま中身だけ変わる更新もあり、checkpoint_idが並ぶ2台が前後して
+		// 報告すると後着が先着の分を一時的に欠かすことがあるが、各端末のポーリングで
+		// 取り込み直されるので、foundと同じく一時的な食い違いとして許容する。
 		// (ponytail: ここでJSONBの配列・フィールドをマージする実装はしない。
 		// upgrade path: 本当に欠落/巻き戻りが問題になるならSQL側でfound配列や
-		// decoded/approvedをフィールド単位でマージする)。
+		// フィールド単位でマージする)。
 		// 運営の手動更新($4=false)では両方とも送った値をそのまま書く。
 		if _, err := tx.Exec(r.Context(), `
 			INSERT INTO reserv_mistery_team (reserv_id, table_id, checkpoint_id, progress)

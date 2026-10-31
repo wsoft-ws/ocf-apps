@@ -1,26 +1,40 @@
-import { Link, Navigate, useNavigate } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { NIGHT_ROOMS, QUESTIONS, RECORDS, TRUTH } from "../../data/mistery";
+import { NIGHT_ROOMS, QUESTIONS, RECORDS, TRUTH, UNBOOKED_GUIDE } from "../../data/mistery";
 import {
-  addNote,
   chatLog,
-  isSolved,
+  chooseDay,
+  clearStats,
+  hasDock,
+  hasHints,
   isStarted,
+  questionOf,
   submitAnswer,
   useMisteryProgress,
   useProgressReady,
+  type AnswerResult,
   type ChatEntry,
+  type Progress,
 } from "../../lib/mistery-progress";
+import { useGroupSize } from "../../lib/team";
+import { FormIcon, PodBadge, SceneArt } from "./chat-art";
 import { ArrivalNotice, Message } from "./chat-entries";
 import { HintButton, HintSheet } from "./hint-sheet";
+import { PostDrawing } from "./item-icons";
 import { MisteryScreen } from "./mistery-screen";
+import { PermitCard } from "./permit-card";
+import { PhotoViewer, ZoomableArt } from "./photo-viewer";
+
+type Overlay = "hints" | "permit" | "post" | null;
 
 /** 謎解き側のホーム。物語のチャットと、答えを入れる回答ドック */
 export function ChatScreen() {
   const progress = useMisteryProgress();
   const ready = useProgressReady();
-  const [hintsOpen, setHintsOpen] = useState(false);
+  const people = useGroupSize();
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const close = () => setOverlay(null);
 
   if (ready && !isStarted(progress)) return <Navigate to="/mistery/shift" replace />;
 
@@ -30,17 +44,24 @@ export function ChatScreen() {
       title="在庫管理部グループ"
       tab="chat"
       flush
-      overlay={hintsOpen && <HintSheet onClose={() => setHintsOpen(false)} />}
+      overlay={
+        overlay === "hints" ? (
+          <HintSheet onClose={close} />
+        ) : overlay === "permit" ? (
+          <PermitCard onClose={close} />
+        ) : overlay === "post" ? (
+          <PhotoViewer item="post" people={people} onClose={close} />
+        ) : null
+      }
     >
-      <ChatLog />
-      {!isSolved(progress) && <AnswerDock onHints={() => setHintsOpen(true)} onCorrect={() => setHintsOpen(false)} />}
+      <ChatLog people={people} onOpen={setOverlay} />
+      {hasDock(progress) && <AnswerDock onHints={() => setOverlay("hints")} onCorrect={close} />}
     </MisteryScreen>
   );
 }
 
-function ChatLog() {
+function ChatLog({ people, onOpen }: { people: number; onOpen: (overlay: Overlay) => void }) {
   const progress = useMisteryProgress();
-  const navigate = useNavigate();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [newBelow, setNewBelow] = useState(false);
   const log = chatLog(progress);
@@ -86,11 +107,9 @@ function ChatLog() {
                 divider={i === unreadAt}
                 className={isNew ? "is-new" : undefined}
                 style={style}
-                noteAdded={progress.noteAdded}
-                onGo={() => {
-                  addNote();
-                  void navigate({ to: "/mistery/quarantine" });
-                }}
+                progress={progress}
+                people={people}
+                onOpen={onOpen}
               />
             );
           })}
@@ -111,15 +130,17 @@ function ChatRow({
   divider,
   className,
   style,
-  noteAdded,
-  onGo,
+  progress,
+  people,
+  onOpen,
 }: {
   entry: ChatEntry;
   divider: boolean;
   className?: string;
   style?: CSSProperties;
-  noteAdded: boolean;
-  onGo: () => void;
+  progress: Progress;
+  people: number;
+  onOpen: (overlay: Overlay) => void;
 }) {
   const row = (() => {
     switch (entry.kind) {
@@ -160,11 +181,63 @@ function ChatRow({
             <p className="truth__text">{TRUTH}</p>
           </div>
         );
-      case "go":
+      case "notice":
         return (
-          <button type="button" className={cx("mistery-button chat__go", className)} style={style} onClick={onGo}>
-            {noteAdded ? "検疫室にもどる ▶︎" : "検疫室へ向かう ▶︎"}
+          <div className={cx("notice", className)} data-alarm={entry.alarm} style={style} role={entry.alarm ? "alert" : undefined}>
+            <span className="notice__tag">{entry.tag}</span>
+            <span className="notice__text">{entry.text}</span>
+          </div>
+        );
+      case "scene":
+        return (
+          <div className={cx("scene", className)} style={style}>
+            <SceneArt scene={entry.scene} />
+            <span className="scene__text">{entry.text}</span>
+          </div>
+        );
+      case "form":
+        return (
+          <Link to="/mistery/loan" className={cx("chat-card chat-card--form", className)} style={style}>
+            <span className="chat-card__icon">
+              <FormIcon />
+            </span>
+            <span className="chat-card__main">
+              <span className="chat-card__title">在庫貸出申請書</span>
+              <span className="chat-card__sub">{progress.approved ? "承認されました" : "いつ・どこで・何を・どうする"}</span>
+            </span>
+            <span className="chat-card__go">{progress.approved ? "ひらく ›" : "書く ›"}</span>
+          </Link>
+        );
+      case "permit":
+        return (
+          <button type="button" className={cx("chat-card chat-card--permit", className)} style={style} onClick={() => onOpen("permit")}>
+            <span className="chat-card__icon">
+              <PodBadge />
+            </span>
+            <span className="chat-card__main">
+              <span className="chat-card__title">発進許可証</span>
+              <span className="chat-card__sub">受付で見せて、シューティングへ</span>
+            </span>
+            <span className="chat-card__go">ひらく ›</span>
           </button>
+        );
+      case "post":
+        return (
+          <div className={cx("post-photo post-photo--chat", className)} style={style}>
+            <ZoomableArt label="書き置きを拡大" onOpen={() => onOpen("post")}>
+              <PostDrawing people={people} />
+            </ZoomableArt>
+          </div>
+        );
+      case "done":
+        return (
+          <div className={cx("done-card", className)} style={style}>
+            <span className="done-card__kicker">MISSION CLEAR</span>
+            <span className="done-card__title">業務完了。おつかれさま！</span>
+            <span className="done-card__stats">{clearStats(progress)}</span>
+            <span className="done-card__text">受付でこの画面を見せると、書き置きと同じ絵柄のハガキをもらえるよ。</span>
+            {!progress.booked && <span className="done-card__guide">{UNBOOKED_GUIDE}</span>}
+          </div>
         );
     }
   })();
@@ -185,11 +258,16 @@ function cx(...names: (string | undefined)[]) {
   return names.filter(Boolean).join(" ");
 }
 
+const FEEDBACK: Partial<Record<AnswerResult, string>> = {
+  wrong: "ちがうみたい。もう一度読んでみよう",
+  duplicate: "その曜日はもう見つけてるよ。ほかの曜日を選ぼう",
+};
+
 function AnswerDock({ onHints, onCorrect }: { onHints: () => void; onCorrect: () => void }) {
   const progress = useMisteryProgress();
   const [value, setValue] = useState("");
-  const [feedback, setFeedback] = useState<"wrong" | "duplicate" | null>(null);
-  const question = QUESTIONS[Math.min(progress.stage, 4)];
+  const [feedback, setFeedback] = useState<AnswerResult | null>(null);
+  const { stage } = progress;
 
   return (
     <form
@@ -197,7 +275,7 @@ function AnswerDock({ onHints, onCorrect }: { onHints: () => void; onCorrect: ()
       onSubmit={(e) => {
         e.preventDefault();
         const result = submitAnswer(value);
-        if (result === "correct") {
+        if (result === "correct" || result === "s508") {
           setValue("");
           setFeedback(null);
           onCorrect();
@@ -205,18 +283,29 @@ function AnswerDock({ onHints, onCorrect }: { onHints: () => void; onCorrect: ()
       }}
     >
       <div className="dock__head">
-        <span className="dock__question">{question.text}</span>
-        <HintButton onClick={onHints} />
+        <span className="dock__question">{questionOf(stage, progress.day)}</span>
+        {hasHints(stage) && <HintButton onClick={onHints} />}
       </div>
-      {progress.stage === 1 && (
-        <div className="dock__rooms">
-          {NIGHT_ROOMS.map(({ day, room }) => {
+      {stage === 1 && (
+        <div className="dock__rooms" role="group" aria-label="曜日の回答枠">
+          {NIGHT_ROOMS.map(({ day, label, room }) => {
             const found = progress.found.includes(room);
             return (
-              <span key={room} className="dock__room" data-found={found}>
-                <span className="dock__day">{day}</span>
+              <button
+                key={day}
+                type="button"
+                className="dock__room"
+                data-found={found}
+                aria-pressed={progress.day === day}
+                onClick={() => {
+                  chooseDay(day);
+                  setValue("");
+                  setFeedback(null);
+                }}
+              >
+                <span className="dock__day">{label}</span>
                 <span className="dock__room-no">{found ? room : "？"}</span>
-              </span>
+              </button>
             );
           })}
         </div>
@@ -230,7 +319,7 @@ function AnswerDock({ onHints, onCorrect }: { onHints: () => void; onCorrect: ()
             setValue(e.target.value);
             setFeedback(null);
           }}
-          placeholder={question.placeholder}
+          placeholder={stage === 1 ? "S___" : (QUESTIONS[stage]?.placeholder ?? "")}
           autoCapitalize="characters"
           autoComplete="off"
           autoCorrect="off"
@@ -242,11 +331,7 @@ function AnswerDock({ onHints, onCorrect }: { onHints: () => void; onCorrect: ()
         </button>
       </div>
       <span role="status" className="dock__feedback">
-        {feedback === "duplicate"
-          ? "その部屋はもう見つけてるよ。ほかの曜日を探そう"
-          : feedback === "wrong"
-            ? "ちがうみたい。もう一度読んでみよう"
-            : ""}
+        {(feedback && FEEDBACK[feedback]) ?? ""}
       </span>
     </form>
   );

@@ -8,11 +8,11 @@ const VIEWER_TITLES: Record<ViewerItem, string> = {
   cam: "防犯カメラ 4F-02",
   weight: "重さセンサー",
   scratch: "ケースの内側",
-  note: "書き置き",
+  post: "書き置き",
 };
 
 /** 記録の写真・グラフを全画面で拡大して見る */
-export function PhotoViewer({ item, onClose }: { item: ViewerItem; onClose: () => void }) {
+export function PhotoViewer({ item, people, onClose }: { item: ViewerItem; people?: number; onClose: () => void }) {
   const { viewportRef, contentRef, zoom, zoomBy } = usePanZoom();
 
   return (
@@ -25,7 +25,7 @@ export function PhotoViewer({ item, onClose }: { item: ViewerItem; onClose: () =
       </div>
       <div ref={viewportRef} className="pan-viewport viewer__viewport">
         <div ref={contentRef} className="pan-content">
-          <ViewerArt item={item} />
+          <ViewerArt item={item} people={people} />
         </div>
       </div>
       <ZoomControls zoom={zoom} zoomBy={zoomBy} dark />

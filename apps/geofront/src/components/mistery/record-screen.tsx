@@ -3,7 +3,9 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { RECORDS, type RecordKey } from "../../data/mistery";
 import { markOpened, unlockedRecords, useMisteryProgress, useProgressReady } from "../../lib/mistery-progress";
+import { useGroupSize } from "../../lib/team";
 import { MisteryScreen } from "./mistery-screen";
+import { PostDrawing } from "./item-icons";
 import { PhotoViewer, ZoomableArt } from "./photo-viewer";
 import { CameraFrame, CaseDiagram, ScratchesPhoto, WeightGraph, type ViewerItem } from "./record-art";
 
@@ -15,6 +17,7 @@ export function RecordScreen() {
   const progress = useMisteryProgress();
   const ready = useProgressReady();
   const [viewer, setViewer] = useState<ViewerItem | null>(null);
+  const people = useGroupSize();
   const unlocked = unlockedRecords(progress).includes(record);
 
   useEffect(() => {
@@ -30,7 +33,7 @@ export function RecordScreen() {
       title="記録.app"
       tab="records"
       flush
-      overlay={viewer && <PhotoViewer item={viewer} onClose={() => setViewer(null)} />}
+      overlay={viewer && <PhotoViewer item={viewer} people={people} onClose={() => setViewer(null)} />}
     >
       {/* 記録を切り替えたら先頭から読めるよう、記録ごとにスクロール位置を作り直す */}
       <div key={record} className="mistery-body">
@@ -41,19 +44,27 @@ export function RecordScreen() {
           <span className="record__room">{RECORDS[record].room}</span>
           <span className="record__title">{RECORDS[record].title}</span>
         </span>
-        <RecordBody record={record} onZoom={setViewer} />
+        <RecordBody record={record} people={people} onZoom={setViewer} />
       </div>
     </MisteryScreen>
   );
 }
 
-function RecordBody({ record, onZoom }: { record: RecordKey; onZoom: (item: ViewerItem) => void }) {
+function RecordBody({
+  record,
+  people,
+  onZoom,
+}: {
+  record: RecordKey;
+  people: number;
+  onZoom: (item: ViewerItem) => void;
+}) {
   switch (record) {
     case "box":
       return (
         <>
           <p className="record__text">どれも先週、保管庫のあちこちで拾ったもの。</p>
-          <Panel label="箱の中身">
+          <Panel label="保管していた遺留品（いまは受付で渡したファイルの中）">
             <span className="record__list">
               No.1 館内図
               <br />
@@ -88,7 +99,7 @@ function RecordBody({ record, onZoom }: { record: RecordKey; onZoom: (item: View
               ]}
             />
           </Panel>
-          <p className="record__aside">ログインなしで端末が動いている。画面へのタッチは、いつも「3点同時」。</p>
+          <p className="record__aside">ログインなしで端末が動いている。画面に残った指の跡は、いつも小さな丸が3つだけ。</p>
         </>
       );
     case "wed":
@@ -112,7 +123,9 @@ function RecordBody({ record, onZoom }: { record: RecordKey; onZoom: (item: View
               <span className="record__ref">→ 遺留品 No.5 の写しA・B</span>
             </p>
           </Panel>
-          <p className="record__aside">扉はIDカードなしで開いた。その間だけ、室温が3℃下がっている。</p>
+          <p className="record__aside">
+            扉はIDカードなしで開いた。その間だけ、室温が3℃下がっている。床には、靴ではない小さな丸い跡が点々と残っていた。
+          </p>
         </>
       );
     case "fri":
@@ -182,6 +195,19 @@ function RecordBody({ record, onZoom }: { record: RecordKey; onZoom: (item: View
               <ScratchesPhoto rounded />
             </ZoomableArt>
             <span className="record__caption">金属の壁に、長い傷と短い傷が並んでいる。</span>
+          </Panel>
+        </>
+      );
+    case "post":
+      return (
+        <>
+          <p className="record__text">空になったケースの横、返されたゴールデンレコードの上に載っていた。</p>
+          <Panel label="書き置き（写真）">
+            <ZoomableArt label="書き置きを拡大" onOpen={() => onZoom("post")}>
+              <span className="post-photo">
+                <PostDrawing people={people} />
+              </span>
+            </ZoomableArt>
           </Panel>
         </>
       );

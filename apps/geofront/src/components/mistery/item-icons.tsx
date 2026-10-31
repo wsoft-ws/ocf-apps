@@ -48,36 +48,54 @@ export function ItemIcon({ no, size }: { no: 1 | 2 | 3 | 4 | 5; size: number }) 
   );
 }
 
-const NOTE_STROKES = [
-  "M20 26 l8 -10 l8 10",
-  "M44 16 v12 m-6 -6 h12",
-  "M64 22 a6 6 0 1 0 0.1 0",
-  "M86 16 l10 10 m0 -10 l-10 10",
-  "M110 28 h14 m-7 -12 v12",
-  "M20 56 a6 6 0 1 0 0.1 0",
-  "M40 50 l8 -6 l8 6 l-8 6 z",
-  "M66 44 v12 h10",
-  "M92 44 l10 12 m-10 0 l10 -12",
-  "M20 84 l8 -10 l8 10 m-8 -10 v10",
-  "M46 76 h12 v10",
-  "M70 80 a5 5 0 1 0 0.1 0 m12 0 a5 5 0 1 0 0.1 0",
-  "M102 74 v12 m-6 -6 l12 0",
-];
+/** 書き置きの下の長短の傷(長＝1・短＝0)。1000・1001 → 8・9 → H・I */
+const POST_MARKS = [70, 84, 98, 112, 148, 162, 176, 190].map((x, i) => ({ x, long: [0, 4, 7].includes(i) }));
 
-/** 検疫室の書き置き(旅人の字)。幅を指定しなければ親の幅いっぱい */
-export function NoteDrawing({ width, height }: { width?: number; height?: number }) {
+/** 星図の線の角度(隕石の模様と同じ) */
+const POST_STAR_LINES = ["M0 0 L22.0 0.0", "M0 0 L11.0 -19.1", "M0 0 L-11.0 -19.1", "M0 0 L-22.0 2.2", "M0 0 L-6.6 20.9", "M0 0 L15.4 15.4"];
+
+/**
+ * 宇宙人の書き置き(絵手紙)。字はなく、人間の棒人間(グループの人数)とひざくらいの丸い子、
+ * 下に長短の傷8本(HI)、隅に隕石と同じ星図。幅を指定しなければ親の幅いっぱい。
+ */
+export function PostDrawing({ people = 4, width, height }: { people?: number; width?: number; height?: number }) {
+  const count = Math.min(5, Math.max(1, Math.round(people)));
+  const xs = Array.from({ length: count }, (_, i) => 46 + i * 38);
+  const kid = xs[xs.length - 1] + 56;
   return (
     <svg
-      viewBox="0 0 140 96"
+      viewBox="0 0 340 220"
       width={width}
       height={height}
       className={width ? undefined : "fill-width"}
       role="img"
-      aria-label="書き置き"
+      aria-label={`書き置きの絵。人が${count}人並んでいて、ひざくらいの丸い子が手を振っている。下に長短の傷8本、隅に星図`}
     >
-      {NOTE_STROKES.map((d) => (
-        <path key={d} d={d} stroke={INK} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      <rect x="4" y="4" width="332" height="212" rx="6" fill="#FBF3E4" stroke={INK} strokeWidth="2" />
+      <rect x="12" y="12" width="316" height="196" rx="3" fill="none" stroke="#D9C7B0" strokeWidth="1.5" strokeDasharray="4 4" />
+      {xs.map((x) => (
+        <g key={x} stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none">
+          <circle cx={x} cy="62" r="9" />
+          <path d={`M${x} 71 v30 M${x} 80 l-12 10 M${x} 80 l12 10 M${x} 101 l-9 18 M${x} 101 l9 18`} />
+        </g>
       ))}
+      <g stroke={INK} strokeWidth="3" strokeLinecap="round">
+        <circle cx={kid} cy="104" r="15" fill="#F2C2A0" />
+        <circle cx={kid - 5} cy="101" r="2" fill={INK} stroke="none" />
+        <circle cx={kid + 5} cy="101" r="2" fill={INK} stroke="none" />
+        <path d={`M${kid + 13} 96 l9 -14 M${kid + 22} 82 l-3 -3 M${kid + 22} 82 l4 -1`} fill="none" />
+        <path d={`M${kid - 6} 119 v6 M${kid + 6} 119 v6`} />
+      </g>
+      {POST_MARKS.map(({ x, long }) => (
+        <path key={x} d={long ? `M${x} 150 v40` : `M${x} 161 v18`} stroke={INK} strokeWidth="4" strokeLinecap="round" />
+      ))}
+      <g transform="translate(286 52)" stroke="#8A7B75" strokeWidth="1.4" fill="none">
+        <circle r="26" strokeDasharray="2 3" />
+        {POST_STAR_LINES.map((d) => (
+          <path key={d} d={d} />
+        ))}
+        <circle r="3" fill="#8A7B75" />
+      </g>
     </svg>
   );
 }

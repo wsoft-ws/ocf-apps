@@ -12,16 +12,17 @@ TanStack Start(React 19 + Vite, Nitro/Vinxiなしのネイティブ構成)で作
 | `/blast/mission` | ミッション |
 | `/blast/collection` | コレクション |
 | `/blast/ranking` | ランキング(`?view=friends`で知り合い、`?view=daily`でデイリー。デイリーは準備中) |
-| `/mistery/shift` | 本日の勤務予定(謎解き冊子のQRから開く予約確認。集合時間の10分前までは端末をひらけない) |
-| `/mistery` | 在庫管理端末(謎解き側のホーム) |
-| `/mistery/hive` | Hive(同僚の証言チャット) |
-| `/mistery/ledger` | 台帳(`?filter=missing`で現物なしに絞る) |
-| `/mistery/ledger/$itemNo` | 台帳詳細 |
-| `/mistery/map` | 見取り図 |
+| `/mistery/shift` | 本日の勤務予定(新人IDカードのQRから開く予約確認。集合時間の10分前までは業務を開始できない) |
+| `/mistery` | チャット(謎解き側のホーム。物語と回答ドック、真相・発進許可証・書き置き・業務完了もここに届く) |
+| `/mistery/loan` | 最終問題の在庫貸出申請書(真相のあとだけ開ける) |
+| `/mistery/records` | 記録一覧(答えを入れると届く) |
+| `/mistery/records/$record` | 記録の詳細 |
+| `/mistery/items` | 遺留品(受付で渡すクリアファイルの中身) |
+| `/mistery/map` | 館内図 |
 
 `/`は`/blast`へリダイレクトする。全画面は`src/routes/_stage.tsx`のレイアウト(`components/flow/stage.tsx`)の中に入り、右上の移動ボタンで降下・上昇演出つきで反対側のホームへ移る。軌道側か地上側かはURL(`/mistery`配下かどうか)で決まる。
 
-各画面は`components/screen.tsx`の`Screen`で、ヘッダーの高さ・絵・本文の重なりを指定して組む。スタイルは`src/styles.css`に集約していて、風景やPodの位置は390px幅基準の座標に`--u`(=画面幅/390)を掛けて合わせている。画面に出す文言や数値は`src/data/`にあり、予約・在庫・プレイ結果はまだAPIにつないでいない(デザインの値を仮置き)。
+各画面は`components/screen.tsx`の`Screen`で、ヘッダーの高さ・絵・本文の重なりを指定して組む。スタイルは`src/styles.css`に集約していて、風景やPodの位置は390px幅基準の座標に`--u`(=画面幅/390)を掛けて合わせている。画面に出す文言や数値は`src/data/`にあり、謎解きの物語は台本(Claude Docs「OCF 第2部「円盤と帰り道」謎解き台本」)に合わせてある。エンディングは申請承認時のシューティング予約の有無で分かれ、予約ありなら発進許可証を出し、shuttleがそのシューティング予約をdoneにしたら翌朝の書き置きへ進む(スタッフモードで予約あり/なしを切り替えられる)。
 
 ## 開発
 
