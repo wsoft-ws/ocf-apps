@@ -84,7 +84,7 @@ namespace shuttle
             try
             {
                 if (!await tools.Session.StartAsync((long)sessionIdInput.Value, unity))
-                    MessageBox.Show(this, "mantleから予約を取得できませんでした。ログを確認してください", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(this, "セッションを準備できませんでした。予約の取得結果と参加者のPod割り当てをログで確認してください", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             catch (Exception ex)
             {

@@ -11,6 +11,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Unity transport implementations live in Unity/. Mantle/Unity contains duplicate copies. -->
+    <Compile Remove="Mantle\Unity\**\*.cs" />
     <ProjectReference Include="WiimoteApi\WiimoteApi.csproj" />
   </ItemGroup>
 

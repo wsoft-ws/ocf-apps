@@ -290,7 +290,8 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         // レポートが来ていなくても(値に変化がないと送られてこない)、IRを見失ってからの時間は進める
         var elapsed = remote.LastPoll == 0 ? 0 : Stopwatch.GetElapsedTime(remote.LastPoll, now).TotalSeconds;
         remote.LastPoll = now;
-        if (reports.Count == 0 && remote.LastReport is { } last) reports.Add(last);
+        if (reports.Count == 0 && remote.LastReport is { } last)
+            remote.Aim = remote.Estimator.Update(new AimSample(elapsed, last.Ir, last.Gyro, last.Accel, IsFresh: false));
         // Podに割り当てていないリモコンも照準の推定は続け(ジャイロの学習を保つ)、イベントだけ出さない
         var podId = remote.PodId;
         foreach (var report in reports)

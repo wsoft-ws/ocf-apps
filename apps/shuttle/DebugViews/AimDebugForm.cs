@@ -40,7 +40,7 @@ public sealed class AimDebugForm : PodDebugForm
         var gyroText = aimDetail.Gyro switch
         {
             GyroState.Active => $"ジャイロ: 使用中 (左右 {aimDetail.YawRate:+0.0;-0.0;0.0}°/s  係数 {gainX:F2}, {gainY:F2})",
-            GyroState.Calibrating => "ジャイロ: 校正待ち (リモコンを少し静止させてください。それまでは中央とみなす)",
+            GyroState.Calibrating => "ジャイロ: 校正待ち (中央のセンサーバーに向けて1秒以上静止。それまでは中央とみなす)",
             _ => "ジャイロ: なし (常に中央とみなす)",
         };
         DrawLine(g, $"{SourceText(aimDetail)}  向き {aimDetail.Heading:+0.0;-0.0;0.0}°  {gyroText}  ○=IRのみ",

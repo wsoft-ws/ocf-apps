@@ -23,7 +23,8 @@ public readonly record struct GyroSample(int YawRaw, int PitchRaw, bool YawSlow,
 /// <param name="Ir">IRから求めた照準(0~1、左下原点)。センサーバーが見えていなければnull</param>
 /// <param name="Gyro">モーションプラスの値。モーションプラスがなければnull</param>
 /// <param name="Accel">加速度(g)。WiimoteApiの座標系(上下+Z/-Z、左右+X/-X、前後-Y/+Y)</param>
-public readonly record struct AimSample(double Dt, Vector2? Ir, GyroSample? Gyro, Vector3 Accel);
+/// <param name="IsFresh">実際に届いた測定値か。新しいレポートがないポーリングではfalse</param>
+public readonly record struct AimSample(double Dt, Vector2? Ir, GyroSample? Gyro, Vector3 Accel, bool IsFresh = true);
 
 /// <summary>
 /// プレイヤーを囲む3画面。中央の画面を正面に、左右の側面の画面が90度ずつ離れて置かれている。
@@ -49,7 +50,7 @@ public readonly record struct AimEstimate(bool Valid, double X, double Y, Screen
 /// <item>IRを見失って再び見えたときは、出ていった端と入ってきた端からも画面を判定する
 /// (右へ出て左から入ってきたら右の画面)。見失っている間にジャイロで回った角度と食い違うときは、元の画面に留まる</item>
 /// </list>
-/// ジャイロはゼロ点を校正するまで(起動後、一度静止するまで)使わない。
+/// ジャイロはゼロ点を校正するまで(IRが見える状態で静止するまで)使わない。
 /// ジャイロがない・校正前のリモコンは向きを追えないので、IRの出入りだけで画面を判定する(起動時は中央)。
 /// </summary>
 public sealed class AimEstimator
@@ -74,8 +75,8 @@ public sealed class AimEstimator
     // 予測とIRがこれ以上ずれていたら、寄せずにIRの値へ飛ぶ(IRの見失い・再捕捉直後など)
     const double SnapDistance = 0.08;
 
-    // IRの照準がこの範囲(約1度)を超えて動いたら、リモコンは静止していないとみなす。手ぶれ程度は静止に含める
-    const double StillIrRange = 0.03;
+    // 校正区間の基準位置からこれ以上動いたら、静止時間を取り直す。
+    const double StillIrRange = 0.01;
 
     // 加速度の大きさが1gからこれ以上ずれているときは、振っている最中なので傾きを信用しない
     const double AccelTolerance = 0.15;
@@ -102,14 +103,15 @@ public sealed class AimEstimator
     double x, y;
     bool tracking;              // 有効な推定値を持っているか
     double sinceIr = double.PositiveInfinity;
+    double sinceFresh;
     Vector2? lastIr;
     double heading;             // 水平方向の向き(度)。起動時は中央の画面を向いているとみなす
     ScreenSide screen = ScreenSide.Center;
     IrExit? irExit;             // IRを見失ったときの様子。再び見えたときに、どの画面に移ったかの判定に使う
 
-    // 静止の判定に使う、加速度とIRの照準の平均
+    // 静止の判定に使う、加速度の平均とIRの基準位置
     Vector3 accelAverage;
-    Vector2? irAverage;
+    Vector2? stillIrAnchor;
     double? lastAccelPitch;
 
     /// <summary>学習した、ジャイロからの移動量に掛ける係数(デバッグ表示用)</summary>
@@ -124,13 +126,30 @@ public sealed class AimEstimator
     public AimEstimate Update(in AimSample s)
     {
         var dt = Math.Clamp(s.Dt, 0, 0.1);
+        if (!s.IsFresh)
+        {
+            // A cached angular velocity is not another measurement: never integrate it
+            // or use it to advance calibration. Only the IR-loss timeout keeps running.
+            sinceIr += dt;
+            sinceFresh += dt;
+            if (sinceFresh >= 0.1) gyroCalibrator.InterruptStillness();
+            if (lastIr is not null)
+                return Estimate(tracking, gyroCalibrator.Calibrated ? AimSource.IrWithMotion : AimSource.Ir);
+            if (irExit is { } cachedExit)
+                irExit = cachedExit with { Elapsed = cachedExit.Elapsed + dt };
+            var cachedHold = gyroCalibrator.Calibrated ? HoldWithGyro : HoldWithAccel;
+            if (sinceIr > cachedHold) tracking = false;
+            return Estimate(tracking, tracking ? AimSource.Motion : AimSource.None);
+        }
+        sinceFresh = 0;
         var (accelStill, irMoving) = UpdateStillness(s);
 
         // ゼロ点の校正が済むまでは、ジャイロはないものとして扱う
         double? yawRate = null, pitchRate = null;
         if (s.Gyro is { } raw)
         {
-            gyroCalibrator.Observe(raw, accelStill && !irMoving);
+            // Gravity alone cannot distinguish a stationary remote from a steady yaw.
+            gyroCalibrator.Observe(raw, accelStill && s.Ir is not null && !irMoving, dt);
             if (gyroCalibrator.Calibrated) (yawRate, pitchRate) = gyroCalibrator.Rates(raw);
         }
         var useGyro = yawRate is not null;
@@ -302,11 +321,12 @@ public sealed class AimEstimator
 
         if (s.Ir is not { } ir)
         {
-            irAverage = null;
+            stillIrAnchor = null;
             return (accelStill, false);
         }
-        var irMoving = irAverage is not { } average || (ir - average).Length() >= StillIrRange;
-        irAverage = irMoving ? ir : irAverage + 0.1f * (ir - irAverage);
+        // A moving average follows a slow sweep and incorrectly calls it stationary.
+        var irMoving = stillIrAnchor is not { } anchor || (ir - anchor).Length() >= StillIrRange;
+        if (irMoving) stillIrAnchor = ir;
         return (accelStill, irMoving);
     }
 
@@ -318,26 +338,37 @@ public sealed class AimEstimator
     {
         const double DegPerUnit = 0.05;             // 低速モードでの生の値1あたりの角速度(deg/s)
         const double FastScale = 2000.0 / 440.0;    // 高速モードでの倍率
-        // 静止とみなすのに必要な連続レポート数(約0.5秒)と、その間の生の値のばらつきの上限(10deg/s相当)。
-        // 手で持っていると手ぶれで完全には止まらないので、ばらつきはある程度許し、平均をゼロ点にする
+        // 新しい測定値50件かつ0.5秒以上の静止を要求する。
+        // その間の生の値のばらつきは2deg/s相当まで許し、平均をゼロ点にする。
         const int StillReports = 50;
-        const int MaxSpread = 200;
+        const double StillSeconds = 0.5;
+        const int MaxSpread = 40;
         const double MaxDriftUpdate = 60;           // 校正後は、ゼロ点からこれ以上離れた値(3deg/s相当)は回しているとみなして使わない
 
         int count, minYaw, maxYaw, minPitch, maxPitch;
         double sumYaw, sumPitch;
         double zeroYaw, zeroPitch;
+        double stillSeconds;
 
         public bool Calibrated { get; private set; }
 
+        public void InterruptStillness()
+        {
+            count = 0;
+            stillSeconds = 0;
+        }
+
         /// <param name="mayBeStill">加速度・IRから見て静止している可能性があるか</param>
-        public void Observe(GyroSample g, bool mayBeStill)
+        public void Observe(GyroSample g, bool mayBeStill, double dt)
         {
             if (!mayBeStill || !g.YawSlow || !g.PitchSlow)
             {
                 count = 0;
+                stillSeconds = 0;
                 return;
             }
+
+            if (dt <= 0) return;
 
             if (count == 0)
             {
@@ -349,14 +380,17 @@ public sealed class AimEstimator
             if (maxYaw - minYaw > MaxSpread || maxPitch - minPitch > MaxSpread)
             {
                 count = 0;
+                stillSeconds = 0;
                 return;
             }
             sumYaw += g.YawRaw;
             sumPitch += g.PitchRaw;
-            if (++count < StillReports) return;
+            stillSeconds += dt;
+            if (++count < StillReports || stillSeconds < StillSeconds) return;
 
             var (meanYaw, meanPitch) = (sumYaw / count, sumPitch / count);
             count = 0;
+            stillSeconds = 0;
             if (!Calibrated)
             {
                 (zeroYaw, zeroPitch) = (meanYaw, meanPitch);
