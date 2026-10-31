@@ -280,7 +280,7 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 	// 省略され、shooting型の空オブジェクト'{}'とは区別される)。
 	rows, err := s.db.Query(r.Context(),
 		`SELECT m.id, m.reserv_id, m.user_id, sm.pod_id, sm.score, sm.result,
-		        u.id, u.name, s.high_score, s.ranked, s.warhead
+		        u.id, u.name, u.icon, s.high_score, s.ranked, s.warhead
 		 FROM reserv_member m
 		 LEFT JOIN reserv_shooting_member sm ON sm.reserv_member_id = m.id
 		 LEFT JOIN users u ON u.id = m.user_id
@@ -298,16 +298,18 @@ func (s *server) getReservation(w http.ResponseWriter, r *http.Request) {
 		var m Member
 		var userID *int64
 		var userName *string
+		var userIcon *int16
 		var userHighScore *int64
 		var userRanked *bool
 		var userWarhead *int16
 		if err := rows.Scan(&m.ID, &m.ReservID, &m.UserID, &m.PodID, &m.Score, &m.Result,
-			&userID, &userName, &userHighScore, &userRanked, &userWarhead); err != nil {
+			&userID, &userName, &userIcon, &userHighScore, &userRanked, &userWarhead); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to get members")
 			return
 		}
 		if userID != nil {
-			m.User = &User{ID: *userID, Name: *userName, HighScore: *userHighScore, Ranked: *userRanked, Warhead: *userWarhead}
+			// 会場モニターのスコアリザルトでクルーのPodアイコンを出すのでiconも返す。
+			m.User = &User{ID: *userID, Name: *userName, Icon: *userIcon, HighScore: *userHighScore, Ranked: *userRanked, Warhead: *userWarhead}
 		}
 		res.Members = append(res.Members, m)
 	}

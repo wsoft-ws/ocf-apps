@@ -106,13 +106,13 @@ func TestUserCRUDAndAssignment(t *testing.T) {
 		t.Fatalf("assign user: expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	// Reservation detail should embed the assigned user's name/high score
+	// Reservation detail should embed the assigned user's name/high score/icon
 	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/reservations/%d", reservation.ID), nil)
 	var withUser Reservation
 	if err := json.Unmarshal(rec.Body.Bytes(), &withUser); err != nil {
 		t.Fatalf("decode get response: %v", err)
 	}
-	if len(withUser.Members) != 1 || withUser.Members[0].User == nil || withUser.Members[0].User.Name != "alice2" {
+	if len(withUser.Members) != 1 || withUser.Members[0].User == nil || withUser.Members[0].User.Name != "alice2" || withUser.Members[0].User.Icon != 7 {
 		t.Fatalf("expected embedded user, got %+v", withUser.Members)
 	}
 
