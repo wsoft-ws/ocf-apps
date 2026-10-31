@@ -6,6 +6,7 @@ import { useReservations } from "@/api/hooks";
 import {
   RESERVATION_CAPACITY,
   RESERVATION_CODE_PREFIX,
+  RESERVATION_SLOT_MINUTES,
   RESERVATION_TYPE_LABELS,
   RESERVATION_TYPES,
   type Reservation,
@@ -14,7 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const HOUR_HEIGHT = 80;
-const RESERVATION_MINUTES = 15;
+// スケジュール表の「新規予約」クリック用グリッドの粒度(分)。シューティングの枠幅
+// (RESERVATION_SLOT_MINUTES.shooting)と同じ最小値に合わせてある。
+const GRID_MINUTES = 15;
 
 /** 予約カードのtype別の色(スケジュール表で一目でmistery/shootingを区別するため)。 */
 const RESERVATION_TYPE_CARD_CLASSES: Record<"mistery" | "shooting", string> = {
@@ -45,10 +48,9 @@ function toLocalInputValue(date: Date) {
 
 type ScheduleItem = { reservation: Reservation; visitAt: Date };
 
-function overlapsSlot(a: Date, b: Date) {
+function overlapsSlot(a: Date, b: Date, slotMs: number) {
   const start = a.getTime();
   const otherStart = b.getTime();
-  const slotMs = RESERVATION_MINUTES * 60000;
   return start < otherStart + slotMs && start + slotMs > otherStart;
 }
 
@@ -59,7 +61,7 @@ function overlapsSlot(a: Date, b: Date) {
  * 空きがあるのに満杯と誤判定するため。
  */
 function peakOccupancyIfAdded(schedule: ScheduleItem[], type: Reservation["type"], at: Date) {
-  const slotMs = RESERVATION_MINUTES * 60000;
+  const slotMs = RESERVATION_SLOT_MINUTES[type] * 60000;
   const bounds: { at: number; delta: number }[] = [
     { at: at.getTime(), delta: 1 },
     { at: at.getTime() + slotMs, delta: -1 },
@@ -69,7 +71,7 @@ function peakOccupancyIfAdded(schedule: ScheduleItem[], type: Reservation["type"
     // 枠を占有していないので稼働率に数えない。
     if (reservation.type !== type) continue;
     if (reservation.status === "canceled" || reservation.status === "error") continue;
-    if (!overlapsSlot(visitAt, at)) continue;
+    if (!overlapsSlot(visitAt, at, slotMs)) continue;
     bounds.push({ at: visitAt.getTime(), delta: 1 }, { at: visitAt.getTime() + slotMs, delta: -1 });
   }
   bounds.sort((a, b) => (a.at !== b.at ? a.at - b.at : a.delta - b.delta));
@@ -104,7 +106,7 @@ function layoutColumns(schedule: ScheduleItem[]) {
         col = columnEnds.length;
         columnEnds.push(0);
       }
-      columnEnds[col] = item.visitAt.getTime() + RESERVATION_MINUTES * 60000;
+      columnEnds[col] = item.visitAt.getTime() + RESERVATION_SLOT_MINUTES[item.reservation.type] * 60000;
       layout.set(item.reservation.id, { col, cols: 0 });
     }
     for (const item of cluster) {
@@ -117,7 +119,10 @@ function layoutColumns(schedule: ScheduleItem[]) {
   for (const item of sorted) {
     if (cluster.length > 0 && item.visitAt.getTime() >= clusterEnd) flush();
     cluster.push(item);
-    clusterEnd = Math.max(clusterEnd, item.visitAt.getTime() + RESERVATION_MINUTES * 60000);
+    clusterEnd = Math.max(
+      clusterEnd,
+      item.visitAt.getTime() + RESERVATION_SLOT_MINUTES[item.reservation.type] * 60000,
+    );
   }
   flush();
 
@@ -151,7 +156,7 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
           <div className="grid min-w-[34rem] grid-cols-[4.5rem_1fr]">
             <div className="sticky top-0 z-20 border-b bg-background" />
             <div className="sticky top-0 z-20 flex h-10 items-center border-b bg-background px-3 text-xs text-muted-foreground">
-              来場予約（1枠15分）
+              来場予約（シューティング15分 / ミステリー60分）
             </div>
 
             <div className="relative h-[1920px]">
@@ -178,7 +183,7 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
               )}
 
               {Array.from({ length: 96 }, (_, slot) => {
-                const start = slot * RESERVATION_MINUTES;
+                const start = slot * GRID_MINUTES;
                 const slotDate = new Date(today);
                 slotDate.setHours(0, start, 0, 0);
 
@@ -197,7 +202,7 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
                     className="absolute inset-x-0 z-0 cursor-pointer transition-colors hover:bg-primary/5 focus-visible:z-20 focus-visible:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     style={{
                       top: `${(start / 60) * HOUR_HEIGHT}px`,
-                      height: `${(RESERVATION_MINUTES / 60) * HOUR_HEIGHT}px`,
+                      height: `${(GRID_MINUTES / 60) * HOUR_HEIGHT}px`,
                     }}
                     aria-label={`${formatTime(slotDate)}から新規予約を作成`}
                   />
@@ -207,7 +212,7 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
               {schedule.map(({ reservation, visitAt }) => {
                 const minutes = visitAt.getHours() * 60 + visitAt.getMinutes();
                 const top = (minutes / 60) * HOUR_HEIGHT;
-                const height = (RESERVATION_MINUTES / 60) * HOUR_HEIGHT;
+                const height = (RESERVATION_SLOT_MINUTES[reservation.type] / 60) * HOUR_HEIGHT;
                 const attendeeCount = reservation.members?.length ?? 0;
                 const codePrefix = RESERVATION_CODE_PREFIX[reservation.type];
                 const { col, cols } = layout.get(reservation.id) ?? { col: 0, cols: 1 };
@@ -279,7 +284,7 @@ export function ReservationsPage() {
 
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Clock3Icon className="size-3.5" />
-        予約1件につき15分の枠で表示しています。
+        シューティングは15分、ミステリーは60分の枠で表示しています。
       </p>
     </div>
   );

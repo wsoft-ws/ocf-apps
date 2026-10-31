@@ -122,6 +122,16 @@ export const RESERVATION_CAPACITY: Record<
   shooting: 1,
 };
 
+/** アトラクションごとのスケジュール表1枠の幅(分)(mantle側のreservationSlotMinutesと同じ)。
+ * シューティングは短時間入れ替え制で15分、ミステリーは1チーム1時間貸し切りなので60分。 */
+export const RESERVATION_SLOT_MINUTES: Record<
+  (typeof RESERVATION_TYPES)[number],
+  number
+> = {
+  mistery: 60,
+  shooting: 15,
+};
+
 export const reservationSchema = z.object({
   id: z.number(),
   visit_at: z.string(),
