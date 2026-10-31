@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { InventoryHomeScreen } from "../../../components/inventory/inventory-home-screen";
+import { ChatScreen } from "../../../components/mistery/chat-screen";
 
 export const Route = createFileRoute("/_stage/mistery/")({
-  component: InventoryHomeScreen,
+  component: ChatScreen,
 });
