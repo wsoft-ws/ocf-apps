@@ -21,13 +21,15 @@ import {
 } from "@/api/types";
 import { recruitmentNoticeText } from "@/lib/recruitment-notice";
 
-export function useReservations() {
+/** refetchIntervalを渡すと定期的に取り直す(会場モニターのように常設する画面向け)。 */
+export function useReservations(refetchInterval?: number) {
   return useQuery({
     queryKey: ["reservations"],
     queryFn: async () =>
       reservationsListSchema.parse(
         await apiFetch<unknown>("/api/reservations"),
       ),
+    refetchInterval,
   });
 }
 
