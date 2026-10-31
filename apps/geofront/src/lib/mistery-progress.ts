@@ -110,12 +110,19 @@ function update(patch: Partial<Progress> | ((p: Progress) => Partial<Progress>))
 
 // --- 進捗の報告(運営がmccで把握できるよう、予約へ段階とstatusを送る) ---
 
-/** 進行を1本の整数チェックポイント(0〜12)にまとめる。常に前に進むだけの値 */
+/**
+ * 進行を1本の整数チェックポイント(0〜13)にまとめる。何も解いていなければ0で、
+ * 答えを正解するたびに1つずつ増える(常に前に進むだけの値)。
+ * 段階1は夜回りで3部屋を見つける間、見つけた数だけ別々に増える(他の段階は
+ * 1問につき1回答なので、answers.length相当はstage自体が表す)。
+ */
 function checkpointOf(p: Progress): number {
   if (!isStarted(p)) return 0;
-  if (p.stage < 5) return p.stage + 1; // 段階0〜4 → 1〜5
-  if (!p.noteAdded) return 6; // 真相に到達(エンディング前)
-  return 7 + p.endingStep; // 検疫室の6ステップ → 7〜12(12でクリア)
+  if (p.stage === 0) return 0; // まだ最初の答えを解いていない
+  if (p.stage === 1) return 1 + p.found.length; // 段階0を解いて1、見つけた部屋ごとに+1(1〜3)
+  if (p.stage < 5) return p.stage + 2; // 段階2〜4 → 4〜6(段階0の1問+部屋3問の続き)
+  if (!p.noteAdded) return 7; // 真相に到達(エンディング前)
+  return 8 + p.endingStep; // 検疫室の6ステップ → 8〜13(13でクリア)
 }
 
 let reservId: number | null = null;
