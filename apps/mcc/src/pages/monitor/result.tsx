@@ -144,6 +144,17 @@ function Banner({ text }: { text: string }) {
   );
 }
 
+/**
+ * ミッション達成時の案内。mantleのjudgeMissionsはuser_idの無いメンバー(ゲスト)を
+ * 飛ばすので、ゲストのPod設定には記録されない。全員登録済みのときだけ「全員」と言う。
+ */
+function achievedMessage(crew: CrewResult[]) {
+  const registered = crew.filter((c) => c.userId !== null).length;
+  if (registered === crew.length) return "達成！ クルー全員のPod設定に記録しました";
+  if (registered > 0) return "達成！ 登録済みのクルーのPod設定に記録しました";
+  return "達成！ アプリに登録すると記録が残せます";
+}
+
 function TeamPanel({ result, progress }: { result: GroupResult; progress: number }) {
   const achieved = result.teamTotal >= TEAM_MISSION_SCORE;
   const fill = `${Math.min(100, (result.teamTotal / TEAM_MISSION_SCORE) * 100)}%`;
@@ -172,7 +183,7 @@ function TeamPanel({ result, progress }: { result: GroupResult; progress: number
         </div>
         <span className={`text-[20px] ${achieved ? "text-[#F2B79A]" : "text-[#9FB3F0]"}`}>
           {achieved
-            ? "ミッション達成！ クルー全員のPod設定に記録されました"
+            ? achievedMessage(result.crew)
             : `あと ${(TEAM_MISSION_SCORE - result.teamTotal).toLocaleString("ja-JP")}点。次はチーム全員で狙おう`}
         </span>
       </div>
