@@ -188,12 +188,13 @@ function AttractionPanel({
   now,
 }: {
   attraction: Attraction;
-  reservations: Reservation[];
+  /** 予約を取得できていないとき(読み込み中・取得失敗)はundefined。空きを推測では出さない。 */
+  reservations: Reservation[] | undefined;
   now: Date;
 }) {
   const { colors } = attraction;
-  const slots = upcomingSlots(reservations, attraction.type, now, attraction.lastAccept);
-  const next = slots.find((slot) => slot.status !== "full");
+  const slots = reservations && upcomingSlots(reservations, attraction.type, now, attraction.lastAccept);
+  const next = slots?.find((slot) => slot.status !== "full");
   const style = {
     "--ink": colors.ink,
     "--card": colors.card,
@@ -243,7 +244,11 @@ function AttractionPanel({
               </span>
             ) : (
               <span className="flex h-[96px] items-center text-[40px] font-bold">
-                {slots.length === 0 ? "本日の受付は終了しました" : "本日は満席です"}
+                {!slots
+                  ? "確認中"
+                  : slots.length === 0
+                    ? "本日の受付は終了しました"
+                    : "本日は満席です"}
               </span>
             )}
           </div>
@@ -267,11 +272,17 @@ function AttractionPanel({
           <span className="text-[28px] font-bold">このあとの枠</span>
           <span className="text-[24px] text-(--sub)">{SLOT_MINUTES}分ごと</span>
         </div>
-        <div className="flex flex-col gap-[6px]">
-          {slots.slice(0, VISIBLE_SLOTS).map((slot) => (
-            <SlotRow key={slot.at.getTime()} slot={slot} highlighted={slot === next} />
-          ))}
-        </div>
+        {slots ? (
+          <div className="flex flex-col gap-[6px]">
+            {slots.slice(0, VISIBLE_SLOTS).map((slot) => (
+              <SlotRow key={slot.at.getTime()} slot={slot} highlighted={slot === next} />
+            ))}
+          </div>
+        ) : (
+          <p className="px-[6px] text-[28px] text-(--sub)">
+            受付状況を確認しています。くわしくは入口の受付へおたずねください。
+          </p>
+        )}
       </div>
     </section>
   );
@@ -302,7 +313,10 @@ function useNow() {
 export function MonitorPage() {
   const scale = useStageScale();
   const now = useNow();
-  const { data: reservations = [] } = useReservations(15_000);
+  // 直近の取得が成功しているときだけ空きを出す。読み込み中や取得失敗(前回のデータが
+  // 残っていても古くなっている)のときに全枠「空きあり」や古い空きを見せないため。
+  const { data, isSuccess } = useReservations(15_000);
+  const reservations = isSuccess ? data : undefined;
 
   return (
     <div className="fixed inset-0 flex items-center justify-center overflow-hidden bg-[linear-gradient(90deg,#E9E1D8_0_50%,#DDE2EE_50%_100%)]">
