@@ -67,10 +67,16 @@ function overlapsSlot(a: Date, b: Date, slotMs: number) {
   return start < otherStart + slotMs && start + slotMs > otherStart;
 }
 
+/** キャンセル済み/異常の予約は枠を占有していないので、空き枠判定の対象から外す。 */
+function isCounted(reservation: Reservation) {
+  return reservation.status !== "canceled" && reservation.status !== "error";
+}
+
 /**
  * 予約をレーン(シューティング窓口1つ分、またはミステリーのテーブル1台分)へ割り振る。
  * table_id指定済みのミステリーはそのテーブルのレーンに固定し、未指定(テーブル割り当て
- * 前)のものだけ、重ならない空きレーンに表示用として仮に詰める。
+ * 前)のものは、重ならない空きレーンに表示用として仮に詰める(キャンセル済み/異常は
+ * 実際には枠を占有しないので、他の予約の配置には影響させない)。
  */
 function assignLanes(schedule: ScheduleItem[]) {
   const laneOf = new Map<number, string>();
@@ -85,18 +91,19 @@ function assignLanes(schedule: ScheduleItem[]) {
 
   for (const item of sorted) {
     const { reservation, visitAt } = item;
+    const counted = isCounted(reservation);
     const start = visitAt.getTime();
     const end = start + RESERVATION_SLOT_MINUTES[reservation.type] * 60000;
     if (reservation.type === "shooting") {
       laneOf.set(reservation.id, "shooting-1");
-      occupy("shooting-1", start, end);
+      if (counted) occupy("shooting-1", start, end);
       continue;
     }
     const tableId = reservation.table_id;
     if (tableId != null && tableId >= 1 && tableId <= RESERVATION_CAPACITY.mistery) {
       const key = `mistery-${tableId}`;
       laneOf.set(reservation.id, key);
-      occupy(key, start, end);
+      if (counted) occupy(key, start, end);
       continue;
     }
     pending.push(item);
@@ -109,10 +116,40 @@ function assignLanes(schedule: ScheduleItem[]) {
     const lane = LANES.find((l) => l.type === "mistery" && !overlapsLane(l.key, start, end));
     const key = lane?.key ?? `mistery-${RESERVATION_CAPACITY.mistery}`;
     laneOf.set(reservation.id, key);
-    occupy(key, start, end);
+    if (isCounted(reservation)) occupy(key, start, end);
   }
 
   return laneOf;
+}
+
+/**
+ * typeの予約をatに1件追加したと仮定した場合の、瞬間ごとの同時占有数のピーク
+ * (mantle側のcheckReservationSlotCapacityと同じスイープ)。固定レーンへの割り振り
+ * (assignLanes)はテーブル未割り当ての予約を時系列の貪欲法で仮配置するだけなので、
+ * 「このレーンに重なりがない」ことだけで空き枠を判定すると、他のレーンの空き具合に
+ * よっては実際には入る予約を満杯と誤判定してしまう。実際に入室可能かは常にこちらの
+ * 全体の同時占有数で判定する。
+ */
+function peakOccupancyIfAdded(schedule: ScheduleItem[], type: Reservation["type"], at: Date) {
+  const slotMs = RESERVATION_SLOT_MINUTES[type] * 60000;
+  const bounds: { at: number; delta: number }[] = [
+    { at: at.getTime(), delta: 1 },
+    { at: at.getTime() + slotMs, delta: -1 },
+  ];
+  for (const { reservation, visitAt } of schedule) {
+    if (reservation.type !== type || !isCounted(reservation)) continue;
+    if (!overlapsSlot(visitAt, at, slotMs)) continue;
+    bounds.push({ at: visitAt.getTime(), delta: 1 }, { at: visitAt.getTime() + slotMs, delta: -1 });
+  }
+  bounds.sort((a, b) => (a.at !== b.at ? a.at - b.at : a.delta - b.delta));
+
+  let occupancy = 0;
+  let peak = 0;
+  for (const b of bounds) {
+    occupancy += b.delta;
+    peak = Math.max(peak, occupancy);
+  }
+  return peak;
 }
 
 function DaySchedule({ reservations }: { reservations: Reservation[] }) {
@@ -185,9 +222,11 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
                   slotDate.setHours(0, start, 0, 0);
 
                   const slotMs = RESERVATION_SLOT_MINUTES[lane.type] * 60000;
-                  const isFull = itemsByLane
+                  const laneOccupied = itemsByLane
                     .get(lane.key)!
-                    .some(({ visitAt }) => overlapsSlot(visitAt, slotDate, slotMs));
+                    .some(({ reservation, visitAt }) => isCounted(reservation) && overlapsSlot(visitAt, slotDate, slotMs));
+                  const isFull =
+                    laneOccupied || peakOccupancyIfAdded(schedule, lane.type, slotDate) > RESERVATION_CAPACITY[lane.type];
 
                   if (isFull) return null;
 
