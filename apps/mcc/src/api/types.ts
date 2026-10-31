@@ -3,11 +3,11 @@ import { z } from "zod";
 export const userSchema = z.object({
   id: z.number(),
   name: z.string(),
+  /** ランキングに出すPodアイコンの番号(0〜10、geofrontのPOD_ICONSの並び順) */
+  icon: z.number(),
   high_score: z.string(),
   ranked: z.boolean(),
   warhead: z.number(),
-  // ランキングに表示するPodアイコン(0~10)。予約詳細に埋め込まれるユーザーでも返る。
-  icon: z.number().optional(),
 });
 export type User = z.infer<typeof userSchema>;
 
@@ -176,6 +176,8 @@ export const reservationSchema = z.object({
   id: z.number(),
   visit_at: z.string(),
   created_at: z.string(),
+  // done_at: statusがdoneになった実際の時刻(予定時刻のvisit_atとは別物)。
+  done_at: z.string().nullable().optional(),
   issuer: z.string(),
   status: z.enum(RESERVATION_STATUSES),
   type: z.enum(RESERVATION_TYPES),

@@ -14,7 +14,7 @@ const REFETCH_MS = 10_000;
 
 const PIXEL = "font-['Press_Start_2P','DotGothic16',monospace]";
 const DOT = "font-['DotGothic16','Zen_Maru_Gothic',sans-serif]";
-const PANEL = "overflow-hidden rounded-[18px] border-3 border-[rgba(159,179,240,0.35)] bg-[rgba(27,34,56,0.55)]";
+const PANEL = "min-h-0 overflow-hidden rounded-[18px] border-3 border-[rgba(159,179,240,0.35)] bg-[rgba(27,34,56,0.55)]";
 
 const KEYFRAMES = `
 @keyframes result-twinkle{0%{opacity:1}100%{opacity:0.2}}
@@ -99,7 +99,7 @@ function Header({ todayHigh, group }: { todayHigh: RankingEntry | undefined; gro
         <OcfLogo size={54} color="#F6EBD3" />
         <span className="flex flex-col gap-[6px]">
           <span className={`${PIXEL} text-[20px] text-[#F6EBD3]`}>RESULT</span>
-          <span className="text-[20px] text-[#9FB3F0]">BLAST THE SKY · シューティング</span>
+          <span className="text-[20px] text-[#9FB3F0]">デブリ回収ミッション · 人事部</span>
         </span>
       </span>
       <span className="flex flex-col items-center gap-[10px]">
@@ -206,7 +206,8 @@ function CrewPanel({ crew, progress }: { crew: CrewResult[]; progress: number })
         return (
           <div
             key={c.memberId}
-            className={`${CREW_GRID} h-[72px] items-center rounded-[14px] border-3 px-[28px] ${
+            // 5人以上のときは行を詰めて枠に収める
+            className={`${CREW_GRID} min-h-0 flex-[0_1_72px] items-center rounded-[14px] border-3 px-[28px] ${
               top
                 ? "border-[#D9A85E] bg-[rgba(217,168,94,0.14)]"
                 : "border-[rgba(159,179,240,0.35)] bg-[rgba(124,149,230,0.12)]"
@@ -336,11 +337,11 @@ function ResultScreen({
     <Frame onClick={skip}>
       <Header todayHigh={daily?.[0]} group={{ code, size: result.crew.length }} />
       <Banner text="MISSION COMPLETE!" />
-      <div className="relative grid flex-[0_0_430px] grid-cols-[620px_1fr] gap-[28px]">
+      <div className="relative grid min-h-0 flex-[0_0_430px] grid-cols-[620px_1fr] grid-rows-[minmax(0,1fr)] gap-[28px]">
         <TeamPanel result={result} progress={progress} />
         <CrewPanel crew={result.crew} progress={progress} />
       </div>
-      <div className="relative grid flex-[0_0_236px] grid-cols-[620px_1fr] gap-[28px]">
+      <div className="relative grid min-h-0 flex-[0_0_236px] grid-cols-[620px_1fr] grid-rows-[minmax(0,1fr)] gap-[28px]">
         <DailyRankingPanel daily={daily} highlight={highlight} />
         <DebrisPanel debris={result.debris} />
       </div>
@@ -362,7 +363,7 @@ function WaitingScreen({ daily, message }: { daily: RankingEntry[] | undefined; 
         </span>
         <span className="text-[34px] text-[#C9D1E6]">{message}</span>
       </div>
-      <div className="relative grid flex-[0_0_236px] grid-cols-[620px_1fr] gap-[28px]">
+      <div className="relative grid min-h-0 flex-[0_0_236px] grid-cols-[620px_1fr] grid-rows-[minmax(0,1fr)] gap-[28px]">
         <DailyRankingPanel daily={daily} highlight={new Set()} />
         <div className={`box-border flex flex-col justify-center gap-[12px] px-[32px] ${PANEL}`}>
           <span className={`${PIXEL} text-[16px] text-[#9FB3F0]`}>NEXT MISSION</span>
@@ -420,11 +421,14 @@ export function ResultMonitorPage() {
     );
   } else {
     const loading = (targetId === undefined && reservations.isPending) || (targetId !== undefined && detail.isPending);
-    const message = loading
-      ? "結果を読み込んでいます…"
-      : reservation && reservation.type !== "shooting"
-        ? "この予約はシューティングではありません"
-        : "次のグループの結果を待っています";
+    const error = reservations.error ?? detail.error;
+    const message = error
+      ? `結果を読み込めませんでした（${error.message}）`
+      : loading
+        ? "結果を読み込んでいます…"
+        : reservation && reservation.type !== "shooting"
+          ? "この予約はシューティングではありません"
+          : "次のグループの結果を待っています";
     screen = <WaitingScreen daily={daily} message={message} />;
   }
 

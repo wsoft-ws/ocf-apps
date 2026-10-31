@@ -139,6 +139,29 @@ func TestReservationCRUD(t *testing.T) {
 		t.Fatalf("update invalid status: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 
+	// done_at: becomes set when status moves to done, cleared again if status moves away
+	rec = doJSON(t, mux, http.MethodPatch, "/api/reservations/1", map[string]any{
+		"status": "done",
+	})
+	var withDoneAt Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &withDoneAt); err != nil {
+		t.Fatalf("decode update status response: %v", err)
+	}
+	if withDoneAt.DoneAt == nil {
+		t.Fatalf("expected done_at to be set after status=done, got %+v", withDoneAt)
+	}
+
+	rec = doJSON(t, mux, http.MethodPatch, "/api/reservations/1", map[string]any{
+		"status": "playing",
+	})
+	var withoutDoneAt Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &withoutDoneAt); err != nil {
+		t.Fatalf("decode update status response: %v", err)
+	}
+	if withoutDoneAt.DoneAt != nil {
+		t.Fatalf("expected done_at to be cleared after status moves away from done, got %+v", withoutDoneAt)
+	}
+
 	// Add attendee
 	rec = doJSON(t, mux, http.MethodPost, "/api/reservations/1/attendees", nil)
 	if rec.Code != http.StatusCreated {

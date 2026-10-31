@@ -29,14 +29,16 @@ function sameLocalDate(a: Date, b: Date) {
 }
 
 /**
- * 今日いちばん最近プレイを終えたシューティングの予約。終了日時は持っていないので、
- * 来場予定(visit_at)が遅いもの、同じなら後から作られたもの(id)を新しいとみなす。
- * 前日の結果を翌朝に出さないよう、今日(表示している端末の日付)の予約に限る。
+ * 今日いちばん最近プレイを終えたシューティングの予約。statusがdoneになった実際の時刻
+ * (done_at)で比べる。done_atが無い予約(done_atを記録する前に終わったもの)は来場予定
+ * (visit_at)で代用する。前日の結果を翌朝に出さないよう、今日(表示している端末の日付)に
+ * 終わったものに限る。
  */
 export function latestFinishedShooting(reservations: Reservation[], now: Date): Reservation | undefined {
+  const finishedAt = (r: Reservation) => new Date(r.done_at ?? r.visit_at);
   return reservations
-    .filter((r) => r.type === "shooting" && r.status === "done" && sameLocalDate(new Date(r.visit_at), now))
-    .sort((a, b) => new Date(b.visit_at).getTime() - new Date(a.visit_at).getTime() || b.id - a.id)[0];
+    .filter((r) => r.type === "shooting" && r.status === "done" && sameLocalDate(finishedAt(r), now))
+    .sort((a, b) => finishedAt(b).getTime() - finishedAt(a).getTime() || b.id - a.id)[0];
 }
 
 /**
