@@ -199,7 +199,10 @@ export function useLatestShootingResult() {
       );
       const latest = reservations
         .filter((r) => r.type === "shooting" && r.status === "done")
-        .sort((a, b) => b.visit_at.localeCompare(a.visit_at) || b.id - a.id)[0];
+        .sort(
+          (a, b) =>
+            (b.done_at ?? "").localeCompare(a.done_at ?? "") || b.id - a.id,
+        )[0];
       if (!latest) return null;
       return reservationSchema.parse(
         await apiFetch<unknown>(`/api/reservations/${latest.id}`),

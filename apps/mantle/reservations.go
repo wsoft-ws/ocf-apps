@@ -16,6 +16,7 @@ type Reservation struct {
 	ID           int64            `json:"id"`
 	VisitAt      time.Time        `json:"visit_at"`
 	CreatedAt    time.Time        `json:"created_at"`
+	DoneAt       *time.Time       `json:"done_at,omitempty"`
 	Issuer       string           `json:"issuer"`
 	Status       string           `json:"status"`
 	Type         string           `json:"type"`
@@ -223,7 +224,7 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(r.Context(),
-		`SELECT id, visit_at, created_at, issuer, status, type FROM reserv ORDER BY id`)
+		`SELECT id, visit_at, created_at, done_at, issuer, status, type FROM reserv ORDER BY id`)
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 		return
@@ -233,7 +234,7 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	reservations := []Reservation{}
 	for rows.Next() {
 		var res Reservation
-		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.Issuer, &res.Status, &res.Type); err != nil {
+		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.DoneAt, &res.Issuer, &res.Status, &res.Type); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 			return
 		}
@@ -248,10 +249,10 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 func (s *server) scanReservationRow(ctx context.Context, id int64) (Reservation, error) {
 	var res Reservation
 	err := s.db.QueryRow(ctx,
-		`SELECT r.id, r.visit_at, r.created_at, r.issuer, r.status, r.type, m.table_id, m.checkpoint_id, m.progress
+		`SELECT r.id, r.visit_at, r.created_at, r.done_at, r.issuer, r.status, r.type, m.table_id, m.checkpoint_id, m.progress
 		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
 		 WHERE r.id = $1`, id).
-		Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &res.CheckpointID, &res.Progress)
+		Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.DoneAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &res.CheckpointID, &res.Progress)
 	return res, err
 }
 
@@ -408,11 +409,19 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// done_at: statusがdoneになった瞬間だけ記録し、done以外に変わったら消す
+	// (statusが変わらない更新ではdone_atもそのまま)。会場モニターが完了順で
+	// グループを選ぶための実際の完了時刻で、visit_at(予定時刻)とは別物。
 	if _, err := tx.Exec(r.Context(),
 		`UPDATE reserv SET
 		   visit_at = COALESCE($1, visit_at),
 		   issuer = COALESCE($2, issuer),
-		   status = COALESCE($3, status)
+		   status = COALESCE($3, status),
+		   done_at = CASE
+		     WHEN $3::text IS NULL THEN done_at
+		     WHEN $3 = 'done' THEN COALESCE(done_at, now())
+		     ELSE NULL
+		   END
 		 WHERE id = $4`,
 		in.VisitAt, in.Issuer, in.Status, id); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
