@@ -81,8 +81,13 @@ paths:
     patch:
       summary: 予約更新
       description: |
-        `table_id`/`checkpoint_id`はtypeがmisteryの予約でのみ意味を持つ
+        `table_id`/`checkpoint_id`/`progress`はtypeがmisteryの予約でのみ意味を持つ
         (reserv_mistery_teamをUPSERTする)。
+
+        `advance_only`をtrueで送ると、`checkpoint_id`/`progress`は現在の値より
+        進んでいる場合だけ上書きする(チーム内の複数端末がそれぞれ報告しても、
+        遅れた端末が進行を巻き戻さない)。geofrontからの自動進捗報告で使い、
+        運営(mcc)からの手動編集では付けず送った値をそのまま書く。
       requestBody:
         required: true
         content:
@@ -103,6 +108,11 @@ paths:
                 checkpoint_id:
                   type: integer
                   format: int64
+                progress:
+                  $ref: "#/components/schemas/MisteryProgress"
+                advance_only:
+                  type: boolean
+                  default: false
       responses:
         "200":
           description: 更新成功
@@ -572,10 +582,46 @@ components:
           format: int64
           nullable: true
           description: typeがmisteryの場合のみ値を持つ
+        progress:
+          allOf:
+            - $ref: "#/components/schemas/MisteryProgress"
+          nullable: true
+          description: typeがmisteryの場合のみ値を持つ。チームの複数端末間で共有する進行状態
         members:
           type: array
           items:
             $ref: "#/components/schemas/Attendee"
+
+    MisteryProgress:
+      type: object
+      description: |
+        geofront(謎解きアプリ)のProgressのうち、チームの複数端末間で合わせる
+        必要がある項目だけを持つ(ヒント開閉等の端末ローカルなUI状態は含まない)。
+      properties:
+        stage:
+          type: integer
+        found:
+          type: array
+          items:
+            type: string
+        note_added:
+          type: boolean
+        ending_step:
+          type: integer
+        decoded:
+          type: boolean
+        approved:
+          type: boolean
+        cleared_at:
+          type: integer
+          format: int64
+          nullable: true
+          description: エポックミリ秒(JSのDate.now())
+        started_at:
+          type: integer
+          format: int64
+          nullable: true
+          description: エポックミリ秒(JSのDate.now())
 
     Attendee:
       type: object

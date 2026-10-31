@@ -148,7 +148,7 @@ func TestMissionsSniperAccuracyBoundary(t *testing.T) {
 		}
 		// 筐体1台(容量1)の枠衝突を避けるため、呼び出しごとに別の時間枠を使う。
 		rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
-			"visit_at": time.Now().Add(time.Hour + time.Duration(slot)*reservationSlotMinutes*time.Minute), "issuer": "staff", "type": "shooting",
+			"visit_at": time.Now().Add(time.Hour + time.Duration(slot)*time.Duration(reservationSlotMinutes("shooting"))*time.Minute), "issuer": "staff", "type": "shooting",
 		})
 		slot++
 		var reservation Reservation
@@ -212,7 +212,7 @@ func TestMissionsElemental(t *testing.T) {
 		}
 		// 筐体1台(容量1)の枠衝突を避けるため、呼び出しごとに別の時間枠を使う。
 		rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
-			"visit_at": time.Now().Add(time.Hour + time.Duration(slot)*reservationSlotMinutes*time.Minute), "issuer": "staff", "type": "shooting",
+			"visit_at": time.Now().Add(time.Hour + time.Duration(slot)*time.Duration(reservationSlotMinutes("shooting"))*time.Minute), "issuer": "staff", "type": "shooting",
 		})
 		slot++
 		var reservation Reservation

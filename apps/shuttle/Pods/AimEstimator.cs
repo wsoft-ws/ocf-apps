@@ -114,6 +114,16 @@ public sealed class AimEstimator
     /// <summary>直近の左右の角速度(deg/s、校正後)。静止しているのに0から離れていればドリフトしている(デバッグ表示用)</summary>
     public double YawRate { get; private set; }
 
+    /// <summary>今向いている方向をcenter画面の中央とみなす(リセンター)。Aボタンなどで呼ぶ</summary>
+    public void ResetToCenter()
+    {
+        screen = ScreenSide.Center;
+        heading = 0;
+        x = 0.5;
+        y = 0.5;
+        irExit = null;
+    }
+
     public AimEstimate Update(in AimSample s)
     {
         var dt = Math.Clamp(s.Dt, 0, 0.1);

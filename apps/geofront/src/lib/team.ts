@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { ensureUser, fetchMyReservation } from "./current-user";
+import { attachReservation } from "./mistery-progress";
 
 /** 集合時間の何分前から受付(謎解き側は端末の利用)を始めるか */
 const OPEN_BEFORE_MS = 10 * 60 * 1000;
@@ -32,6 +33,8 @@ export function useMyTeam(type: "mistery" | "shooting"): TeamState {
             setState({ status: "none" });
             return;
           }
+          // 謎解き側は、自分のチームの予約がわかった時点で進捗の報告先を覚える
+          if (type === "mistery") attachReservation(reservation.id);
           const meetAt = new Date(reservation.visit_at);
           setState({
             status: "ready",

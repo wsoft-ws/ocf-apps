@@ -139,6 +139,37 @@ export const RESERVATION_CAPACITY: Record<
   shooting: 1,
 };
 
+/**
+ * ミステリーのcheckpoint_idの状況ラベル(インデックス=値、geofront側のcheckpointOfと同じ対応)。
+ * 0が未着手で、あとは答えを正解するたびに1つずつ増える。
+ */
+export const MISTERY_CHECKPOINT_LABELS = [
+  "未着手",
+  "段階1(部屋 0/3)",
+  "段階1(部屋 1/3)",
+  "段階1(部屋 2/3)",
+  "段階2",
+  "段階3",
+  "段階4",
+  "真相到達",
+  "エンディング 1/6",
+  "エンディング 2/6",
+  "エンディング 3/6",
+  "エンディング 4/6",
+  "エンディング 5/6",
+  "クリア",
+] as const;
+
+/** アトラクションごとのスケジュール表1枠の幅(分)(mantle側のreservationSlotMinutesと同じ)。
+ * シューティングは短時間入れ替え制で15分、ミステリーは1チーム1時間貸し切りなので60分。 */
+export const RESERVATION_SLOT_MINUTES: Record<
+  (typeof RESERVATION_TYPES)[number],
+  number
+> = {
+  mistery: 60,
+  shooting: 15,
+};
+
 export const reservationSchema = z.object({
   id: z.number(),
   visit_at: z.string(),
