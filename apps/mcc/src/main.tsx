@@ -6,6 +6,7 @@ import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
 import { AppLayout } from "@/components/layout/app-layout";
+import { MonitorPage } from "@/pages/monitor/index";
 import { RankingPage } from "@/pages/ranking/index";
 import { NewReservationPage } from "@/pages/reservations/new";
 import { ReservationDetailPage } from "@/pages/reservations/detail";
@@ -49,6 +50,8 @@ const router = createBrowserRouter([
       { path: "/ranking", element: <RankingPage /> },
     ],
   },
+  // 会場に常設するモニターはサイドバーなしの全画面で出す。
+  { path: "/monitor", element: <MonitorPage /> },
 ]);
 
 const rootElement = document.getElementById("root");
