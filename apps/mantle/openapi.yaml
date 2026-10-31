@@ -566,6 +566,11 @@ components:
         created_at:
           type: string
           format: date-time
+        done_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: statusがdoneになった時刻。done以外ならnull
         issuer:
           type: string
         status:
