@@ -1,4 +1,4 @@
-import { CalendarCheckIcon, TrophyIcon, UsersIcon } from "lucide-react";
+import { CalendarCheckIcon, MonitorIcon, TrophyIcon, UsersIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import { cn } from "cn";
 
@@ -9,6 +9,7 @@ const navItems = [
   { to: "/", label: "予約一覧", icon: CalendarCheckIcon, end: true },
   { to: "/users", label: "ユーザー管理", icon: UsersIcon, end: false },
   { to: "/ranking", label: "ランキング", icon: TrophyIcon, end: false },
+  { to: "/monitor", label: "会場モニター", icon: MonitorIcon, end: false },
 ];
 
 export function AppLayout() {
