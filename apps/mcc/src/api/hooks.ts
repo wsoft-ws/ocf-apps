@@ -13,6 +13,7 @@ import {
   type Reservation,
   type User,
   collectionSchema,
+  overallRankingSchema,
   reservationSchema,
   reservationsListSchema,
   userSchema,
@@ -167,6 +168,21 @@ export function useIssueRecruitmentNotice() {
     },
     onSuccess: () => toast.success("採用通知を発行しました。"),
     onError: (error) => toast.error(error.message),
+  });
+}
+
+/**
+ * 全体ランキング。モニター常設で使えるよう数秒ごとに自動更新する(プレイ中の
+ * スコア反映が運営画面にそのまま流れる)。limitで表示件数を絞れる。
+ */
+export function useOverallRanking(limit?: number) {
+  return useQuery({
+    queryKey: ["ranking", limit ?? null],
+    queryFn: async () =>
+      overallRankingSchema.parse(
+        await apiFetch<unknown>(`/api/ranking${limit ? `?limit=${limit}` : ""}`),
+      ),
+    refetchInterval: 5000,
   });
 }
 

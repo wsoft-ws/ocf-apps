@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"strconv"
 )
 
 type RankingEntry struct {
@@ -106,6 +107,73 @@ func (s *server) getRanking(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, Ranking{Top: top, Nearby: nearby, Friends: friends, Daily: daily, Total: total})
+}
+
+// OverallRanking は運営(mcc)向けのスコアリザルト。特定ユーザーを起点にしない、
+// ランキング全体(ハイスコア上位limit人)と、今日(JST)のベストスコア上位、掲載人数。
+type OverallRanking struct {
+	// Overall はranked=trueのユーザーをハイスコア降順に並べた上位limit人
+	Overall []RankingEntry `json:"overall"`
+	// Daily は今日(JST)のベストスコアだけで集計した上位limit人
+	Daily []RankingEntry `json:"daily"`
+	// Total はランキングに掲載されている人数
+	Total int64 `json:"total"`
+}
+
+const (
+	defaultOverallRankingLimit = 100
+	maxOverallRankingLimit     = 500
+)
+
+// getOverallRanking はユーザーを指定せずランキング全体を返す。表示件数は
+// クエリパラメータlimit(省略時100、上限500)で変えられる。
+func (s *server) getOverallRanking(w http.ResponseWriter, r *http.Request) {
+	limit := int64(defaultOverallRankingLimit)
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n < 1 {
+			writeError(w, r, http.StatusBadRequest, "limit must be a positive integer")
+			return
+		}
+		if n > maxOverallRankingLimit {
+			n = maxOverallRankingLimit
+		}
+		limit = n
+	}
+
+	overall, err := s.queryRanking(r.Context(),
+		`WITH `+rankedUsers+`
+		 SELECT id, name, high_score, icon, rank, false FROM ranked
+		 WHERE rank <= $1
+		 ORDER BY rank`, limit)
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to get ranking")
+		return
+	}
+
+	daily, err := s.queryRanking(r.Context(),
+		`WITH daily_ranked AS (
+		   SELECT u.id, u.name, s.daily_high_score AS high_score, u.icon,
+		          ROW_NUMBER() OVER (ORDER BY s.daily_high_score DESC, u.id ASC) AS rank
+		   FROM users u JOIN user_shooting s ON s.user_id = u.id
+		   WHERE s.ranked = true AND s.daily_high_score > 0
+		         AND s.daily_score_date = (now() AT TIME ZONE 'Asia/Tokyo')::date
+		 )
+		 SELECT id, name, high_score, icon, rank, false FROM daily_ranked
+		 WHERE rank <= $1
+		 ORDER BY rank`, limit)
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to get ranking")
+		return
+	}
+
+	var total int64
+	if err := s.db.QueryRow(r.Context(), `SELECT count(*) FROM user_shooting WHERE ranked = true`).Scan(&total); err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to get ranking")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, OverallRanking{Overall: overall, Daily: daily, Total: total})
 }
 
 func (s *server) queryRanking(ctx context.Context, sql string, args ...any) ([]RankingEntry, error) {

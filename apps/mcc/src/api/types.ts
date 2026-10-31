@@ -14,6 +14,23 @@ export const WARHEAD_NAMES = ["Heavy", "Spread", "Linear", "Magnetic"] as const;
 
 export const usersListSchema = z.array(userSchema);
 
+/** ランキングの1行。high_scoreはmantleが文字列で返す(int64のオーバーフロー回避)。 */
+const rankingEntrySchema = z.object({
+  rank: z.number(),
+  id: z.number(),
+  name: z.string(),
+  high_score: z.string(),
+  icon: z.number(),
+});
+export type RankingEntry = z.infer<typeof rankingEntrySchema>;
+
+/** 運営向けの全体ランキング(GET /api/ranking)。総合と今日(JST)のベスト、掲載人数。 */
+export const overallRankingSchema = z.object({
+  overall: z.array(rankingEntrySchema),
+  daily: z.array(rankingEntrySchema),
+  total: z.number(),
+});
+
 /** コレクションのデブリの種類名(mantleのcollection.goと同じ14種、この順がNo.01〜14) */
 export const DEBRIS_KINDS = [
   "antenna",
