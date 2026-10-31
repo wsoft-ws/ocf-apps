@@ -322,7 +322,8 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
     }
 
     // Homeボタンの押下エッジでボタン入力モードに入る。ボタンモード中はHomeを画面(中央)の選択に使うので、
-    // モードに入る判定とは別に扱う。Aボタンの押下エッジでボタンモードを抜ける
+    // モードに入る判定とは別に扱う。Aボタンの押下エッジでボタンモードを抜ける。
+    // 通常モード(ボタンモードでないとき)にAを押すと、画面をcenterへ戻す(リセンター)
     static void UpdateButtonMode(PodRemote remote, ButtonData button)
     {
         var homeEdge = button.home && !remote.LastHome;
@@ -337,6 +338,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         if (!remote.ButtonModeActive)
         {
             if (homeEdge) remote.ButtonModeActive = true;
+            else if (aEdge) remote.Estimator.ResetToCenter();
             return;
         }
 
