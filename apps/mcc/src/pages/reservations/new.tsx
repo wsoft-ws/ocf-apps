@@ -15,7 +15,9 @@ const MAX_CREW_COUNT = 3;
 export function NewReservationPage() {
   const [searchParams] = useSearchParams();
   const [visitAt, setVisitAt] = useState(() => searchParams.get("visit_at") ?? "");
-  const [type, setType] = useState<(typeof RESERVATION_TYPES)[number]>("shooting");
+  const [type, setType] = useState<(typeof RESERVATION_TYPES)[number]>(() =>
+    searchParams.get("type") === "mistery" ? "mistery" : "shooting",
+  );
   const [crewCount, setCrewCount] = useState(0);
   const navigate = useNavigate();
 

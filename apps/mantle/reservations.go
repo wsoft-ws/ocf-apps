@@ -222,8 +222,12 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
+	// mcc側のスケジュール表はmisteryをtable_idでレーン分けして表示するので、
+	// 一覧でもreserv_mistery_teamをJOINしてtable_idを返す。
 	rows, err := s.db.Query(r.Context(),
-		`SELECT id, visit_at, created_at, issuer, status, type FROM reserv ORDER BY id`)
+		`SELECT r.id, r.visit_at, r.created_at, r.issuer, r.status, r.type, m.table_id
+		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
+		 ORDER BY r.id`)
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 		return
@@ -233,7 +237,7 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	reservations := []Reservation{}
 	for rows.Next() {
 		var res Reservation
-		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.Issuer, &res.Status, &res.Type); err != nil {
+		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.Issuer, &res.Status, &res.Type, &res.TableID); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 			return
 		}
