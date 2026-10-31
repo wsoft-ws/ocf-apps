@@ -123,6 +123,46 @@ function assignLanes(schedule: ScheduleItem[]) {
 }
 
 /**
+ * 同じレーンに重なるカードを横に並べて表示するための列割り当て。通常は1レーンに
+ * 同時に1件しかないが、キャンセル済み/異常の予約は枠を占有しない(isCounted)ので
+ * 同じ時間に同じレーンへ重ねて表示されることがある。重なったまま描くと後勝ちで
+ * 下の予約(現在有効なもの)がクリックできなくなるため、重なりがある時だけ分割する。
+ */
+function layoutOverlaps(items: ScheduleItem[]) {
+  const sorted = [...items].sort((a, b) => a.visitAt.getTime() - b.visitAt.getTime());
+  const layout = new Map<number, { col: number; cols: number }>();
+
+  let cluster: ScheduleItem[] = [];
+  let clusterEnd = -Infinity;
+
+  const flush = () => {
+    if (cluster.length === 0) return;
+    const columnEnds: number[] = [];
+    for (const item of cluster) {
+      let col = columnEnds.findIndex((end) => end <= item.visitAt.getTime());
+      if (col === -1) {
+        col = columnEnds.length;
+        columnEnds.push(0);
+      }
+      columnEnds[col] = item.visitAt.getTime() + RESERVATION_SLOT_MINUTES[item.reservation.type] * 60000;
+      layout.set(item.reservation.id, { col, cols: 0 });
+    }
+    for (const item of cluster) layout.get(item.reservation.id)!.cols = columnEnds.length;
+    cluster = [];
+    clusterEnd = -Infinity;
+  };
+
+  for (const item of sorted) {
+    if (cluster.length > 0 && item.visitAt.getTime() >= clusterEnd) flush();
+    cluster.push(item);
+    clusterEnd = Math.max(clusterEnd, item.visitAt.getTime() + RESERVATION_SLOT_MINUTES[item.reservation.type] * 60000);
+  }
+  flush();
+
+  return layout;
+}
+
+/**
  * typeの予約をatに1件追加したと仮定した場合の、瞬間ごとの同時占有数のピーク
  * (mantle側のcheckReservationSlotCapacityと同じスイープ)。固定レーンへの割り振り
  * (assignLanes)はテーブル未割り当ての予約を時系列の貪欲法で仮配置するだけなので、
@@ -244,31 +284,41 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
                   );
                 })}
 
-                {itemsByLane.get(lane.key)!.map(({ reservation, visitAt }) => {
-                  const minutes = visitAt.getHours() * 60 + visitAt.getMinutes();
-                  const top = (minutes / 60) * HOUR_HEIGHT;
-                  const height = (RESERVATION_SLOT_MINUTES[reservation.type] / 60) * HOUR_HEIGHT;
-                  const attendeeCount = reservation.members?.length ?? 0;
-                  const codePrefix = RESERVATION_CODE_PREFIX[reservation.type];
+                {(() => {
+                  const laneItems = itemsByLane.get(lane.key)!;
+                  const laneLayout = layoutOverlaps(laneItems);
+                  return laneItems.map(({ reservation, visitAt }) => {
+                    const minutes = visitAt.getHours() * 60 + visitAt.getMinutes();
+                    const top = (minutes / 60) * HOUR_HEIGHT;
+                    const height = (RESERVATION_SLOT_MINUTES[reservation.type] / 60) * HOUR_HEIGHT;
+                    const attendeeCount = reservation.members?.length ?? 0;
+                    const codePrefix = RESERVATION_CODE_PREFIX[reservation.type];
+                    const { col, cols } = laneLayout.get(reservation.id) ?? { col: 0, cols: 1 };
 
-                  return (
-                    <Link
-                      key={reservation.id}
-                      to={`/reservations/${reservation.id}`}
-                      className={`absolute inset-x-1 z-10 flex items-center gap-2 overflow-hidden rounded-md border px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${RESERVATION_TYPE_CARD_CLASSES[reservation.type]}`}
-                      style={{ top: `${top}px`, height: `${height}px` }}
-                      aria-label={`${formatTime(visitAt)}、${RESERVATION_TYPE_LABELS[reservation.type]}、${codePrefix}#${reservation.id}、${reservation.issuer}`}
-                    >
-                      <time className="shrink-0 font-medium tabular-nums">{formatTime(visitAt)}</time>
-                      <span className="truncate">{codePrefix}#{reservation.id}</span>
-                      <span className="truncate text-muted-foreground">{reservation.issuer}</span>
-                      <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                        <UsersIcon className="size-3" />
-                        {attendeeCount}
-                      </span>
-                    </Link>
-                  );
-                })}
+                    return (
+                      <Link
+                        key={reservation.id}
+                        to={`/reservations/${reservation.id}`}
+                        className={`absolute z-10 flex items-center gap-2 overflow-hidden rounded-md border px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${RESERVATION_TYPE_CARD_CLASSES[reservation.type]} ${!isCounted(reservation) ? "opacity-50" : ""}`}
+                        style={{
+                          top: `${top}px`,
+                          height: `${height}px`,
+                          left: `calc(${(col / cols) * 100}% + 0.25rem)`,
+                          width: `calc(${100 / cols}% - 0.5rem)`,
+                        }}
+                        aria-label={`${formatTime(visitAt)}、${RESERVATION_TYPE_LABELS[reservation.type]}、${codePrefix}#${reservation.id}、${reservation.issuer}`}
+                      >
+                        <time className="shrink-0 font-medium tabular-nums">{formatTime(visitAt)}</time>
+                        <span className="truncate">{codePrefix}#{reservation.id}</span>
+                        {cols === 1 && <span className="truncate text-muted-foreground">{reservation.issuer}</span>}
+                        <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                          <UsersIcon className="size-3" />
+                          {attendeeCount}
+                        </span>
+                      </Link>
+                    );
+                  });
+                })()}
               </div>
             ))}
           </div>
