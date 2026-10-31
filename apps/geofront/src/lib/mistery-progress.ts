@@ -183,6 +183,22 @@ function reportProgress(p: Progress) {
 }
 
 /**
+ * スタッフ操作(リセット/巻き戻し)の結果を、advance_onlyの前進ガードを外して
+ * サーバーへそのまま書く。前進のみの報告(reportProgress)だと、巻き戻した新しい
+ * 値は「後退」としてサーバーに拒否されるか、そもそも未着手(isStarted=false)で
+ * 送られもしないため、次のポーリングで他端末が報告していた古い(進んだ)progressが
+ * この端末に戻ってきてしまい、リセット/巻き戻しが見た目には何も起きずに終わる。
+ */
+function reportStaffOverride(p: Progress) {
+  const id = resolveReservId();
+  if (id === null) return;
+  const status: "playing" | "done" = isCleared(p) ? "done" : "playing";
+  const payload = { status, checkpoint_id: checkpointOf(p), progress: sharedProgress(p) };
+  lastSentKey = JSON.stringify(payload);
+  void advanceReservation(id, payload, false).catch(() => {});
+}
+
+/**
  * ローカルの進行とチームの他端末の進行(ポーリングで取得したremote)を合わせる。
  * 単純に「進んでいる方で丸ごと上書き」はしない: 段階1では複数端末が別々の部屋を
  * 同時に見つけることがあり、checkpointが並んでいても発見済みの部屋の内容が違う
@@ -375,10 +391,13 @@ export function jumpToStage(stage: number) {
     clearedAt: null,
     noteAdded: stage >= 5,
   }));
+  // 後退ジャンプだと前進のみの通常報告では巻き戻せないため、ここだけ無条件に書く
+  reportStaffOverride(read());
 }
 
 export function resetProgress() {
   update(DEFAULTS);
+  reportStaffOverride(read());
 }
 
 /** 開いている記録(古い順) */

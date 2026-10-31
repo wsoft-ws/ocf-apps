@@ -283,18 +283,23 @@ export async function fetchReservation(id: number): Promise<Reservation> {
 }
 
 /**
- * 謎解きの進捗を予約に報告する。advance_only付きなので、チーム内の複数端末が
- * それぞれ報告しても、遅れた端末が進行(status/checkpoint_id/progress)を巻き戻さない。
- * 運営はmccの予約(CASE)詳細でこの値を見られる。
+ * 謎解きの進捗を予約に報告する。advanceOnly(既定true)付きなので、チーム内の
+ * 複数端末がそれぞれ報告しても、遅れた端末が進行(status/checkpoint_id/progress)を
+ * 巻き戻さない。運営はmccの予約(CASE)詳細でこの値を見られる。
+ *
+ * advanceOnly:falseは、スタッフモードのリセット/巻き戻し専用。通常は進行が後退
+ * しないよう前進のみでガードされているため、staffが明示的に戻す操作だけは
+ * このガードを外して送った値をそのまま書く必要がある(運営(mcc)の手動更新と同じ扱い)。
  */
 export async function advanceReservation(
   id: number,
   input: { status?: "playing" | "done"; checkpoint_id?: number; progress?: MisteryProgress },
+  advanceOnly = true,
 ): Promise<void> {
   const res = await fetch(`/api/reservations/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...input, advance_only: true }),
+    body: JSON.stringify({ ...input, advance_only: advanceOnly }),
   });
   if (!res.ok) throw new Error("failed to advance reservation");
 }

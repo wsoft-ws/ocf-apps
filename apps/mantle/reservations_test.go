@@ -583,3 +583,45 @@ func TestReservationMisteryProgressAdvanceOnly(t *testing.T) {
 		t.Fatalf("update without progress should keep existing progress, got %+v", got.Progress)
 	}
 }
+
+// cleared_at/started_atは未設定(nil)でもキー自体を省略せず、明示的にnullで返す
+// 必要がある(ClearedAt/StartedAtにomitemptyを付けてはいけない)。省略されると、
+// geofront側のマージ(local ?? remote)がnullの代わりにundefinedを拾ってしまい、
+// 未クリアなのにクリア済みと誤判定してreserv.statusをdoneに進めてしまう。
+func TestReservationMisteryProgressNullTimestampsNotOmitted(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC), "issuer": "staff-a", "type": "mistery",
+	})
+	var created Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode created reservation: %v", err)
+	}
+
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", created.ID), map[string]any{
+		"advance_only": true, "checkpoint_id": 1,
+		"progress": map[string]any{"stage": 0, "found": []string{}, "started_at": 1_700_000_000_000},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("patch: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/reservations/%d", created.ID), nil)
+	var raw map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatalf("decode raw reservation: %v", err)
+	}
+	progress, ok := raw["progress"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected progress object in response, got %+v", raw["progress"])
+	}
+	clearedAt, present := progress["cleared_at"]
+	if !present {
+		t.Fatalf("expected cleared_at key to be present (as null), but it was omitted: %+v", progress)
+	}
+	if clearedAt != nil {
+		t.Fatalf("expected cleared_at to be null, got %v", clearedAt)
+	}
+}
