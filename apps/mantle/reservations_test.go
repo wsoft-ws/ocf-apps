@@ -423,30 +423,30 @@ func TestReservationSlotCapacityPeakOccupancy(t *testing.T) {
 	}
 	for i := 0; i < 2; i++ {
 		rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
-			"visit_at": base.Add(15 * time.Minute), "issuer": "staff-a", "type": "mistery",
+			"visit_at": base.Add(time.Hour), "issuer": "staff-a", "type": "mistery",
 		})
 		if rec.Code != http.StatusCreated {
-			t.Fatalf("mistery @10:15 create %d: expected 201, got %d: %s", i, rec.Code, rec.Body.String())
+			t.Fatalf("mistery @11:00 create %d: expected 201, got %d: %s", i, rec.Code, rec.Body.String())
 		}
 	}
 
-	// 10:10開始は10:00組(10:15に終わる)と10:15組の両方と重なるが、同時に生きている
+	// 10:40開始は10:00組(11:00に終わる)と11:00組の両方と重なるが、同時に生きている
 	// のはどちらか一方だけなのでピークは4件にしかならず、2件まで(ピーク5件まで)は入る。
 	for i := 0; i < 2; i++ {
 		rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
-			"visit_at": base.Add(10 * time.Minute), "issuer": "staff-a", "type": "mistery",
+			"visit_at": base.Add(40 * time.Minute), "issuer": "staff-a", "type": "mistery",
 		})
 		if rec.Code != http.StatusCreated {
-			t.Fatalf("mistery @10:10 create %d: expected 201, got %d: %s", i, rec.Code, rec.Body.String())
+			t.Fatalf("mistery @10:40 create %d: expected 201, got %d: %s", i, rec.Code, rec.Body.String())
 		}
 	}
 
 	// 3件目でピークが6件になり容量(5)を超えるので409
 	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
-		"visit_at": base.Add(10 * time.Minute), "issuer": "staff-a", "type": "mistery",
+		"visit_at": base.Add(40 * time.Minute), "issuer": "staff-a", "type": "mistery",
 	})
 	if rec.Code != http.StatusConflict {
-		t.Fatalf("3rd mistery @10:10 create: expected 409, got %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("3rd mistery @10:40 create: expected 409, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

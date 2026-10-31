@@ -58,9 +58,18 @@ func validReservationType(t string) bool {
 	}
 }
 
-// reservationSlotMinutes はスケジュール表の1枠の幅(mcc側のRESERVATION_MINUTESと同じ)。
-// 同じ枠を使う予約数が多重予約チェックの対象になる。
-const reservationSlotMinutes = 15
+// reservationSlotMinutes はアトラクションごとのスケジュール表1枠の幅(分)
+// (mcc側のRESERVATION_SLOT_MINUTESと同じ)。同じ枠を使う予約数が多重予約チェックの
+// 対象になる。シューティングは短時間入れ替え制で15分、ミステリーは1チーム1時間
+// 貸し切りなので60分。
+func reservationSlotMinutes(t string) int {
+	switch t {
+	case "mistery":
+		return 60
+	default:
+		return 15
+	}
+}
 
 // reservationCapacity はアトラクションごとに同一枠へ同時に入れられる予約数。
 // シューティングは筐体1台なので1、謎解きはテーブルが複数あるので5まで許容する。
@@ -77,12 +86,12 @@ func reservationCapacity(t string) int {
 
 var errReservationSlotFull = errors.New("reservation slot full")
 
-// checkReservationSlotCapacity は、typeの予約をvisitAtの枠(15分)に1件追加/移動しても
-// 容量を超えないか確認する。excludeIDは移動元の予約自身(更新時)を数え直しから除くため
-// (0を渡せば何も除外しない。新規作成時はidがまだ無いので常に0でよい)。
+// checkReservationSlotCapacity は、typeの予約をvisitAtの枠(reservationSlotMinutes(type)分)
+// に1件追加/移動しても容量を超えないか確認する。excludeIDは移動元の予約自身(更新時)を
+// 数え直しから除くため(0を渡せば何も除外しない。新規作成時はidがまだ無いので常に0でよい)。
 //
 // 単純に「重なる予約の件数」を数えるのではなく、既存の予約+この予約を開始/終了の
-// 境界でスイープし、瞬間ごとの同時占有数の最大値(ピーク)を見る。例えば15分より
+// 境界でスイープし、瞬間ごとの同時占有数の最大値(ピーク)を見る。枠の幅より
 // 短い間隔で予約が連続していると、互いには重ならない予約同士もまとめて「重なる」
 // と数えてしまい、実際には空きがあるのに満杯と誤判定するため。
 func checkReservationSlotCapacity(ctx context.Context, tx pgx.Tx, reservType string, visitAt time.Time, excludeID int64) error {
@@ -92,18 +101,20 @@ func checkReservationSlotCapacity(ctx context.Context, tx pgx.Tx, reservType str
 		return err
 	}
 
+	slotMinutes := reservationSlotMinutes(reservType)
+
 	rows, err := tx.Query(ctx,
 		`SELECT visit_at FROM reserv
 		 WHERE type = $1 AND id != $2 AND status NOT IN ('canceled', 'error')
 		   AND visit_at > $3::timestamptz - make_interval(mins => $4)
 		   AND visit_at < $3::timestamptz + make_interval(mins => $4)`,
-		reservType, excludeID, visitAt, reservationSlotMinutes)
+		reservType, excludeID, visitAt, slotMinutes)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 
-	duration := time.Duration(reservationSlotMinutes) * time.Minute
+	duration := time.Duration(slotMinutes) * time.Minute
 	type boundary struct {
 		at    time.Time
 		delta int
