@@ -157,6 +157,8 @@ export function ResultMonitorPage() {
           background: COLOR.ground,
           color: COLOR.text,
           fontFamily: DOT,
+          // mccのTailwindの下地(line-height: 1.5)だと行が高くなって下の案内文がはみ出すので、デザインと同じnormalに戻す
+          lineHeight: "normal",
           overflow: "hidden",
           cursor: "default",
         }}
