@@ -99,7 +99,7 @@ function Header({ todayHigh, group }: { todayHigh: RankingEntry | undefined; gro
         <OcfLogo size={54} color="#F6EBD3" />
         <span className="flex flex-col gap-[6px]">
           <span className={`${PIXEL} text-[20px] text-[#F6EBD3]`}>RESULT</span>
-          <span className="text-[20px] text-[#9FB3F0]">デブリ回収ミッション · 人事部</span>
+          <span className="text-[20px] text-[#9FB3F0]">BLAST THE SKY · 人事部</span>
         </span>
       </span>
       <span className="flex flex-col items-center gap-[10px]">

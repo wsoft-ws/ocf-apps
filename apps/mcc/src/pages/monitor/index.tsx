@@ -77,7 +77,7 @@ const ATTRACTIONS: Attraction[] = [
   {
     type: "mistery",
     tag: "謎解き · 在庫管理部",
-    title: "円盤と帰り道",
+    title: "ORBITAL ARCHIVE",
     app: "謎解き.app",
     duration: "約50分",
     people: "1〜4人",
@@ -97,7 +97,7 @@ const ATTRACTIONS: Attraction[] = [
   {
     type: "shooting",
     tag: "シューティング · 人事部",
-    title: "デブリ回収ミッション",
+    title: "BLAST THE SKY",
     app: "シューティング.app",
     duration: "約10分",
     people: "1〜5人",
