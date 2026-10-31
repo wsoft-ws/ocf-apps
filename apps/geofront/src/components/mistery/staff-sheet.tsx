@@ -93,10 +93,11 @@ function StaffActions({ onClose }: { onClose: () => void }) {
 
   function answer() {
     const before = progress;
-    enterCorrectAnswer(hasBooking);
+    const known = booking.status === "booked" || booking.status === "none" || before.bookingOverride !== null;
+    enterCorrectAnswer(booking.status === "booked" ? true : booking.status === "none" ? false : null);
     onClose();
-    // 申請書の上で押したら、提出してチャットへもどる
-    if (!isStarted(before) || before.stage === 5) void navigate({ to: "/mistery" });
+    // 申請書の上で押したら、提出してチャットへもどる(予約の有無がわからなければ承認だけして申請書に残る)
+    if (!isStarted(before) || (before.stage === 5 && known)) void navigate({ to: "/mistery" });
   }
 
   function reset() {

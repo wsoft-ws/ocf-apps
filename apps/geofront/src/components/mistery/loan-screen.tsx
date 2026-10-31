@@ -9,7 +9,7 @@ import {
   useMisteryProgress,
   useProgressReady,
 } from "../../lib/mistery-progress";
-import { useShootingBooking } from "../../lib/shooting-booking";
+import { refreshShootingBooking, useShootingBooking, useShootingPolling } from "../../lib/shooting-booking";
 import { useMyTeam } from "../../lib/team";
 import { Message } from "./chat-entries";
 import { HintButton, HintSheet } from "./hint-sheet";
@@ -44,15 +44,23 @@ export function LoanScreen() {
   const errors = new Set<LoanField>(progress.loanErrors ?? []);
   const applicant = team.status === "ready" ? `在庫管理部 新人（${team.team.label}）` : "在庫管理部 新人";
   const bossLine = errors.has("kind") && loan.kind ? KIND_LINES[loan.kind as keyof typeof KIND_LINES] : undefined;
-  // 予約の有無がまだわからないうちは提出を待つ(分岐をまちがえないため)
-  const bookingKnown = booking.status !== "loading" || progress.bookingOverride !== null;
+  // 予約の有無が「あり」か「なし」と確かめられるまでは提出を待つ。取得に失敗したのを
+  // 「なし」として扱うと、予約があるチームが発進許可証のない分岐へ進んで戻れなくなるため
+  const bookingKnown =
+    booking.status === "booked" || booking.status === "none" || progress.bookingOverride !== null;
+  const lookupFailed = approved && !bookingKnown && booking.status === "failed";
+  // 取得に失敗している間は、承認後に自動で取り直し続ける
+  useShootingPolling(lookupFailed);
 
   // 申請書は真相のあと(段階5)だけ書ける。提出後はチャットにもどす
   if (ready && progress.stage !== 5) return <Navigate to="/mistery" replace />;
 
   function next() {
     if (!approved) return submitLoan();
-    if (!bookingKnown) return;
+    if (!bookingKnown) {
+      if (booking.status === "failed") void refreshShootingBooking();
+      return;
+    }
     finishLoan(booking.status === "booked");
     void navigate({ to: "/mistery" });
   }
@@ -69,8 +77,8 @@ export function LoanScreen() {
       flush
       overlay={hintsOpen && <HintSheet onClose={() => setHintsOpen(false)} />}
       footer={
-        <button type="button" className="mistery-button mistery-button--wide mistery-button--tall" onClick={next} aria-disabled={approved && !bookingKnown}>
-          {approved ? "チャットにもどる" : "申請する"}
+        <button type="button" className="mistery-button mistery-button--wide mistery-button--tall" onClick={next} aria-disabled={approved && !bookingKnown && !lookupFailed}>
+          {!approved ? "申請する" : bookingKnown ? "チャットにもどる" : lookupFailed ? "もう一度確かめる" : "予約を確認中…"}
         </button>
       }
     >
@@ -196,7 +204,11 @@ export function LoanScreen() {
           </div>
         )}
         <span role="status" className="loan__status">
-          {!approved && errors.size > 0 ? "ちがう欄があるみたい（赤い欄）。記録をもう一度見てみよう" : ""}
+          {!approved && errors.size > 0
+            ? "ちがう欄があるみたい（赤い欄）。記録をもう一度見てみよう"
+            : lookupFailed
+              ? "シューティングの予約を確かめられませんでした。通信を確認して、もう一度押してね"
+              : ""}
         </span>
       </div>
     </MisteryScreen>

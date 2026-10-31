@@ -28,7 +28,7 @@ function set(next: Fetched) {
 }
 
 /** 予約を取り直す。予約後にシューティングを遊び終えたか(status=done)もここでわかる */
-function refreshShootingBooking(): Promise<void> {
+export function refreshShootingBooking(): Promise<void> {
   inflight ??= ensureUser()
     .then((user) => fetchMyReservation(user.id, "shooting"))
     .then(

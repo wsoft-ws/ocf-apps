@@ -491,8 +491,11 @@ export function finishShooting() {
 
 // --- スタッフモード ---
 
-/** スタッフモードの「正解を入力」 */
-export function enterCorrectAnswer(hasBooking: boolean) {
+/**
+ * スタッフモードの「正解を入力」。hasBookingは予約の有無で、取得できていなければnull。
+ * 予約の有無がわからないうちは申請の承認までにとどめ、分岐(提出)はしない。
+ */
+export function enterCorrectAnswer(hasBooking: boolean | null) {
   const p = read();
   if (!isStarted(p)) return startWork();
   if (hasDock(p)) return void submitAnswer(correctAnswer(p));
@@ -501,7 +504,8 @@ export function enterCorrectAnswer(hasBooking: boolean) {
       update({ loan: { time: LOAN_ANSWER.time, room: LOAN_ANSWER.room, item: LOAN_ANSWER.item, kind: LOAN_ANSWER.kind } });
       submitLoan();
     }
-    return finishLoan(hasBooking);
+    if (hasBooking === null && read().bookingOverride === null) return;
+    return finishLoan(!!hasBooking);
   }
   if (p.stage === 6) finishShooting();
 }
