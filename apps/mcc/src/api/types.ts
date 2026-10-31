@@ -3,6 +3,8 @@ import { z } from "zod";
 export const userSchema = z.object({
   id: z.number(),
   name: z.string(),
+  /** ランキングに出すPodアイコンの番号(0〜10、geofrontのPOD_ICONSの並び順) */
+  icon: z.number(),
   high_score: z.string(),
   ranked: z.boolean(),
   warhead: z.number(),

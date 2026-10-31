@@ -6,6 +6,7 @@ import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
 import { AppLayout } from "@/components/layout/app-layout";
+import { ResultMonitorPage } from "@/pages/monitor/result";
 import { RankingPage } from "@/pages/ranking/index";
 import { NewReservationPage } from "@/pages/reservations/new";
 import { ReservationDetailPage } from "@/pages/reservations/detail";
@@ -49,6 +50,8 @@ const router = createBrowserRouter([
       { path: "/ranking", element: <RankingPage /> },
     ],
   },
+  // /-/ 以下は会場モニターなど、管理画面の枠を付けずに全画面で出すページ
+  { path: "/-/ranking", element: <ResultMonitorPage /> },
 ]);
 
 const rootElement = document.getElementById("root");

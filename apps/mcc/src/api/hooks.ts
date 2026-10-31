@@ -186,6 +186,29 @@ export function useOverallRanking(limit?: number) {
   });
 }
 
+/**
+ * 会場モニターに出す、いちばん最近終わったシューティングのグループ(予約)。
+ * 終わった予約が無ければnull。次のグループが終わったら自動で切り替わるよう数秒ごとに読み直す。
+ */
+export function useLatestShootingResult() {
+  return useQuery({
+    queryKey: ["reservations", "latest-shooting-result"],
+    queryFn: async () => {
+      const reservations = reservationsListSchema.parse(
+        await apiFetch<unknown>("/api/reservations"),
+      );
+      const latest = reservations
+        .filter((r) => r.type === "shooting" && r.status === "done")
+        .sort((a, b) => b.visit_at.localeCompare(a.visit_at) || b.id - a.id)[0];
+      if (!latest) return null;
+      return reservationSchema.parse(
+        await apiFetch<unknown>(`/api/reservations/${latest.id}`),
+      );
+    },
+    refetchInterval: 5000,
+  });
+}
+
 export function useUsers() {
   return useQuery({
     queryKey: ["users"],
