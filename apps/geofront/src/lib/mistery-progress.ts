@@ -153,17 +153,21 @@ export function attachReservation(id: number) {
   reportProgress(read());
 }
 
-/** チームで共有する進行状態だけを取り出す(hintsShown等の端末ローカルなUI状態は含めない) */
-function sharedProgress(p: Progress): RemoteMisteryProgress {
+/** advanceReservationへ送るペイロード。チームで共有する進行状態だけを持つ(hintsShown等の端末ローカルなUI状態は含めない) */
+function buildReportPayload(p: Progress) {
   return {
-    stage: p.stage,
-    found: p.found,
-    note_added: p.noteAdded,
-    ending_step: p.endingStep,
-    decoded: p.decoded,
-    approved: p.approved,
-    cleared_at: p.clearedAt,
-    started_at: p.startedAt,
+    status: (isCleared(p) ? "done" : "playing") as "playing" | "done",
+    checkpoint_id: checkpointOf(p),
+    progress: {
+      stage: p.stage,
+      found: p.found,
+      note_added: p.noteAdded,
+      ending_step: p.endingStep,
+      decoded: p.decoded,
+      approved: p.approved,
+      cleared_at: p.clearedAt,
+      started_at: p.startedAt,
+    },
   };
 }
 
@@ -171,8 +175,7 @@ function sharedProgress(p: Progress): RemoteMisteryProgress {
 function reportProgress(p: Progress) {
   const id = resolveReservId();
   if (id === null || !isStarted(p)) return;
-  const status: "playing" | "done" = isCleared(p) ? "done" : "playing";
-  const payload = { status, checkpoint_id: checkpointOf(p), progress: sharedProgress(p) };
+  const payload = buildReportPayload(p);
   // checkpoint_idだけで重複判定すると、decoded/approvedのように同じcheckpointの
   // まま変わるフィールドの報告が永遠にスキップされてしまうため、送信内容全体で見る。
   const key = JSON.stringify(payload);
@@ -192,8 +195,7 @@ function reportProgress(p: Progress) {
 function reportStaffOverride(p: Progress) {
   const id = resolveReservId();
   if (id === null) return;
-  const status: "playing" | "done" = isCleared(p) ? "done" : "playing";
-  const payload = { status, checkpoint_id: checkpointOf(p), progress: sharedProgress(p) };
+  const payload = buildReportPayload(p);
   lastSentKey = JSON.stringify(payload);
   void advanceReservation(id, payload, false).catch(() => {});
 }
@@ -208,10 +210,12 @@ function reportStaffOverride(p: Progress) {
  */
 function mergeSharedProgress(local: Progress, remote: RemoteMisteryProgress | null | undefined): Partial<Progress> | null {
   if (!remote) return null;
-  const found = Array.from(new Set([...local.found, ...(remote.found as NightRoom[])]));
+  // remote.foundはmantleに保存された生の文字列なので、未知の部屋名(手動編集等)が
+  // 混ざっていてもROOM_RECORD[room]参照で壊れないようisNightRoomで絞る。
+  const found = Array.from(new Set([...local.found, ...remote.found.filter(isNightRoom)]));
   const merged: Partial<Progress> = {
     startedAt: local.startedAt ?? remote.started_at,
-    stage: Math.max(local.stage, remote.stage, found.length >= 3 ? 2 : 0),
+    stage: Math.max(local.stage, remote.stage, found.length >= NIGHT_ROOMS.length ? 2 : 0),
     found,
     noteAdded: local.noteAdded || remote.note_added,
     endingStep: Math.max(local.endingStep, remote.ending_step),
@@ -311,7 +315,7 @@ export function submitAnswer(raw: string): "correct" | "wrong" | "duplicate" | "
   if (p.stage === 1 && isNightRoom(a)) {
     if (p.found.includes(a)) return "duplicate";
     const found = [...p.found, a];
-    advance(p, { found, stage: found.length === 3 ? 2 : 1 }, a);
+    advance(p, { found, stage: found.length === NIGHT_ROOMS.length ? 2 : 1 }, a);
     return "correct";
   }
   if (p.stage !== 1 && p.stage < 5 && a === correctAnswer(p)) {
