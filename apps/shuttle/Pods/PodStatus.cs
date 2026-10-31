@@ -31,7 +31,7 @@ public enum GyroState
 /// デバッグ表示用の、あるPodのWiiリモコンの最新状態。ポーリングのたびに作り直す。
 /// </summary>
 /// <param name="Device">Wiiリモコンの種類とHIDのパス</param>
-/// <param name="Connected">直近の読み取りでエラーがなかったか</param>
+/// <param name="Connected">読み取りエラーがなく、5秒以内に応答を受け取っているか</param>
 /// <param name="Pointer">aimで送る照準(IRとモーションセンサーから求めたもの)</param>
 /// <param name="IrDots">IRカメラが捉えている点(最大4つ)</param>
 /// <param name="Battery">電池残量(0~255)</param>

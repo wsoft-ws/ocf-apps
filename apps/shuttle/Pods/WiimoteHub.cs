@@ -27,7 +27,10 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
 {
     static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(10);
     static readonly TimeSpan IdentifyRumble = TimeSpan.FromSeconds(1);
-    static readonly TimeSpan StatusInterval = TimeSpan.FromSeconds(30);
+    static readonly TimeSpan StatusInterval = TimeSpan.FromSeconds(3);
+    static readonly TimeSpan ScanInterval = TimeSpan.FromSeconds(2);
+    static readonly TimeSpan InputTimeout = TimeSpan.FromSeconds(5);
+    static readonly TimeSpan DisconnectTimeout = TimeSpan.FromSeconds(12);
 
     /// <summary>照準が動いた(ポーリングスレッドから呼ばれる)</summary>
     public event Action<long, PodPointer>? Aimed;
@@ -45,6 +48,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
     readonly List<PodRemote> remotes = [];
     // Podに割り当てた仮想デバイス。remotesのロックで守る
     readonly List<VirtualPod> virtuals = [];
+    readonly Dictionary<string, long> fallbackAssignments = new();
     readonly CancellationTokenSource cts = new();
     // 画面からの操作。HIDに触れるのでポーリングスレッドで実行する
     readonly ConcurrentQueue<Action> requests = new();
@@ -111,13 +115,34 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         try
         {
             HIDapi.hid_init();
-            Connect();
+            long nextScan = 0;
             while (!cts.IsCancellationRequested)
             {
-                while (requests.TryDequeue(out var request)) request();
+                while (requests.TryDequeue(out var request))
+                {
+                    try { request(); }
+                    catch (Exception ex) { Log.Error("Wiimote request failed", ex); }
+                }
+                var now = Stopwatch.GetTimestamp();
+                if (now >= nextScan)
+                {
+                    try { Connect(); }
+                    catch (Exception ex) { Log.Error("Wiimote scan failed; will retry", ex); }
+                    nextScan = Stopwatch.GetTimestamp() + (long)(ScanInterval.TotalSeconds * Stopwatch.Frequency);
+                }
                 lock (remotes)
                 {
-                    foreach (var remote in remotes) Poll(remote);
+                    foreach (var remote in remotes.ToArray())
+                    {
+                        try { Poll(remote); }
+                        catch (Exception ex)
+                        {
+                            Log.Error($"{remote.Label}: connection lost; will retry", ex);
+                            WiimoteManager.Cleanup(remote.Wiimote);
+                            remotes.Remove(remote);
+                            if (remote.PodId is { } pod) Aimed?.Invoke(pod, ToPointer(default));
+                        }
+                    }
                     foreach (var pod in virtuals) PollVirtual(pod);
                     statuses = remotes.Where(r => r.PodId is not null).Select(r => r.Status!)
                         .Concat(virtuals.Select(VirtualStatus))
@@ -125,7 +150,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
                         .ToArray();
                     UpdateDevices();
                 }
-                Thread.Sleep(PollInterval);
+                cts.Token.WaitHandle.WaitOne(PollInterval);
             }
         }
         catch (Exception ex)
@@ -147,7 +172,6 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         }
     }
 
-    // TODO: 切断されたWiiリモコンの扱い。今は検出したものをずっと使い続ける(再接続は「再検出」で拾う)
     void Connect()
     {
         WiimoteManager.FindWiimotes();
@@ -155,6 +179,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
 
         lock (remotes)
         {
+            var added = false;
             foreach (var wiimote in found)
             {
                 if (remotes.Exists(r => r.Wiimote == wiimote)) continue;
@@ -165,9 +190,13 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
                 {
                     NextMotionPlusCheck = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2,
                 });
+                added = true;
             }
-            Log.Info($"Wiimotes found: {remotes.Count}");
-            Assign();
+            if (added)
+            {
+                Log.Info($"Wiimotes found: {remotes.Count}");
+                Assign();
+            }
         }
     }
 
@@ -181,7 +210,11 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
             var remote = remotes[i];
             long? podId = byDevice.Count > 0
                 ? remote.Mac is { } mac && byDevice.TryGetValue(mac, out var id) ? id : null
-                : i < fallbackPodIds.Count ? fallbackPodIds[i] : null;
+                : remote.Mac is { } remembered && fallbackAssignments.TryGetValue(remembered, out var previous) ? previous
+                : fallbackPodIds.Where(id => !fallbackAssignments.ContainsValue(id)
+                    && !remotes.Any(r => r != remote && r.PodId == id)).Select(id => (long?)id).FirstOrDefault();
+            if (byDevice.Count == 0 && remote.Mac is { } fallbackMac && podId is { } fallback)
+                fallbackAssignments[fallbackMac] = fallback;
             if (podId == remote.PodId && remote.Assigned) continue;
 
             remote.PodId = podId;
@@ -276,8 +309,19 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         // 最後の状態だけを見ると、溜まっていた押下→離しや連続した押下、その間の動きを取りこぼす
         var gyroReady = now >= remote.GyroReadyAt;
         var reports = new List<Report>();
-        int ret;
-        while ((ret = wiimote.ReadWiimoteData()) > 0) reports.Add(Capture(wiimote, gyroReady));
+        // 1台のレポートが溜まっていても、他のリモコンや終了処理を待たせ続けない。
+        int ret = 0;
+        for (var count = 0; count < 128; count++)
+        {
+            ret = wiimote.ReadWiimoteData();
+            if (ret <= 0) break;
+            remote.LastReceived = now;
+            reports.Add(Capture(wiimote, gyroReady));
+        }
+        if (ret < 0) throw new IOException($"HID read failed ({ret})");
+        var silence = Stopwatch.GetElapsedTime(remote.LastReceived, now);
+        if (silence >= DisconnectTimeout) throw new IOException("Wiiリモコンが12秒間応答しませんでした");
+        var responsive = silence < InputTimeout;
 
         UpdateButtonMode(remote, wiimote.Button);
         if (remote.ButtonModeActive)
@@ -290,8 +334,9 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         // レポートが来ていなくても(値に変化がないと送られてこない)、IRを見失ってからの時間は進める
         var elapsed = remote.LastPoll == 0 ? 0 : Stopwatch.GetElapsedTime(remote.LastPoll, now).TotalSeconds;
         remote.LastPoll = now;
-        if (reports.Count == 0 && remote.LastReport is { } last)
+        if (responsive && reports.Count == 0 && remote.LastReport is { } last)
             remote.Aim = remote.Estimator.Update(new AimSample(elapsed, last.Ir, last.Gyro, last.Accel, IsFresh: false));
+        if (!responsive) remote.LastTrigger = false;
         // Podに割り当てていないリモコンも照準の推定は続け(ジャイロの学習を保つ)、イベントだけ出さない
         var podId = remote.PodId;
         foreach (var report in reports)
@@ -302,13 +347,13 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
             remote.LastReport = report;
         }
 
-        var pointer = ret == 0 ? ToPointer(remote.Aim) : ToPointer(default);
+        var pointer = responsive ? ToPointer(remote.Aim) : ToPointer(default);
         if (podId is { } aimedPod && pointer != remote.LastPointer)
         {
             remote.LastPointer = pointer;
             Aimed?.Invoke(aimedPod, pointer);
         }
-        if (podId is { } heldPod && ret == 0 && remote.LastTrigger) TriggerHeld?.Invoke(heldPod, pointer);
+        if (podId is { } heldPod && responsive && remote.LastTrigger) TriggerHeld?.Invoke(heldPod, pointer);
 
         UpdateRumbleAndStatus(remote, wiimote, now);
 
@@ -318,8 +363,8 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         var detail = new AimDetail(rawIr, remote.Aim.Source, remote.Aim.Screen, remote.Aim.Heading,
             gyro, remote.Estimator.YawRate, remote.Estimator.GyroGain);
         remote.Status = new PodStatus(
-            podId ?? 0, remote.Label, ret == 0, pointer, detail,
-            ReadButtons(wiimote), ReadIrDots(wiimote), wiimote.Status.battery_level);
+            podId ?? 0, remote.Label, responsive, pointer, detail,
+            responsive ? ReadButtons(wiimote) : default, responsive ? ReadIrDots(wiimote) : [], wiimote.Status.battery_level);
     }
 
     // Homeボタンの押下エッジでボタン入力モードに入る。ボタンモード中はHomeを画面(中央)の選択に使うので、
@@ -487,7 +532,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
     public void Dispose()
     {
         cts.Cancel();
-        thread?.Join(TimeSpan.FromSeconds(1));
+        thread?.Join();
         cts.Dispose();
     }
 
@@ -509,6 +554,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         public AimEstimate Aim { get; set; }
         public Report? LastReport { get; set; }
         public long LastPoll { get; set; }
+        public long LastReceived { get; set; } = Stopwatch.GetTimestamp();
         public bool MotionPlusActivated { get; set; }
         public int MotionPlusChecks { get; set; }
         public long NextMotionPlusCheck { get; set; }

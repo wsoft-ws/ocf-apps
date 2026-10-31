@@ -3,3 +3,6 @@ node_modules
 .vs/
 tests/**/bin/
 tests/**/obj/
+
+# Local duplicate transport sources; maintained implementation is apps/shuttle/Unity/.
+/apps/shuttle/Mantle/Unity/
