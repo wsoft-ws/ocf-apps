@@ -1,0 +1,315 @@
+import { useSyncExternalStore } from "react";
+
+import {
+  CHAT,
+  CHAT_AFTER_TRUTH,
+  CLEARED_LINE,
+  NIGHT_ROOMS,
+  type Floor,
+  type NightRoom,
+  type Person,
+  type RecordKey,
+} from "../data/mistery";
+
+/**
+ * 謎解きの進行。この端末(localStorage)に保存し、リロードしても続きから遊べる。
+ * stageは回答ドックの段階(0〜4)で、14を入れると5(真相とエンディング)になる。
+ */
+export type Progress = {
+  startedAt: number | null;
+  stage: number;
+  /** 段階1で見つけた部屋(入れた順) */
+  found: NightRoom[];
+  /** 段階ごとに入れた答え(段階1はfoundに入る) */
+  answers: string[];
+  /** 記録が開いた時刻 */
+  recordTimes: Partial<Record<RecordKey, number>>;
+  /** 一度でも開いた記録(開いていないものにNEWを付ける) */
+  opened: RecordKey[];
+  /** チャットの「ここから新着」の位置(chatLogの添字)。-1でなし */
+  unreadAt: number;
+  /** 開いているヒント。キーは「段階-番号-1/2」 */
+  hintsShown: Record<string, boolean>;
+  /** 一度でも開いたヒント(クリア時の回数) */
+  hintsUsed: Record<string, true>;
+  /** 検疫室へ向かい、遺留品に書き置きが加わったか */
+  noteAdded: boolean;
+  /** エンディングの何ステップ目か(0〜5) */
+  endingStep: number;
+  decoded: boolean;
+  approved: boolean;
+  clearedAt: number | null;
+  floor: Floor;
+};
+
+export type ChatEntry =
+  | { kind: "intro" }
+  | { kind: "message"; person: Person; text: string }
+  | { kind: "mine"; text: string }
+  | { kind: "record"; record: RecordKey }
+  | { kind: "truth" }
+  | { kind: "go" };
+
+const STORAGE_KEY = "ocf.mistery-progress";
+
+const DEFAULTS: Progress = {
+  startedAt: null,
+  stage: 0,
+  found: [],
+  answers: [],
+  recordTimes: {},
+  opened: [],
+  unreadAt: -1,
+  hintsShown: {},
+  hintsUsed: {},
+  noteAdded: false,
+  endingStep: 0,
+  decoded: false,
+  approved: false,
+  clearedAt: null,
+  floor: "3F",
+};
+
+const listeners = new Set<() => void>();
+let current: Progress | null = null;
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function load(): Progress {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    if (saved && typeof saved === "object") return { ...DEFAULTS, ...saved };
+  } catch {
+    // 読めなければ最初から
+  }
+  return DEFAULTS;
+}
+
+function read(): Progress {
+  current ??= load();
+  return current;
+}
+
+function update(patch: Partial<Progress> | ((p: Progress) => Partial<Progress>)) {
+  const p = read();
+  current = { ...p, ...(typeof patch === "function" ? patch(p) : patch) };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // 保存できなくても、このタブの中では続けられる
+  }
+  for (const listener of listeners) listener();
+}
+
+/** 進行状況。サーバー描画中と初回のハイドレーション中は最初の状態を返す */
+export function useMisteryProgress(): Progress {
+  return useSyncExternalStore(subscribe, read, () => DEFAULTS);
+}
+
+/** localStorageの進行を読めているか。読めるまではリダイレクトなどの判断をしない */
+export function useProgressReady(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+}
+
+export const isStarted = (p: Progress) => p.startedAt !== null;
+export const isSolved = (p: Progress) => p.stage >= 5;
+export const isCleared = (p: Progress) => p.clearedAt !== null;
+
+/** 全角→半角・小文字→大文字・空白やハイフンを除き、3桁の数字だけならSを付ける */
+function normalizeAnswer(raw: string) {
+  let s = raw.replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  s = s
+    .replace(/　/g, " ")
+    .toUpperCase()
+    .replace(/[\s_\-ー‐-―]/g, "");
+  return /^\d{3}$/.test(s) ? `S${s}` : s;
+}
+
+const ROOM_RECORD = Object.fromEntries(NIGHT_ROOMS.map((n) => [n.room, n.record])) as Record<NightRoom, RecordKey>;
+const isNightRoom = (a: string): a is NightRoom => a in ROOM_RECORD;
+
+/** いまの段階の正解(段階1はまだ見つけていない部屋のひとつ) */
+function correctAnswer(p: Progress) {
+  if (p.stage === 1) return NIGHT_ROOMS.find((n) => !p.found.includes(n.room))?.room ?? "S301";
+  return ["S308", "", "S101", "BACK", "14"][Math.min(p.stage, 4)];
+}
+
+function advance(p: Progress, patch: Partial<Progress>, typed: string) {
+  const answers = [...p.answers];
+  if (p.stage !== 1) answers[p.stage] = typed;
+  const now = Date.now();
+  const recordTimes = { ...p.recordTimes };
+  if (p.stage === 0) recordTimes.box = now;
+  if (p.stage === 1 && isNightRoom(typed)) recordTimes[ROOM_RECORD[typed]] = now;
+  if (p.stage === 2) recordTimes.s101 = now;
+  update({ ...patch, answers, recordTimes, unreadAt: chatLog(p).length });
+}
+
+/** 回答ドックの答えを確かめて、正解なら次の段階へ進める */
+export function submitAnswer(raw: string): "correct" | "wrong" | "duplicate" | "empty" {
+  const p = read();
+  const a = normalizeAnswer(raw);
+  if (!a) return "empty";
+  if (p.stage === 1 && isNightRoom(a)) {
+    if (p.found.includes(a)) return "duplicate";
+    const found = [...p.found, a];
+    advance(p, { found, stage: found.length === 3 ? 2 : 1 }, a);
+    return "correct";
+  }
+  if (p.stage !== 1 && p.stage < 5 && a === correctAnswer(p)) {
+    advance(p, { stage: p.stage + 1 }, a);
+    return "correct";
+  }
+  return "wrong";
+}
+
+/** 持ち物チェックのあと、チャットを開く */
+export function startWork() {
+  update((p) => ({ startedAt: p.startedAt ?? Date.now(), unreadAt: p.stage === 0 ? 1 : -1 }));
+}
+
+export function markOpened(record: RecordKey) {
+  update((p) => (p.opened.includes(record) ? {} : { opened: [...p.opened, record] }));
+}
+
+export function toggleHint(key: string) {
+  update((p) => {
+    const shown = !p.hintsShown[key];
+    return {
+      hintsShown: { ...p.hintsShown, [key]: shown },
+      hintsUsed: shown ? { ...p.hintsUsed, [key]: true } : p.hintsUsed,
+    };
+  });
+}
+
+export function setFloor(floor: Floor) {
+  update({ floor });
+}
+
+/** 真相のあと「検疫室へ向かう」。書き置きの写真が遺留品に加わる */
+export function addNote() {
+  update({ noteAdded: true });
+}
+
+/** エンディングの下のボタン。解読・承認はその場で済ませてから次へ進む */
+export function nextEndingStep() {
+  update((p) => {
+    if (p.endingStep === 1 && !p.decoded) return { decoded: true };
+    if (p.endingStep === 3 && !p.approved) return { approved: true };
+    return { endingStep: p.endingStep + 1 };
+  });
+}
+
+/** 帰還方位を入れて発進準備。14ならクリア */
+export function launch(raw: string) {
+  if (normalizeAnswer(raw) !== "14") return false;
+  update({ endingStep: 5, clearedAt: Date.now() });
+  return true;
+}
+
+/** スタッフモードの「正解を入力」 */
+export function enterCorrectAnswer() {
+  const p = read();
+  if (!isStarted(p)) return startWork();
+  if (p.stage < 5) return void submitAnswer(correctAnswer(p));
+  if (!p.noteAdded) return addNote();
+  if (p.endingStep === 4) return void launch("14");
+  if (p.endingStep < 4) nextEndingStep();
+}
+
+/** スタッフモードの段階ジャンプ。5はエンディングの最初 */
+export function jumpToStage(stage: number) {
+  const all = NIGHT_ROOMS.map((n) => n.room);
+  const answers = ["S308", "", "S101", "BACK", "14"].slice(0, stage);
+  update((p) => ({
+    startedAt: p.startedAt ?? Date.now(),
+    stage,
+    found: stage >= 2 ? all : [],
+    answers,
+    unreadAt: -1,
+    endingStep: 0,
+    decoded: false,
+    approved: false,
+    clearedAt: null,
+    noteAdded: stage >= 5,
+  }));
+}
+
+export function resetProgress() {
+  update(DEFAULTS);
+}
+
+/** 開いている記録(古い順) */
+export function unlockedRecords(p: Progress): RecordKey[] {
+  const records: RecordKey[] = [];
+  if (p.stage >= 1) records.push("box");
+  for (const room of p.found) records.push(ROOM_RECORD[room]);
+  if (p.stage >= 3) records.push("s101");
+  return records;
+}
+
+/** 記録一覧の時刻(開いた時刻。スタッフのジャンプで開いたものは仮の時刻) */
+export function recordTime(p: Progress, record: RecordKey, index: number) {
+  const t = p.recordTimes[record];
+  if (!t) {
+    const m = 14 * 60 + 36 + index * 7;
+    return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+  }
+  const d = new Date(t);
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/** クリア時の「◯分・ヒント◯回」 */
+export function clearStats(p: Progress) {
+  const mins =
+    p.startedAt !== null && p.clearedAt !== null ? Math.max(1, Math.round((p.clearedAt - p.startedAt) / 60000)) : null;
+  return `${mins ? `${mins}分・` : ""}ヒント${Object.keys(p.hintsUsed).length}回`;
+}
+
+/** いまの段階までに届いたチャット */
+export function chatLog(p: Progress): ChatEntry[] {
+  const log: ChatEntry[] = [{ kind: "intro" }];
+  const say = ([person, text]: [Person, string]) => log.push({ kind: "message", person, text });
+  const mine = (text: string) => log.push({ kind: "mine", text });
+  const record = (r: RecordKey) => log.push({ kind: "record", record: r });
+
+  for (let i = 0; i < CHAT.length && i <= Math.min(p.stage, 4); i++) {
+    CHAT[i].forEach(say);
+    if (i === 0 && p.stage > 0) {
+      mine(p.answers[0] || "S308");
+      record("box");
+    }
+    if (i === 1)
+      for (const room of p.found) {
+        mine(room);
+        record(ROOM_RECORD[room]);
+      }
+    if (i === 2 && p.stage > 2) {
+      mine(p.answers[2] || "S101");
+      record("s101");
+    }
+    if (i === 3 && p.stage > 3) mine(p.answers[3] || "BACK");
+    if (i === 4 && p.stage > 4) mine(p.answers[4] || "14");
+  }
+  if (isSolved(p)) {
+    log.push({ kind: "truth" });
+    CHAT_AFTER_TRUTH.forEach(say);
+    log.push({ kind: "go" });
+    if (isCleared(p)) say(CLEARED_LINE);
+  }
+  return log;
+}
+
+/** スタッフモードに出す「いまの状態」 */
+export function stateLabel(p: Progress) {
+  if (!isStarted(p)) return "勤務予定";
+  if (isSolved(p)) return isCleared(p) ? "クリア済み" : `エンディング ${p.endingStep + 1}/6`;
+  return `段階 ${p.stage}${p.stage === 1 ? `（${p.found.length}/3）` : ""}`;
+}

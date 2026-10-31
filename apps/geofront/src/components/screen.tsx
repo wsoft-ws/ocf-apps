@@ -19,9 +19,9 @@ export function Screen({
   scene,
   children,
 }: {
-  headHeight: 210 | 220 | 230 | 250 | 256 | 270 | 290;
+  headHeight: 190 | 210 | 220 | 230 | 250 | 270 | 290;
   overlap: number;
-  crop?: 34 | 40;
+  crop?: 40;
   scene?: "setup";
   art?: ReactNode;
   head: ReactNode;
