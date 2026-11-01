@@ -66,6 +66,7 @@ function ChatLog({ people, onOpen }: { people: number; onOpen: (overlay: Overlay
   const [newBelow, setNewBelow] = useState(false);
   const log = chatLog(progress);
   const { unreadAt } = progress;
+  const atStart = progress.stage === 0;
   const newCount = unreadAt >= 0 ? log.slice(unreadAt).filter((e) => e.kind === "message").length : 0;
 
   function divider() {
@@ -80,12 +81,15 @@ function ChatLog({ people, onOpen }: { people: number; onOpen: (overlay: Overlay
     setNewBelow(false);
   }
 
-  // 新着が届いたら「ここから新着」まで送る
+  // 新着が届いたら「ここから新着」まで送る。業務を開始した直後(最初のチャット)だけは、
+  // 着任のお知らせから読めるよう先頭を見せる
   useEffect(() => {
     if (unreadAt < 0) return;
-    const timer = window.setTimeout(jumpToUnread, 80);
+    // .chat__scrollは下から積む(column-reverse)ので、先頭は負の方向のいちばん奥
+    const toTop = () => scrollRef.current?.scrollTo({ top: -scrollRef.current.scrollHeight });
+    const timer = window.setTimeout(atStart ? toTop : jumpToUnread, 80);
     return () => window.clearTimeout(timer);
-  }, [unreadAt]);
+  }, [unreadAt, atStart]);
 
   function checkBelow() {
     const scroll = scrollRef.current;

@@ -2834,32 +2834,42 @@ input {
 
 .check__items {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   gap: 6px;
 }
 
 .check__item {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 10px;
+}
+
+.check__name {
+  flex-grow: 1;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
 .check__icon {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
   border: 2px solid var(--ink);
   border-radius: 10px;
   background: var(--ground-bg);
 }
 
 .check__no {
+  flex-shrink: 0;
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
+  color: var(--sub);
 }
 
 .check__text {

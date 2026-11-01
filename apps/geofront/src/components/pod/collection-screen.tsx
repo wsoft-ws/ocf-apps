@@ -142,15 +142,13 @@ export function CollectionScreen() {
               );
             })}
         </ul>
-        {complete ? (
+        {complete && (
           <>
             <span className="hint hint--center">全{collection.length}種、コンプリート！</span>
             <button type="button" className="celebrate-reopen" onClick={() => setCelebration("open")}>
               コンプリートの記念を見る
             </button>
           </>
-        ) : (
-          <span className="hint hint--center">ミッションをこなすと、新しいデブリが見つかることがあります</span>
         )}
       </AppWindow>
       <AppTabs label="Pod設定" tabs={POD_TABS} />
@@ -258,7 +256,7 @@ function DebrisDetail({ debris }: { debris: Debris }) {
         <h2 className="debris-detail__name">{found ? debris.name : "？？？"}</h2>
         <span className="debris-detail__note">{found ? debris.note : "まだ見つかっていません。"}</span>
         <span className="debris-detail__meta">
-          <span>{found ? debris.mission : "ミッションをこなすと見つかるかも"}</span>
+          {found && <span>{debris.mission}</span>}
           {found && <span className="debris-detail__time">{debris.foundAt}</span>}
         </span>
       </span>

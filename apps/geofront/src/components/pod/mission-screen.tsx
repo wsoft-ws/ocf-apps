@@ -7,7 +7,7 @@ import { POD_TABS } from "../tabs";
 import { DeptChip, Screen, ScreenBar } from "../screen";
 import { OrbitDebrisArt } from "./orbit-art";
 
-/** 本日のミッション。達成数は未連携なので空欄、スコアはmantleのハイスコアを表示 */
+/** ミッション。達成数は未連携なので空欄、スコアはmantleのハイスコアを表示 */
 export function MissionScreen() {
   const [highScore, setHighScore] = useState<bigint | null>(null);
 
@@ -27,7 +27,7 @@ export function MissionScreen() {
           <ScreenBar />
           <div className="screen-row">
             <span className="stack screen-row__main">
-              <h1 className="screen-heading">本日のミッション</h1>
+              <h1 className="screen-heading">ミッション</h1>
               <DeptChip small showDept={false} />
             </span>
             <span className="screen-count">

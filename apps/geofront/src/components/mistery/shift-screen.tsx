@@ -105,7 +105,14 @@ export function ShiftScreen() {
   );
 }
 
-const ITEMS = [1, 2, 3, 4, 5] as const;
+/** 受付で渡すクリアファイルの中身。番号が印刷されていない物(凧糸など)もあるので名前で確かめる */
+const ITEMS = [
+  { no: 1, name: "館内図" },
+  { no: 2, name: "凧糸 2本" },
+  { no: 3, name: "隕石分析レポート" },
+  { no: 4, name: "透明フィルム1（宇宙人のメモ）" },
+  { no: 5, name: "透明フィルム2（写しA・B・C）" },
+] as const;
 
 /** 業務を開始する前の持ち物チェック.app */
 function BelongingsCheck({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
@@ -120,16 +127,17 @@ function BelongingsCheck({ onCancel, onConfirm }: { onCancel: () => void; onConf
         <div className="check">
           <span className="check__title">クリアファイル、手元にある？</span>
           <div className="check__items">
-            {ITEMS.map((no) => (
+            {ITEMS.map(({ no, name }) => (
               <span key={no} className="check__item">
                 <span className="check__icon">
-                  <ItemIcon no={no} size={34} />
+                  <ItemIcon no={no} size={30} />
                 </span>
+                <span className="check__name">{name}</span>
                 <span className="check__no">No.{no}</span>
               </span>
             ))}
           </div>
-          <span className="check__text">受付で受け取ったクリアファイル（遺留品 No.1〜5）を手元に用意してください。</span>
+          <span className="check__text">受付で受け取ったクリアファイルに、この5つが入っているか確かめてください。</span>
           <div className="check__actions">
             <button type="button" className="check__cancel" onClick={onCancel}>
               まだ

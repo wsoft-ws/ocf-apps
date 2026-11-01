@@ -99,7 +99,6 @@ function RecordBody({
               ]}
             />
           </Panel>
-          <p className="record__aside">ログインなしで端末が動いている。画面に残った指の跡は、いつも小さな丸が3つだけ。</p>
         </>
       );
     case "wed":
