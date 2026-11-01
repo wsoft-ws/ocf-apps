@@ -100,7 +100,7 @@ const ATTRACTIONS: Attraction[] = [
     title: "BLAST THE SKY",
     app: "シューティング.app",
     duration: "約10分",
-    people: "1〜5人",
+    people: "1〜3人",
     lastAccept: "16:50",
     banner: SKY_BANNER,
     colors: {
