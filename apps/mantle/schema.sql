@@ -49,6 +49,10 @@ CREATE TABLE IF NOT EXISTS reserv (
     type TEXT NOT NULL CHECK (type IN ('mistery', 'shooting'))
 );
 
+-- done_at: statusがdoneになった時刻。会場モニターが「最後に終わったグループ」を
+-- visit_at(予定時刻)ではなく実際の完了順で選ぶために使う。
+ALTER TABLE reserv ADD COLUMN IF NOT EXISTS done_at TIMESTAMPTZ;
+
 -- reserv_mistery_team: mistery型reservに1行だけ対応する付帯情報(reservと1:1)。
 CREATE TABLE IF NOT EXISTS reserv_mistery_team (
     reserv_id BIGINT PRIMARY KEY REFERENCES reserv(id) ON DELETE CASCADE,

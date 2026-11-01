@@ -204,17 +204,20 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
     // 仮想デバイスは対応に書いたものを作り直す。remotesのロック中に呼ぶ
     void Assign()
     {
-        var byDevice = assignments.ToDictionary(a => a.Device, a => a.PodId);
+        var byDevice = assignments.ToDictionary(a => a.Device, a => a);
         for (var i = 0; i < remotes.Count; i++)
         {
             var remote = remotes[i];
+            var assignment = remote.Mac is { } assignedMac ? byDevice.GetValueOrDefault(assignedMac) : null;
             long? podId = byDevice.Count > 0
-                ? remote.Mac is { } mac && byDevice.TryGetValue(mac, out var id) ? id : null
+                ? assignment?.PodId
                 : remote.Mac is { } remembered && fallbackAssignments.TryGetValue(remembered, out var previous) ? previous
                 : fallbackPodIds.Where(id => !fallbackAssignments.ContainsValue(id)
                     && !remotes.Any(r => r != remote && r.PodId == id)).Select(id => (long?)id).FirstOrDefault();
             if (byDevice.Count == 0 && remote.Mac is { } fallbackMac && podId is { } fallback)
                 fallbackAssignments[fallbackMac] = fallback;
+            remote.CenterOnly = assignment?.CenterOnly ?? false;
+            remote.Estimator.CenterOnly = remote.CenterOnly;
             if (podId == remote.PodId && remote.Assigned) continue;
 
             remote.PodId = podId;
@@ -395,8 +398,8 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         }
 
         if (homeEdge) remote.ButtonModeScreen = ScreenName.Center;
-        else if (minusEdge) remote.ButtonModeScreen = ScreenName.Left;
-        else if (plusEdge) remote.ButtonModeScreen = ScreenName.Right;
+        else if (minusEdge && !remote.CenterOnly) remote.ButtonModeScreen = ScreenName.Left;
+        else if (plusEdge && !remote.CenterOnly) remote.ButtonModeScreen = ScreenName.Right;
     }
 
     // ポーリングのたびに十字キーの方向へ照準を動かす速度(0~1の画面全体を1秒で何回横断するか)
@@ -546,6 +549,8 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         public long? PodId { get; set; }
         /// <summary>一度でも割り当てを決めたか(新しく見つかったリモコンを未割り当てとしてログに出すため)</summary>
         public bool Assigned { get; set; }
+        /// <summary>trueなら左右の画面へ移らず、常に中央を狙っているものとして扱う</summary>
+        public bool CenterOnly { get; set; }
         /// <summary>ログ・デバッグ表示用の名前</summary>
         public string Label => $"{Wiimote.Type} {Mac ?? Wiimote.hidapi_path}";
         public PodPointer? LastPointer { get; set; }

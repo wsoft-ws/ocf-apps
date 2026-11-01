@@ -33,13 +33,22 @@ export function useReservations(refetchInterval?: number) {
   });
 }
 
-export function useReservation(id: number) {
+/**
+ * 予約1件(メンバーと結果を含む)。会場モニターのように常設する画面では
+ * refetchIntervalで定期的に取り直し、表示する予約が決まるまではenabled=falseにする。
+ */
+export function useReservation(
+  id: number,
+  { refetchInterval, enabled = true }: { refetchInterval?: number; enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: ["reservations", id],
     queryFn: async () =>
       reservationSchema.parse(
         await apiFetch<unknown>(`/api/reservations/${id}`),
       ),
+    refetchInterval,
+    enabled,
   });
 }
 

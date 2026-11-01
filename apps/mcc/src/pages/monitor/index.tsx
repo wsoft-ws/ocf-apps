@@ -3,10 +3,8 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useReservations } from "@/api/hooks";
 import { type Reservation } from "@/api/types";
 import { SLOT_MINUTES, type Slot, type SlotStatus, upcomingSlots } from "@/lib/slots";
+import { STAGE_HEIGHT, STAGE_WIDTH, useStageScale } from "@/lib/stage";
 
-/** デザイン(SLOTS-Monitor)の原寸。画面サイズに合わせてこの比率のまま拡縮する。 */
-const STAGE_WIDTH = 1920;
-const STAGE_HEIGHT = 1080;
 const VISIBLE_SLOTS = 5;
 
 type Attraction = {
@@ -79,7 +77,7 @@ const ATTRACTIONS: Attraction[] = [
   {
     type: "mistery",
     tag: "謎解き · 在庫管理部",
-    title: "円盤と帰り道",
+    title: "ORBITAL ARCHIVE",
     app: "謎解き.app",
     duration: "約50分",
     people: "1〜4人",
@@ -99,7 +97,7 @@ const ATTRACTIONS: Attraction[] = [
   {
     type: "shooting",
     tag: "シューティング · 人事部",
-    title: "デブリ回収ミッション",
+    title: "BLAST THE SKY",
     app: "シューティング.app",
     duration: "約10分",
     people: "1〜5人",
@@ -286,18 +284,6 @@ function AttractionPanel({
       </div>
     </section>
   );
-}
-
-/** 1920×1080の画面を、表示先の画面に収まる倍率で拡縮する。 */
-function useStageScale() {
-  const compute = () => Math.min(window.innerWidth / STAGE_WIDTH, window.innerHeight / STAGE_HEIGHT);
-  const [scale, setScale] = useState(compute);
-  useEffect(() => {
-    const onResize = () => setScale(compute());
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  return scale;
 }
 
 function useNow() {
