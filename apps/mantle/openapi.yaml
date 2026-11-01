@@ -596,6 +596,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Attendee"
+        member_count:
+          type: integer
+          format: int64
+          description: GET /api/reservations(一覧)のみ返す人数。詳細はmembersの件数で分かる
 
     MisteryProgress:
       type: object
