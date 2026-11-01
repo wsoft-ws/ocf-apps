@@ -89,6 +89,64 @@ func TestMissionsJudgedOnReservationDone(t *testing.T) {
 	}
 }
 
+// 予約がdoneになったとき、今回のscoreがhigh_score/daily_high_scoreに反映され、
+// ランキング(今日のベストスコア)にも出ることを確かめる。
+func TestDoneReservationUpdatesHighScore(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/users", map[string]any{"name": "bob"})
+	var bob User
+	if err := json.Unmarshal(rec.Body.Bytes(), &bob); err != nil {
+		t.Fatalf("decode user: %v", err)
+	}
+	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/users/%d", bob.ID), map[string]any{"ranked": true})
+
+	rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Now().Add(time.Hour), "issuer": "staff", "type": "shooting",
+	})
+	var reservation Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &reservation); err != nil {
+		t.Fatalf("decode reservation: %v", err)
+	}
+	rec = doJSON(t, mux, http.MethodPost, fmt.Sprintf("/api/reservations/%d/attendees", reservation.ID), nil)
+	var seat Member
+	if err := json.Unmarshal(rec.Body.Bytes(), &seat); err != nil {
+		t.Fatalf("decode attendee: %v", err)
+	}
+	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", seat.ID), map[string]any{"user_id": bob.ID})
+	doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", seat.ID), map[string]any{"pod_id": 1, "score": 12_345, "result": map[string]int64{}})
+
+	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/reservations/%d", reservation.ID), map[string]any{"status": "done"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("mark done: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = doJSON(t, mux, http.MethodGet, fmt.Sprintf("/api/users/%d", bob.ID), nil)
+	var after User
+	if err := json.Unmarshal(rec.Body.Bytes(), &after); err != nil {
+		t.Fatalf("decode user: %v", err)
+	}
+	if after.HighScore != 12_345 {
+		t.Fatalf("expected high_score 12345, got %d", after.HighScore)
+	}
+
+	rec = doJSON(t, mux, http.MethodGet, "/api/ranking?limit=500", nil)
+	var ranking OverallRanking
+	if err := json.Unmarshal(rec.Body.Bytes(), &ranking); err != nil {
+		t.Fatalf("decode ranking: %v", err)
+	}
+	found := false
+	for _, e := range ranking.Daily {
+		if e.ID == bob.ID && e.HighScore == 12_345 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected bob in today's ranking with score 12345, got %+v", ranking.Daily)
+	}
+}
+
 // スコアが足りない場合はミッションが付与されないことを確かめる。
 func TestMissionsNotJudgedWhenUnmet(t *testing.T) {
 	s := testServer(t)
