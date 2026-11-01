@@ -44,7 +44,9 @@ public sealed record PodResult(
     long Score,
     int ShotsFired,
     int ShotsHit,
-    IReadOnlyList<Dictionary<string, int>>? Hits);  // [{ "種類名": ヒット回数 }]
+    IReadOnlyList<HitCount>? Hits);
+
+public sealed record HitCount(string Kind, int Count);
 
 /// <summary>shuttleの画面でセッションを始めたときに送る。Unityはsession_readyを返す</summary>
 /// <param name="Success">常にtrue。mantleへの問い合わせに失敗したときは送らないが、Unity側の互換のため項目は残している</param>

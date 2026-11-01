@@ -304,14 +304,13 @@ public sealed class SessionManager : IUnityMessageHandler
 
     static TimeSpan FireIntervalOf(int warheadId) => FireIntervalByWarhead.GetValueOrDefault(warheadId, FireInterval);
 
-    // Unityはhitsを[{"種類名": 回数}, ...]の配列で送ってくるので、mantleが受け付ける単一のname->countにまとめる
-    static Dictionary<string, long>? MergeHits(IReadOnlyList<Dictionary<string, int>>? hits)
+    // Unityはhitsを[{kind, count}, ...]の配列で送ってくるので、mantleが受け付ける単一のname->countにまとめる
+    static Dictionary<string, long>? MergeHits(IReadOnlyList<HitCount>? hits)
     {
         if (hits is null) return null;
         var merged = new Dictionary<string, long>();
-        foreach (var dict in hits)
-            foreach (var (name, count) in dict)
-                merged[name] = merged.GetValueOrDefault(name) + count;
+        foreach (var (kind, count) in hits)
+            merged[kind] = merged.GetValueOrDefault(kind) + count;
         return merged;
     }
 
