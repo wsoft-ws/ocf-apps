@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.24](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.23...v0.0.24) - 2026-11-01
+
+- fix(mcc): 最終受付時刻を日付・空き状況で切り替える by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/232
+
 ## [v0.0.23](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.22...v0.0.23) - 2026-11-01
 
 - feat(mantle,mcc): ミステリーのレーン数を5から6に変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/230
