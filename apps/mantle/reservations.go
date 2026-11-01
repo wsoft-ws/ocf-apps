@@ -24,6 +24,8 @@ type Reservation struct {
 	CheckpointID *int64           `json:"checkpoint_id,omitempty"`
 	Progress     *MisteryProgress `json:"progress,omitempty"`
 	Members      []Member         `json:"members,omitempty"`
+	// MemberCount はlistReservationsのみ返す(詳細はMembersの件数で分かるため省略する)。
+	MemberCount *int64 `json:"member_count,omitempty"`
 }
 
 // MisteryProgress はgeofront側の謎解き進行(mistery-progress.ts の Progress)のうち、
@@ -225,9 +227,11 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	// mcc側のスケジュール表はmisteryをtable_idでレーン分けして表示するので、
-	// 一覧でもreserv_mistery_teamをJOINしてtable_idを返す。
+	// 一覧でもreserv_mistery_teamをJOINしてtable_idを返す。人数はmcc側のバッジ表示用で、
+	// 一覧では詳細(getReservation)のようにMembersをフルJOINせず件数だけ返す。
 	rows, err := s.db.Query(r.Context(),
-		`SELECT r.id, r.visit_at, r.created_at, r.done_at, r.issuer, r.status, r.type, m.table_id
+		`SELECT r.id, r.visit_at, r.created_at, r.done_at, r.issuer, r.status, r.type, m.table_id,
+		        (SELECT count(*) FROM reserv_member rm WHERE rm.reserv_id = r.id)
 		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
 		 ORDER BY r.id`)
 	if err != nil {
@@ -239,10 +243,12 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	reservations := []Reservation{}
 	for rows.Next() {
 		var res Reservation
-		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.DoneAt, &res.Issuer, &res.Status, &res.Type, &res.TableID); err != nil {
+		var memberCount int64
+		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.DoneAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &memberCount); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 			return
 		}
+		res.MemberCount = &memberCount
 		reservations = append(reservations, res)
 	}
 

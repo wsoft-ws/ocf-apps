@@ -291,7 +291,7 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
                     const minutes = visitAt.getHours() * 60 + visitAt.getMinutes();
                     const top = (minutes / 60) * HOUR_HEIGHT;
                     const height = (RESERVATION_SLOT_MINUTES[reservation.type] / 60) * HOUR_HEIGHT;
-                    const attendeeCount = reservation.members?.length ?? 0;
+                    const attendeeCount = reservation.member_count ?? reservation.members?.length ?? 0;
                     const codePrefix = RESERVATION_CODE_PREFIX[reservation.type];
                     const { col, cols } = laneLayout.get(reservation.id) ?? { col: 0, cols: 1 };
 

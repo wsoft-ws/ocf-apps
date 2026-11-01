@@ -183,6 +183,8 @@ export const reservationSchema = z.object({
   table_id: z.number().nullable().optional(),
   checkpoint_id: z.number().nullable().optional(),
   members: z.array(memberSchema).optional(),
+  // 一覧(GET /api/reservations)のみ返る人数。詳細はmembersの件数で分かる
+  member_count: z.number().optional(),
 });
 export type Reservation = z.infer<typeof reservationSchema>;
 

@@ -185,6 +185,15 @@ func TestReservationCRUD(t *testing.T) {
 		t.Fatalf("expected 1 attendee, got %d", len(withAttendee.Members))
 	}
 
+	// List: member_countに人数が反映される(mcc一覧のバッジが0固定になっていた不具合)
+	rec = doJSON(t, mux, http.MethodGet, "/api/reservations", nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("decode list response: %v", err)
+	}
+	if len(list) != 1 || list[0].MemberCount == nil || *list[0].MemberCount != 1 {
+		t.Fatalf("expected member_count 1, got %+v", list)
+	}
+
 	// Assign pod
 	rec = doJSON(t, mux, http.MethodPatch, fmt.Sprintf("/api/attendees/%d", attendee.ID), map[string]any{
 		"pod_id": 5,
