@@ -38,6 +38,9 @@ var elementarioKinds = []string{
 // judgeMissions はshooting型予約がdoneになったタイミングで呼ぶ。チーム全員分の
 // score/resultが揃っている前提でミッション成否を判定し、新たに成功したミッションを
 // user_shooting.achievement_idsに追記する(呼び出し元のトランザクション内で実行)。
+// 同じタイミングで、今回のscoreをhigh_score/daily_high_scoreにも反映する
+// (updateAttendeeの時点ではreserv_shooting_member.scoreにしか入らず、ユーザーの
+// ハイスコア・ランキングには出ないままだったため)。
 // Podを割り当てられなかった(=実際にプレイしていない)メンバーはscore/resultが
 // 初期値のまま残るだけなので、pod_id IS NOT NULLで対象から除く
 // (apps/shuttle/Session/SessionManager.csもPodを持つattendeeだけに結果を送る)。
@@ -76,6 +79,21 @@ func judgeMissions(ctx context.Context, tx pgx.Tx, reservID int64) error {
 		if m.userID == nil {
 			continue
 		}
+
+		// high_scoreは歴代ベストなのでGREATEST、daily_high_scoreはusers.goの
+		// updateUserと同じロジック(日付が今日でなければ今回のscoreで始める)。
+		if _, err := tx.Exec(ctx,
+			`UPDATE user_shooting SET
+			   high_score = GREATEST(high_score, $1),
+			   daily_high_score = CASE
+			     WHEN daily_score_date IS DISTINCT FROM (now() AT TIME ZONE 'Asia/Tokyo')::date THEN $1
+			     ELSE GREATEST(daily_high_score, $1)
+			   END,
+			   daily_score_date = (now() AT TIME ZONE 'Asia/Tokyo')::date
+			 WHERE user_id = $2`, m.score, *m.userID); err != nil {
+			return err
+		}
+
 		var earned []int64
 		if m.score >= missionRookieScore {
 			earned = append(earned, missionRookie)
