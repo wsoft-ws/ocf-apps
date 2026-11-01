@@ -14,7 +14,6 @@ type Attraction = {
   app: string;
   duration: string;
   people: string;
-  lastAccept: string;
   banner: ReactNode;
   colors: {
     ink: string;
@@ -81,7 +80,6 @@ const ATTRACTIONS: Attraction[] = [
     app: "謎解き.app",
     duration: "約50分",
     people: "1〜4人",
-    lastAccept: "16:30",
     banner: GROUND_BANNER,
     colors: {
       ink: "#3E3836",
@@ -101,7 +99,6 @@ const ATTRACTIONS: Attraction[] = [
     app: "シューティング.app",
     duration: "約10分",
     people: "1〜3人",
-    lastAccept: "16:50",
     banner: SKY_BANNER,
     colors: {
       ink: "#1B2238",
@@ -121,6 +118,13 @@ const STATUS_LABELS: Record<SlotStatus, string> = {
   few: "残りわずか",
   full: "満席",
 };
+
+/** 最終受付は11/3のみ短縮(15:00/15:45)、それ以外は通常(17:00/17:45)。運営の決めごと。 */
+function getLastAccept(type: Reservation["type"], now: Date) {
+  const isNov3 = now.getMonth() === 10 && now.getDate() === 3;
+  if (type === "mistery") return isNov3 ? "15:00" : "17:00";
+  return isNov3 ? "15:45" : "17:45";
+}
 
 function formatTime(date: Date) {
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -191,8 +195,11 @@ function AttractionPanel({
   now: Date;
 }) {
   const { colors } = attraction;
-  const slots = reservations && upcomingSlots(reservations, attraction.type, now, attraction.lastAccept);
+  const lastAccept = getLastAccept(attraction.type, now);
+  const slots = reservations && upcomingSlots(reservations, attraction.type, now, lastAccept);
   const next = slots?.find((slot) => slot.status !== "full");
+  // 最終受付の時刻になった、またそれまでの空きがなくなった(満席)場合は「本日終了」にする。
+  const lastAcceptLabel = slots && !next ? "本日終了" : lastAccept;
   const style = {
     "--ink": colors.ink,
     "--card": colors.card,
@@ -261,7 +268,7 @@ function AttractionPanel({
             </span>
             <span className="flex items-center justify-between px-[24px]">
               <span className="text-[26px] text-(--sub)">最終受付</span>
-              <span className="font-[Outfit,sans-serif] text-[36px] font-medium">{attraction.lastAccept}</span>
+              <span className="font-[Outfit,sans-serif] text-[36px] font-medium">{lastAcceptLabel}</span>
             </span>
           </div>
         </div>
