@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.0.21](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.20...v0.0.21) - 2026-11-01
+
+- fix: shuttleのsession_end hitsデシリアライズエラーを修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/224
+- fix(mantle): 予約done時にスコアをhigh_score/daily_high_scoreへ反映する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/226
+- fix(mantle,mcc): 予約一覧の人数表示が常に0になる不具合を修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/227
+
 ## [v0.0.20](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.19...v0.0.20) - 2026-11-01
 
 - chore(deps): update dependency baseline-browser-mapping to v2.11.32 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/207
