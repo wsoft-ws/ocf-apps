@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.22](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.21...v0.0.22) - 2026-11-01
+
+- fix(mcc): monitor画面のシューティング人数表記を1〜3人に修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/228
+
 ## [v0.0.21](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.20...v0.0.21) - 2026-11-01
 
 - fix: shuttleのsession_end hitsデシリアライズエラーを修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/224
