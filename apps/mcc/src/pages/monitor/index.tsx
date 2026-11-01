@@ -126,6 +126,13 @@ function getLastAccept(type: Reservation["type"], now: Date) {
   return isNov3 ? "15:45" : "17:45";
 }
 
+function isPastLastAccept(now: Date, lastAccept: string) {
+  const [hour, minute] = lastAccept.split(":").map(Number);
+  const deadline = new Date(now);
+  deadline.setHours(hour, minute, 0, 0);
+  return now >= deadline;
+}
+
 function formatTime(date: Date) {
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
@@ -199,7 +206,8 @@ function AttractionPanel({
   const slots = reservations && upcomingSlots(reservations, attraction.type, now, lastAccept);
   const next = slots?.find((slot) => slot.status !== "full");
   // 最終受付の時刻になった、またそれまでの空きがなくなった(満席)場合は「本日終了」にする。
-  const lastAcceptLabel = slots && !next ? "本日終了" : lastAccept;
+  // 時刻判定はAPI応答を待たずに分かるため、reservations未取得(読み込み中・失敗)でも適用する。
+  const lastAcceptLabel = isPastLastAccept(now, lastAccept) || (slots && !next) ? "本日終了" : lastAccept;
   const style = {
     "--ink": colors.ink,
     "--card": colors.card,
