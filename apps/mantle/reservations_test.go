@@ -390,7 +390,7 @@ func TestMisteryReservationAdvanceOnly(t *testing.T) {
 }
 
 // shootingは筐体が1台なので同じ枠に2件目を取ろうとすると409、misteryはテーブルが
-// 複数あるので5件目まで取れて6件目で409になることを確認する。
+// 複数あるので6件目まで取れて7件目で409になることを確認する。
 func TestReservationSlotCapacity(t *testing.T) {
 	s := testServer(t)
 	mux := s.routes()
@@ -420,7 +420,7 @@ func TestReservationSlotCapacity(t *testing.T) {
 		t.Fatalf("shooting create in a different slot: expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 6; i++ {
 		rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
 			"visit_at": nearby, "issuer": "staff-a", "type": "mistery",
 		})
@@ -432,7 +432,7 @@ func TestReservationSlotCapacity(t *testing.T) {
 		"visit_at": nearby, "issuer": "staff-a", "type": "mistery",
 	})
 	if rec.Code != http.StatusConflict {
-		t.Fatalf("6th mistery create in same slot: expected 409, got %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("7th mistery create in same slot: expected 409, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -445,7 +445,7 @@ func TestReservationSlotCapacityPeakOccupancy(t *testing.T) {
 
 	base := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
 
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 4; i++ {
 		rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
 			"visit_at": base, "issuer": "staff-a", "type": "mistery",
 		})
@@ -463,7 +463,7 @@ func TestReservationSlotCapacityPeakOccupancy(t *testing.T) {
 	}
 
 	// 10:40開始は10:00組(11:00に終わる)と11:00組の両方と重なるが、同時に生きている
-	// のはどちらか一方だけなのでピークは4件にしかならず、2件まで(ピーク5件まで)は入る。
+	// のはどちらか一方だけなのでピークは5件にしかならず、2件まで(ピーク6件まで)は入る。
 	for i := 0; i < 2; i++ {
 		rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
 			"visit_at": base.Add(40 * time.Minute), "issuer": "staff-a", "type": "mistery",
@@ -473,7 +473,7 @@ func TestReservationSlotCapacityPeakOccupancy(t *testing.T) {
 		}
 	}
 
-	// 3件目でピークが6件になり容量(5)を超えるので409
+	// 3件目でピークが7件になり容量(6)を超えるので409
 	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
 		"visit_at": base.Add(40 * time.Minute), "issuer": "staff-a", "type": "mistery",
 	})

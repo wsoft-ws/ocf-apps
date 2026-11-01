@@ -137,7 +137,7 @@ export const RESERVATION_CAPACITY: Record<
   (typeof RESERVATION_TYPES)[number],
   number
 > = {
-  mistery: 5,
+  mistery: 6,
   shooting: 1,
 };
 

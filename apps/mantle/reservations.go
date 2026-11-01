@@ -95,13 +95,13 @@ func reservationSlotMinutes(t string) int {
 }
 
 // reservationCapacity はアトラクションごとに同一枠へ同時に入れられる予約数。
-// シューティングは筐体1台なので1、謎解きはテーブルが複数あるので5まで許容する。
+// シューティングは筐体1台なので1、謎解きはテーブルが複数あるので6まで許容する。
 func reservationCapacity(t string) int {
 	switch t {
 	case "shooting":
 		return 1
 	case "mistery":
-		return 5
+		return 6
 	default:
 		return 1
 	}

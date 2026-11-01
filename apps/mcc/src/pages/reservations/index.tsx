@@ -28,7 +28,7 @@ type Lane = { key: string; label: string; type: Reservation["type"] };
 
 /**
  * スケジュール表の縦レーン。シューティングは窓口1つ、ミステリーは物理テーブル
- * (RESERVATION_CAPACITY.mistery台)ぶんを並べて表示する(「横に6つ」=1+5)。
+ * (RESERVATION_CAPACITY.mistery台)ぶんを並べて表示する(「横に7つ」=1+6)。
  */
 const LANES: Lane[] = (["shooting", "mistery"] as const).flatMap((type) =>
   Array.from({ length: RESERVATION_CAPACITY[type] }, (_, i) => ({
