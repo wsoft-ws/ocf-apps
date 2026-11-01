@@ -1,5 +1,23 @@
 # Changelog
 
+## [v0.0.20](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.19...v0.0.20) - 2026-11-01
+
+- chore(deps): update dependency baseline-browser-mapping to v2.11.32 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/207
+- chore(deps): update dependency knip to v6.43.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/210
+- feat(geofront): 謎解き(在庫管理部)の通しプロトタイプを実装 by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/211
+- shuttle: 通常モードでAボタンでscreen:centerへリセンター by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/209
+- fix(mantle,mcc): ミステリーの予約枠を1時間に変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/212
+- fix(geofront,mcc): ミステリーのチェックポイントを答えの正解数に合わせる by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/213
+- feat(geofront,mantle): ミステリーの進行をチーム内の端末間で同期する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/214
+- refactor(geofront): mistery進行報告のpayload構築処理を共通化 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/216
+- feat(mcc,mantle): 運営向けの全体スコアランキング画面を追加 by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/215
+- feat(mcc): 予約スケジュールをシューティング/テーブル別の6レーン表示に変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/217
+- feat(mcc): 会場に常設する受付状況モニター画面を追加 by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/218
+- feat(geofront,mantle,mcc): 謎解きを最新の台本・デザイン(第2部「円盤と帰り道」)に合わせる by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/221
+- feat(mcc,mantle): 会場モニターにシューティングのスコアリザルト画面を追加 by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/220
+- feat(shuttle): Wiiリモコンごとに中央のみモードを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/222
+- fix(mcc): monitor画面のアトラクション名を変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/223
+
 ## [v0.0.19](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.18...v0.0.19) - 2026-10-30
 
 - 予約枠の同時受付数をアトラクション別に制限 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/204
