@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.23](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.22...v0.0.23) - 2026-11-01
+
+- feat(mantle,mcc): ミステリーのレーン数を5から6に変更 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/230
+
 ## [v0.0.22](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.21...v0.0.22) - 2026-11-01
 
 - fix(mcc): monitor画面のシューティング人数表記を1〜3人に修正 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/228
