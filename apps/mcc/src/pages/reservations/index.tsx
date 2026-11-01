@@ -218,7 +218,13 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
       </div>
 
       <div className="max-h-[calc(100svh-15rem)] min-h-96 overflow-auto">
-          <div className="grid min-w-[62rem] grid-cols-[4.5rem_repeat(6,1fr)]">
+          <div
+            className="grid"
+            style={{
+              minWidth: `${4.5 + LANES.length * 9.5}rem`,
+              gridTemplateColumns: `4.5rem repeat(${LANES.length}, 1fr)`,
+            }}
+          >
             <div className="sticky top-0 left-0 z-30 border-b bg-background" />
             {LANES.map((lane) => (
               <div
