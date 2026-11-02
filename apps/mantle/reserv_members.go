@@ -113,6 +113,15 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// user_id指定(予約番号入力での自己登録)では、updateAttendeeと同じく
+	// 既に入っているチームメイトと相互に知り合いにする。
+	if in.UserID != nil {
+		if err := addTeamFriends(r.Context(), tx, reservID, *in.UserID); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+			return
+		}
+	}
+
 	if err := tx.Commit(r.Context()); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
 		return
