@@ -37,6 +37,13 @@ pnpm --filter geofront dev
 
 初回アクセス時のユーザー登録(`src/lib/current-user.ts`)やPod設定.appのなまえ変更は[mantle](../mantle)の`/api/users`を叩く。mantleは外部公開しない内部APIなので、mccと同じく`/api`をvite(dev/preview)でプロキシする(`vite.config.ts`)。ローカル開発時は`http://localhost:8081`(mantleをローカルで起動した場合のデフォルトポート)にプロキシする。別ポートで動かす場合は`GEOFRONT_API_PROXY`環境変数で上書きできる。
 
+## OpenTelemetry
+
+`VITE_OTEL_EXPORTER_OTLP_ENDPOINT`を設定するとトレースを送る(`src/otel.ts`)。fetch・初回読み込みの自動計装に加えて、サーバー(mantle)には届かない画面上の出来事を`trackEvent`で長さ0のスパンとして送る(コレクター側でメトリクス化する前提)。
+
+- `geofront.page_view`: 画面遷移(`ocf.page.route`/`from`)
+- 謎解き(`src/lib/mistery-progress.ts`、どれも予約ID・段階・チェックポイントを属性に持つ): `mistery.work_started`、`mistery.answer`(`ocf.mistery.answer.result`=correct/wrong/duplicate/empty/s508)、`mistery.stage_advanced`、`mistery.hint_shown`、`mistery.record_opened`、`mistery.floor_changed`、`mistery.loan_submitted`(まちがえた欄)、`mistery.cleared`(クリアタイム・ヒント回数)、スタッフ操作の`mistery.staff.*`
+
 ## デプロイ
 
 TanStack StartのVite-nativeビルドは`dist/server/server.js`を裸のFetch APIハンドラとして出力するだけで、自力でHTTPリスナーを立てない。そのため本番でも`vite preview`で起動する(`@tanstack/start-plugin-core`が`configurePreviewServer`プラグインでそのハンドラをsrvx経由のNode HTTPサーバーとしてラップしてくれる、questboard/apps/webと同じ構成)。これにより実行時もvite本体とプラグイン群(devDependencies含む)をnode_modulesに残す必要がある。pnpm workspace全体をruntimeイメージにそのままコピーしているのはこのため(`pnpm deploy`は.gitignore対象の`dist/`を落としてしまうため使っていない)。

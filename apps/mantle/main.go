@@ -7,9 +7,11 @@ import (
 	"os"
 	"time"
 
+	"github.com/exaring/otelpgx"
 	"github.com/getsentry/sentry-go"
 	sentryhttp "github.com/getsentry/sentry-go/http"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel"
 )
 
 func main() {
@@ -51,6 +53,15 @@ func main() {
 		log.Fatalf("failed to connect to database: %v", err)
 	}
 	defer db.Close()
+
+	// DBのコネクションプールの状態(otelpgx)と、DBから集計する運営状況のゲージ(metrics.go)。
+	// どちらもMeterProviderがno-op(OTEL未設定)なら何もしない。
+	if err := otelpgx.RecordStats(db); err != nil {
+		log.Printf("failed to record db stats: %v", err)
+	}
+	if err := registerStateGauges(otel.Meter(meterName), db); err != nil {
+		log.Printf("failed to register state gauges: %v", err)
+	}
 
 	s := &server{db: db}
 	// Repanic: trueにしないとsentryhttpがpanicを握り込んで何も書き込まずに

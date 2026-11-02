@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -17,6 +18,7 @@ type Reservation struct {
 	VisitAt      time.Time        `json:"visit_at"`
 	CreatedAt    time.Time        `json:"created_at"`
 	DoneAt       *time.Time       `json:"done_at,omitempty"`
+	PlayingAt    *time.Time       `json:"playing_at,omitempty"`
 	Issuer       string           `json:"issuer"`
 	Status       string           `json:"status"`
 	Type         string           `json:"type"`
@@ -67,6 +69,10 @@ func reservationStatusRank(status string) int {
 		return -1
 	}
 }
+
+// maxMisteryCheckpoint はcheckpoint_idの最大値(クリア)。0〜11の対応はgeofrontの
+// checkpointOf(mistery-progress.ts)・mccのMISTERY_CHECKPOINT_LABELSと同じ。
+const maxMisteryCheckpoint = 11
 
 func validReservationType(t string) bool {
 	switch t {
@@ -195,6 +201,7 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 
 	if err := checkReservationSlotCapacity(r.Context(), tx, in.Type, in.VisitAt, 0); err != nil {
 		if errors.Is(err, errReservationSlotFull) {
+			recordSlotFull(r.Context(), in.Type, "create")
 			writeError(w, r, http.StatusConflict, "no room left in this slot")
 		} else {
 			writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
@@ -217,6 +224,7 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, "failed to create reservation")
 		return
 	}
+	recordReservationCreated(r.Context(), out)
 
 	writeJSON(w, http.StatusCreated, out)
 }
@@ -226,7 +234,7 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	// 一覧でもreserv_mistery_teamをJOINしてtable_idを返す。人数はmcc側のバッジ表示用で、
 	// 一覧では詳細(getReservation)のようにMembersをフルJOINせず件数だけ返す。
 	rows, err := s.db.Query(r.Context(),
-		`SELECT r.id, r.visit_at, r.created_at, r.done_at, r.issuer, r.status, r.type, m.table_id,
+		`SELECT r.id, r.visit_at, r.created_at, r.done_at, r.playing_at, r.issuer, r.status, r.type, m.table_id,
 		        (SELECT count(*) FROM reserv_member rm WHERE rm.reserv_id = r.id)
 		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
 		 ORDER BY r.id`)
@@ -240,7 +248,7 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var res Reservation
 		var memberCount int64
-		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.DoneAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &memberCount); err != nil {
+		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.DoneAt, &res.PlayingAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &memberCount); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 			return
 		}
@@ -256,10 +264,10 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 func (s *server) scanReservationRow(ctx context.Context, id int64) (Reservation, error) {
 	var res Reservation
 	err := s.db.QueryRow(ctx,
-		`SELECT r.id, r.visit_at, r.created_at, r.done_at, r.issuer, r.status, r.type, m.table_id, m.checkpoint_id, m.progress
+		`SELECT r.id, r.visit_at, r.created_at, r.done_at, r.playing_at, r.issuer, r.status, r.type, m.table_id, m.checkpoint_id, m.progress
 		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
 		 WHERE r.id = $1`, id).
-		Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.DoneAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &res.CheckpointID, &res.Progress)
+		Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.DoneAt, &res.PlayingAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &res.CheckpointID, &res.Progress)
 	return res, err
 }
 
@@ -348,6 +356,10 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "status must be one of accepted, playing, done, canceled, error")
 		return
 	}
+	if in.CheckpointID != nil && (*in.CheckpointID < 0 || *in.CheckpointID > maxMisteryCheckpoint) {
+		writeError(w, r, http.StatusBadRequest, fmt.Sprintf("checkpoint_id must be between 0 and %d", maxMisteryCheckpoint))
+		return
+	}
 
 	// typeの検証とreserv/reserv_mistery_teamへの書き込みは同一トランザクションで行う。
 	// 検証を先に行うことで、type不一致で400を返すケースではreservへの変更も一切
@@ -359,10 +371,20 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 
+	// メトリクス(metrics.go)用に、更新前の状態(created_at/playing_at/チェックポイント等)も
+	// ここでまとめて読む。reserv_mistery_teamへの書き込みはすべてこのreserv行のロックの
+	// 下で行われるので、FOR UPDATE OF rだけで更新前の値が確定する。
+	// now()はトランザクション開始時刻で、後段のdone_at/playing_at/checkpoint_atと同じ値になる。
 	var reservType, currentStatus string
 	var currentVisitAt time.Time
-	err = tx.QueryRow(r.Context(), `SELECT type, status, visit_at FROM reserv WHERE id = $1 FOR UPDATE`, id).
-		Scan(&reservType, &currentStatus, &currentVisitAt)
+	obs := reservationUpdateObs{id: id, advanceOnly: in.AdvanceOnly}
+	err = tx.QueryRow(r.Context(),
+		`SELECT r.type, r.status, r.visit_at, r.created_at, r.playing_at, now(),
+		        m.table_id, m.checkpoint_id, m.checkpoint_at, m.progress
+		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
+		 WHERE r.id = $1 FOR UPDATE OF r`, id).
+		Scan(&reservType, &currentStatus, &currentVisitAt, &obs.createdAt, &obs.playingAt, &obs.now,
+			&obs.fromTableID, &obs.fromCheckpoint, &obs.checkpointAt, &obs.fromProgress)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
@@ -399,6 +421,7 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	if willBeCounted && (in.VisitAt != nil || !wasCounted) {
 		if err := checkReservationSlotCapacity(r.Context(), tx, reservType, finalVisitAt, id); err != nil {
 			if errors.Is(err, errReservationSlotFull) {
+				recordSlotFull(r.Context(), reservType, "update")
 				writeError(w, r, http.StatusConflict, "no room left in this slot")
 			} else {
 				writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
@@ -411,7 +434,27 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	// score/resultが揃っている前提でミッションを判定する(行ごとの結果を送る
 	// updateAttendeeの時点ではチーム合計がまだ揃わないため、ここでまとめて行う)。
 	if in.Status != nil && *in.Status == "done" && reservType == "shooting" {
-		if err := judgeMissions(r.Context(), tx, id); err != nil {
+		summary, err := judgeMissions(r.Context(), tx, id)
+		if err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+			return
+		}
+		// done→doneの再報告ではミッション判定はやり直すが、1ゲームとして数えるのは
+		// 初めてdoneになったときだけにする。
+		if currentStatus != "done" {
+			obs.shooting = &summary
+		}
+	}
+
+	obs.reservType = reservType
+	obs.visitAt = finalVisitAt
+	obs.fromStatus = currentStatus
+	obs.toStatus = finalStatus
+	// 開始時のチーム人数(受付が作ったクルー枠数と、そのうちユーザーが割り当て済みの数)。
+	if finalStatus == "playing" && currentStatus != "playing" && obs.playingAt == nil {
+		if err := tx.QueryRow(r.Context(),
+			`SELECT count(*), count(user_id) FROM reserv_member WHERE reserv_id = $1`, id).
+			Scan(&obs.teamSize, &obs.teamAssigned); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 			return
 		}
@@ -420,6 +463,8 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	// done_at: statusがdoneになった瞬間だけ記録し、done以外に変わったら消す
 	// (statusが変わらない更新ではdone_atもそのまま)。会場モニターが完了順で
 	// グループを選ぶための実際の完了時刻で、visit_at(予定時刻)とは別物。
+	// playing_at: 初めてplayingになった時刻。acceptedへ戻したら消し、それ以外
+	// (done/canceled等)では残す(開始→完了のプレイ時間を測るため)。
 	if _, err := tx.Exec(r.Context(),
 		`UPDATE reserv SET
 		   visit_at = COALESCE($1, visit_at),
@@ -429,6 +474,12 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		     WHEN $3::text IS NULL THEN done_at
 		     WHEN $3 = 'done' THEN COALESCE(done_at, now())
 		     ELSE NULL
+		   END,
+		   playing_at = CASE
+		     WHEN $3::text IS NULL THEN playing_at
+		     WHEN $3 = 'playing' THEN COALESCE(playing_at, now())
+		     WHEN $3 = 'accepted' THEN NULL
+		     ELSE playing_at
 		   END
 		 WHERE id = $4`,
 		in.VisitAt, in.Issuer, in.Status, id); err != nil {
@@ -454,7 +505,7 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		// upgrade path: 本当に欠落/巻き戻りが問題になるならSQL側でfound配列や
 		// フィールド単位でマージする)。
 		// 運営の手動更新($4=false)では両方とも送った値をそのまま書く。
-		if _, err := tx.Exec(r.Context(), `
+		if err := tx.QueryRow(r.Context(), `
 			INSERT INTO reserv_mistery_team (reserv_id, table_id, checkpoint_id, progress)
 			VALUES ($1, $2, $3, $5)
 			ON CONFLICT (reserv_id) DO UPDATE SET
@@ -472,16 +523,31 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 			      THEN EXCLUDED.progress
 			    ELSE reserv_mistery_team.progress
 			  END
-			`, id, in.TableID, in.CheckpointID, in.AdvanceOnly, in.Progress); err != nil {
+			RETURNING table_id, checkpoint_id, progress
+			`, id, in.TableID, in.CheckpointID, in.AdvanceOnly, in.Progress).
+			Scan(&obs.toTableID, &obs.toCheckpoint, &obs.toProgress); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 			return
 		}
+
+		// checkpoint_at: チェックポイントが変わったときだけ、その時刻を記録する
+		// (チェックポイントごとの滞在時間を測るため)。
+		if optInt(obs.toCheckpoint) != optInt(obs.fromCheckpoint) {
+			if _, err := tx.Exec(r.Context(),
+				`UPDATE reserv_mistery_team SET checkpoint_at = now() WHERE reserv_id = $1`, id); err != nil {
+				writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+				return
+			}
+		}
+	} else {
+		obs.toTableID, obs.toCheckpoint = obs.fromTableID, obs.fromCheckpoint
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 		return
 	}
+	recordReservationUpdate(r.Context(), obs)
 
 	res, err := s.scanReservationRow(r.Context(), id)
 	if err != nil {
@@ -498,15 +564,16 @@ func (s *server) deleteReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tag, err := s.db.Exec(r.Context(), `DELETE FROM reserv WHERE id = $1`, id)
-	if err != nil {
+	var reservType, status string
+	err := s.db.QueryRow(r.Context(), `DELETE FROM reserv WHERE id = $1 RETURNING type, status`, id).Scan(&reservType, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, r, http.StatusNotFound, "reservation not found")
+		return
+	} else if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to delete reservation")
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, r, http.StatusNotFound, "reservation not found")
-		return
-	}
+	recordReservationDeleted(r.Context(), id, reservType, status)
 
 	w.WriteHeader(http.StatusNoContent)
 }

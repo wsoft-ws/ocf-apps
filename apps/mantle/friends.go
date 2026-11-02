@@ -46,7 +46,7 @@ func (s *server) addFriend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = s.db.Exec(r.Context(),
+	tag, err := s.db.Exec(r.Context(),
 		`INSERT INTO user_friends (user_id, friend_id) VALUES ($1, $2)
 		 ON CONFLICT DO NOTHING`, id, targetID)
 	var pgErr *pgconn.PgError
@@ -57,6 +57,7 @@ func (s *server) addFriend(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, "failed to add friend")
 		return
 	}
+	recordFriendsAdded(r.Context(), "code", tag.RowsAffected())
 
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -64,8 +65,9 @@ func (s *server) addFriend(w http.ResponseWriter, r *http.Request) {
 // addTeamFriends は同じチーム(reserv)の既存メンバー全員と、今割り当てられた
 // ユーザーを双方向の知り合いにする。メンバーの割り当てと同一トランザクションで
 // 実行し、途中で失敗しても割り当てだけが残らないようにする。
-func addTeamFriends(ctx context.Context, tx pgx.Tx, reservID, userID int64) error {
-	_, err := tx.Exec(ctx,
+// 戻り値は新たに追加された知り合い関係(一方向を1件)の数。
+func addTeamFriends(ctx context.Context, tx pgx.Tx, reservID, userID int64) (int64, error) {
+	tag, err := tx.Exec(ctx,
 		`INSERT INTO user_friends (user_id, friend_id)
 		 SELECT $1, other.user_id FROM reserv_member other
 		 WHERE other.reserv_id = $2 AND other.user_id IS NOT NULL AND other.user_id != $1
@@ -73,7 +75,10 @@ func addTeamFriends(ctx context.Context, tx pgx.Tx, reservID, userID int64) erro
 		 SELECT other.user_id, $1 FROM reserv_member other
 		 WHERE other.reserv_id = $2 AND other.user_id IS NOT NULL AND other.user_id != $1
 		 ON CONFLICT DO NOTHING`, userID, reservID)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }
 
 type FriendCodeOwner struct {

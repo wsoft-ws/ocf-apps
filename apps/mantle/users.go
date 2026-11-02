@@ -117,6 +117,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, "failed to create user")
 		return
 	}
+	recordUserCreated(r.Context(), out)
 
 	writeJSON(w, http.StatusCreated, out)
 }
@@ -250,6 +251,16 @@ func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, "failed to update user")
 		return
 	}
+	var fields []string
+	for _, f := range []struct {
+		name string
+		set  bool
+	}{{"name", in.Name != nil}, {"icon", in.Icon != nil}, {"ranked", in.Ranked != nil}, {"warhead", in.Warhead != nil}, {"high_score", in.HighScore != nil}} {
+		if f.set {
+			fields = append(fields, f.name)
+		}
+	}
+	recordUserUpdated(r.Context(), id, fields)
 
 	var out User
 	if err := scanUser(s.db.QueryRow(r.Context(),

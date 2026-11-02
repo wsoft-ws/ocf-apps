@@ -108,6 +108,9 @@ paths:
                 checkpoint_id:
                   type: integer
                   format: int64
+                  minimum: 0
+                  maximum: 11
+                  description: 謎解きの進行(0=未着手〜11=クリア)。範囲外は400
                 progress:
                   $ref: "#/components/schemas/MisteryProgress"
                 advance_only:
@@ -625,6 +628,11 @@ components:
           format: date-time
           nullable: true
           description: statusがdoneになった時刻。done以外ならnull
+        playing_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: statusが初めてplayingになった時刻。まだ始まっていない(またはacceptedへ戻した)ならnull。done等になっても残る
         issuer:
           type: string
         status:
