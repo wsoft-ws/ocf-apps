@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.0.33](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.32...v0.0.33) - 2026-11-02
+
+- fix(mcc): monitorの受付終了表示を「本日終了」に短縮する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/251
+- fix(mcc): monitorの最終受付欄で受付終了後も実時刻を表示する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/253
+- feat(mcc): 予約一覧に現在時刻の線と前日/今日/次日ボタンを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/254
+
 ## [v0.0.32](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.31...v0.0.32) - 2026-11-02
 
 - Revert "fix(mcc): 会場モニターの枠をシューティング15分・謎解き1時間刻みにする" by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/249
