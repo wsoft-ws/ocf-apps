@@ -1,6 +1,12 @@
 import { Navigate, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
+import {
+  ensureUser,
+  ReservationNotFoundError,
+  ReservationTypeMismatchError,
+  joinMisteryReservation,
+} from "../../lib/current-user";
 import { isStarted, startWork, useMisteryProgress } from "../../lib/mistery-progress";
 import { useShootingBooking } from "../../lib/shooting-booking";
 import { formatClock, isWaiting, useMyTeam, useNow } from "../../lib/team";
@@ -14,9 +20,14 @@ function formatWait(until: Date, now: Date) {
   return mins >= 60 ? `${Math.floor(mins / 60)}時間${mins % 60}分` : `${mins}分`;
 }
 
-/** 新人IDカードのQRから最初に開く勤務予定。集合時間の10分前までは業務を開始できない */
+/**
+ * ミステリー側で最初に開く勤務予定。まだ紐付いていない端末では予約番号の入力を求める。
+ * 集合時間の10分前までは業務を開始できない。
+ */
 export function ShiftScreen() {
-  const teamState = useMyTeam("mistery");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [joined, setJoined] = useState(false);
+  const teamState = useMyTeam("mistery", refreshKey);
   const now = useNow();
   const navigate = useNavigate();
   const [checking, setChecking] = useState(false);
@@ -83,9 +94,16 @@ export function ShiftScreen() {
           </div>
         </div>
       )}
-      {teamState.status === "loading" && <span className="hint hint--center">読み込み中…</span>}
-      {(teamState.status === "none" || teamState.status === "failed") && (
-        <p className="callout">勤務予定が見つかりませんでした。受付で採用通知（求人票のQR）を読み込むと表示されます。</p>
+      {(teamState.status === "loading" || (joined && teamState.status !== "ready")) && (
+        <span className="hint hint--center">読み込み中…</span>
+      )}
+      {!joined && (teamState.status === "none" || teamState.status === "failed") && (
+        <JoinReservationForm
+          onJoined={() => {
+            setJoined(true);
+            setRefreshKey((k) => k + 1);
+          }}
+        />
       )}
       {team && waiting ? (
         <div className="shift-wait" role="timer" aria-live="off">
@@ -102,6 +120,64 @@ export function ShiftScreen() {
       )}
       </div>
     </MisteryScreen>
+  );
+}
+
+type JoinError = "not-found" | "wrong-type" | "failed" | null;
+
+/** 勤務予定がまだ紐付いていない端末で、受付で伝えられた予約番号を入力してもらう */
+function JoinReservationForm({ onJoined }: { onJoined: () => void }) {
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<JoinError>(null);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const id = Number(value.replace(/\D/g, ""));
+    if (!id) return;
+    setBusy(true);
+    setError(null);
+    void ensureUser()
+      .then((user) => joinMisteryReservation(id, user.id))
+      .then(onJoined, (err: unknown) => {
+        setError(
+          err instanceof ReservationNotFoundError
+            ? "not-found"
+            : err instanceof ReservationTypeMismatchError
+              ? "wrong-type"
+              : "failed",
+        );
+      })
+      .finally(() => setBusy(false));
+  }
+
+  return (
+    <form className="dock" onSubmit={submit}>
+      <p className="callout">受付で伝えられた予約番号を入力してください。</p>
+      <div className="dock__row">
+        <input
+          aria-label="予約番号"
+          className="dock__input"
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setError(null);
+          }}
+          placeholder="例：G-003"
+          inputMode="numeric"
+          autoComplete="off"
+          disabled={busy}
+        />
+        <button type="submit" className="mistery-button dock__send" disabled={busy}>
+          確認する
+        </button>
+      </div>
+      <span role="status" className="dock__feedback">
+        {error === "not-found" && "その予約番号は見つかりませんでした"}
+        {error === "wrong-type" && "それはミステリーの予約番号ではありません"}
+        {error === "failed" && "通信に失敗しました。もう一度お試しください"}
+      </span>
+    </form>
   );
 }
 

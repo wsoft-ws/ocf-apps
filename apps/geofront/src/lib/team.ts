@@ -18,8 +18,11 @@ export type Team = {
 
 export type TeamState = { status: "loading" } | { status: "none" } | { status: "failed" } | { status: "ready"; team: Team };
 
-/** 自分のチーム(予約)。採用通知・勤務予定・Pod設定の受付前表示で使う */
-export function useMyTeam(type: "mistery" | "shooting"): TeamState {
+/**
+ * 自分のチーム(予約)。採用通知・勤務予定・Pod設定の受付前表示で使う。
+ * refreshKeyを変えると取り直す(勤務予定で予約IDを入力して紐付けた直後など)。
+ */
+export function useMyTeam(type: "mistery" | "shooting", refreshKey = 0): TeamState {
   const [state, setState] = useState<TeamState>({ status: "loading" });
 
   useEffect(() => {
@@ -54,7 +57,7 @@ export function useMyTeam(type: "mistery" | "shooting"): TeamState {
     return () => {
       cancelled = true;
     };
-  }, [type]);
+  }, [type, refreshKey]);
 
   return state;
 }

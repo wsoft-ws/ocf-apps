@@ -159,6 +159,28 @@ export async function linkAttendee(attendeeId: number, userId: number): Promise<
   if (!res.ok) throw new Error("failed to link attendee");
 }
 
+export class ReservationNotFoundError extends Error {}
+export class ReservationTypeMismatchError extends Error {}
+
+/**
+ * ミステリーは求人票のQRのような経路を持たないので、勤務予定を初めて開いたときに
+ * 入力してもらった予約ID(受付で伝えられる番号)へ、現在のユーザーを新しいクルーとして
+ * 追加して紐付ける。
+ */
+export async function joinMisteryReservation(reservationId: number, userId: number): Promise<void> {
+  const resRes = await fetch(`/api/reservations/${reservationId}`);
+  if (resRes.status === 404) throw new ReservationNotFoundError();
+  if (!resRes.ok) throw new Error("failed to fetch reservation");
+  const reservation = (await resRes.json()) as Reservation;
+  if (reservation.type !== "mistery") throw new ReservationTypeMismatchError();
+
+  const attendeeRes = await fetch(`/api/reservations/${reservationId}/attendees`, { method: "POST" });
+  if (!attendeeRes.ok) throw new Error("failed to add attendee");
+  const member = (await attendeeRes.json()) as { id: number };
+
+  await linkAttendee(member.id, userId);
+}
+
 /** mantle上の最新のユーザー情報(ハイスコア等)を取得する。localStorageのキャッシュは更新しない */
 export async function fetchUser(id: number): Promise<CurrentUser> {
   const res = await fetch(`/api/users/${id}`);
