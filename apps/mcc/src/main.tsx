@@ -6,6 +6,7 @@ import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
 import { AppLayout } from "@/components/layout/app-layout";
+import { DashboardPage } from "@/pages/dashboard/index";
 import { MonitorPage } from "@/pages/monitor/index";
 import { ResultMonitorPage } from "@/pages/monitor/result";
 import { RankingPage } from "@/pages/ranking/index";
@@ -43,6 +44,7 @@ const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { path: "/", element: <ReservationsPage /> },
+      { path: "/dashboard", element: <DashboardPage /> },
       { path: "/reservations/new", element: <NewReservationPage /> },
       { path: "/reservations/:id", element: <ReservationDetailPage /> },
       { path: "/users", element: <UsersPage /> },
