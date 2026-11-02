@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.32](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.31...v0.0.32) - 2026-11-02
+
+- Revert "fix(mcc): 会場モニターの枠をシューティング15分・謎解き1時間刻みにする" by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/249
+
 ## [v0.0.31](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.30...v0.0.31) - 2026-11-02
 
 - mccのミステリー予約画面に伝票発行ボタンを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/247
