@@ -27,6 +27,9 @@ export function useMyTeam(type: "mistery" | "shooting", refreshKey = 0): TeamSta
 
   useEffect(() => {
     let cancelled = false;
+    // refreshKeyでの取り直し(予約番号を入力して紐付けた直後など)でも、取り直し中は
+    // 読み込み中の表示に戻す(紐付け前の「見つかりません」のまま固まって見えるのを防ぐ)。
+    setState({ status: "loading" });
     void ensureUser()
       .then((user) => fetchMyReservation(user.id, type))
       .then(

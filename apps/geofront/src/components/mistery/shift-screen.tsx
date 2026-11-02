@@ -26,7 +26,6 @@ function formatWait(until: Date, now: Date) {
  */
 export function ShiftScreen() {
   const [refreshKey, setRefreshKey] = useState(0);
-  const [joined, setJoined] = useState(false);
   const teamState = useMyTeam("mistery", refreshKey);
   const now = useNow();
   const navigate = useNavigate();
@@ -94,16 +93,9 @@ export function ShiftScreen() {
           </div>
         </div>
       )}
-      {(teamState.status === "loading" || (joined && teamState.status !== "ready")) && (
-        <span className="hint hint--center">読み込み中…</span>
-      )}
-      {!joined && (teamState.status === "none" || teamState.status === "failed") && (
-        <JoinReservationForm
-          onJoined={() => {
-            setJoined(true);
-            setRefreshKey((k) => k + 1);
-          }}
-        />
+      {teamState.status === "loading" && <span className="hint hint--center">読み込み中…</span>}
+      {(teamState.status === "none" || teamState.status === "failed") && (
+        <JoinReservationForm onJoined={() => setRefreshKey((k) => k + 1)} />
       )}
       {team && waiting ? (
         <div className="shift-wait" role="timer" aria-live="off">
