@@ -95,6 +95,15 @@ CREATE TABLE IF NOT EXISTS reserv_shooting_member (
 CREATE UNIQUE INDEX IF NOT EXISTS reserv_shooting_member_reserv_id_pod_id_key
     ON reserv_shooting_member (reserv_id, pod_id);
 
+-- attraction_settings: アトラクション(type)単位の運営設定。行が無いtypeはデフォルト
+-- (continuous_operation=false)として扱う。
+-- continuous_operation: 時間枠を使わず随時受け付ける運行形態かどうか。trueの間、
+-- 会場モニターは「次の空き」の代わりに「随時運行」を表示する。
+CREATE TABLE IF NOT EXISTS attraction_settings (
+    type TEXT PRIMARY KEY CHECK (type IN ('mistery', 'shooting')),
+    continuous_operation BOOLEAN NOT NULL DEFAULT false
+);
+
 -- collected_debris: ユーザーが回収したコレクションのデブリ(最初に回収した日時)。
 -- ゲームの結果のresultにデブリの種類名があれば追加する。種類名の一覧はアプリ層(collection.go)で持つ。
 CREATE TABLE IF NOT EXISTS collected_debris (
