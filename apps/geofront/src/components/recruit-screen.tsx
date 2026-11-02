@@ -7,7 +7,7 @@ import { DeptChip, Screen, ScreenBar } from "./screen";
 
 const routeApi = getRouteApi("/_stage/recruit");
 
-/** 求人票のQRの着地点。現在のユーザーをクルーに紐付けて採用通知へ進み、失敗したらエラーを出す */
+/** 求人票のQRの着地点。現在のユーザーをクルーに紐付けてPod設定へ進み、失敗したらエラーを出す */
 export function RecruitScreen() {
   const { id } = routeApi.useSearch();
   const navigate = useNavigate();
@@ -22,7 +22,7 @@ export function RecruitScreen() {
       try {
         const user = await ensureUser();
         await linkAttendee(id, user.id);
-        void navigate({ to: "/blast/ticket" });
+        void navigate({ to: "/blast", replace: true });
       } catch {
         setFailed(true);
       }
