@@ -1,5 +1,7 @@
 # Changelog
 
+## [v0.0.30](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.29...v0.0.30) - 2026-11-02
+
 ## [v0.0.29](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.28...v0.0.29) - 2026-11-02
 
 - fix(mcc): 会場モニターの枠をシューティング15分・謎解き1時間刻みにする by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/244
