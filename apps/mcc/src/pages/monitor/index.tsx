@@ -253,7 +253,7 @@ function AttractionPanel({
           <div className="flex flex-col gap-[4px] rounded-[20px] border-3 border-(--ink) bg-(--accent) px-[24px] py-[16px] text-(--accent-ink) shadow-[0_5px_0_var(--ink)]">
             <span className="text-[28px] font-bold">次の空き</span>
             {closed ? (
-              <span className="flex h-[96px] items-center text-[40px] font-bold">本日の受付は終了しました</span>
+              <span className="flex h-[96px] items-center text-[40px] font-bold">本日終了</span>
             ) : continuousOperation ? (
               <span className="flex h-[96px] items-center font-[Outfit,'Zen_Maru_Gothic',sans-serif] text-[64px] leading-none font-light">
                 随時運行
@@ -270,7 +270,7 @@ function AttractionPanel({
                 {!slots
                   ? "確認中"
                   : slots.length === 0
-                    ? "本日の受付は終了しました"
+                    ? "本日終了"
                     : "本日は満席です"}
               </span>
             )}
