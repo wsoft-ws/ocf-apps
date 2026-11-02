@@ -670,10 +670,6 @@ components:
         approved:
           type: boolean
           description: 最終問題(在庫貸出申請書)が承認されたか
-        booked:
-          type: boolean
-          nullable: true
-          description: 申請が承認されたときにシューティングの予約があったか(エンディングの分岐)。承認前はnull
         cleared_at:
           type: integer
           format: int64

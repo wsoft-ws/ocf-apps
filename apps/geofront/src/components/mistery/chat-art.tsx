@@ -78,15 +78,3 @@ export function FormIcon() {
     </svg>
   );
 }
-
-/** 発進許可証のアイコン(Pod) */
-export function PodBadge() {
-  return (
-    <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
-      <ellipse cx="20" cy="25" rx="12" ry="8" fill="#EEF0F5" stroke="#1B2238" strokeWidth="2" />
-      <ellipse cx="20" cy="25" rx="18" ry="3.2" fill="#8C9BC0" stroke="#1B2238" strokeWidth="1.5" />
-      <line x1="20" y1="17" x2="20" y2="12.5" stroke="#1B2238" strokeWidth="1.4" />
-      <circle cx="20" cy="11.5" r="2.6" fill="#F2B79A" stroke="#1B2238" strokeWidth="1.2" />
-    </svg>
-  );
-}

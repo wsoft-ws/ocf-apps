@@ -8,7 +8,6 @@ import {
   joinMisteryReservation,
 } from "../../lib/current-user";
 import { isStarted, startWork, useMisteryProgress } from "../../lib/mistery-progress";
-import { useShootingBooking } from "../../lib/shooting-booking";
 import { formatClock, isWaiting, useMyTeam, useNow } from "../../lib/team";
 import { ArrivalNotice } from "./chat-entries";
 import { ItemIcon } from "./item-icons";
@@ -31,7 +30,6 @@ export function ShiftScreen() {
   const navigate = useNavigate();
   const [checking, setChecking] = useState(false);
   const progress = useMisteryProgress();
-  const booking = useShootingBooking();
   const team = teamState.status === "ready" ? teamState.team : null;
   const waiting = team !== null && isWaiting(team, now);
 
@@ -82,14 +80,6 @@ export function ShiftScreen() {
             <span className="staff-card__value">{team.people}名</span>
             <span className="staff-card__key">勤務地</span>
             <span className="staff-card__place">SITE-24 "SAGITTARIUS" 3F</span>
-            <span className="staff-card__key">シューティング</span>
-            <span className="staff-card__value staff-card__value--shooting">
-              {booking.status === "booked"
-                ? `${formatClock(booking.at)} 予約あり`
-                : booking.status === "loading"
-                  ? "確認中…"
-                  : "予約なし"}
-            </span>
           </div>
         </div>
       )}
