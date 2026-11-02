@@ -218,6 +218,7 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
                 fallbackAssignments[fallbackMac] = fallback;
             remote.CenterOnly = assignment?.CenterOnly ?? false;
             remote.Estimator.CenterOnly = remote.CenterOnly;
+            remote.Estimator.RumbleSuppressThreshold = assignment?.RumbleSuppressThreshold ?? 0.01;
             if (podId == remote.PodId && remote.Assigned) continue;
 
             remote.PodId = podId;
@@ -337,14 +338,15 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         // レポートが来ていなくても(値に変化がないと送られてこない)、IRを見失ってからの時間は進める
         var elapsed = remote.LastPoll == 0 ? 0 : Stopwatch.GetElapsedTime(remote.LastPoll, now).TotalSeconds;
         remote.LastPoll = now;
+        var rumbleActive = DateTime.UtcNow < remote.RumbleUntil;
         if (responsive && reports.Count == 0 && remote.LastReport is { } last)
-            remote.Aim = remote.Estimator.Update(new AimSample(elapsed, last.Ir, last.Gyro, last.Accel, IsFresh: false));
+            remote.Aim = remote.Estimator.Update(new AimSample(elapsed, last.Ir, last.Gyro, last.Accel, IsFresh: false, RumbleActive: rumbleActive));
         if (!responsive) remote.LastTrigger = false;
         // Podに割り当てていないリモコンも照準の推定は続け(ジャイロの学習を保つ)、イベントだけ出さない
         var podId = remote.PodId;
         foreach (var report in reports)
         {
-            remote.Aim = remote.Estimator.Update(new AimSample(elapsed / reports.Count, report.Ir, report.Gyro, report.Accel));
+            remote.Aim = remote.Estimator.Update(new AimSample(elapsed / reports.Count, report.Ir, report.Gyro, report.Accel, RumbleActive: rumbleActive));
             if (podId is { } firedPod && report.Trigger && !remote.LastTrigger) Fired?.Invoke(firedPod, ToPointer(remote.Aim));
             remote.LastTrigger = report.Trigger;
             remote.LastReport = report;

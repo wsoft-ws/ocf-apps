@@ -24,7 +24,8 @@ public readonly record struct GyroSample(int YawRaw, int PitchRaw, bool YawSlow,
 /// <param name="Gyro">モーションプラスの値。モーションプラスがなければnull</param>
 /// <param name="Accel">加速度(g)。WiimoteApiの座標系(上下+Z/-Z、左右+X/-X、前後-Y/+Y)</param>
 /// <param name="IsFresh">実際に届いた測定値か。新しいレポートがないポーリングではfalse</param>
-public readonly record struct AimSample(double Dt, Vector2? Ir, GyroSample? Gyro, Vector3 Accel, bool IsFresh = true);
+/// <param name="RumbleActive">振動中か。shotのフィードバックで振動させている間、その揺れによる照準のわずかな動きを無視する</param>
+public readonly record struct AimSample(double Dt, Vector2? Ir, GyroSample? Gyro, Vector3 Accel, bool IsFresh = true, bool RumbleActive = false);
 
 /// <summary>
 /// プレイヤーを囲む3画面。中央の画面を正面に、左右の側面の画面が90度ずつ離れて置かれている。
@@ -117,6 +118,16 @@ public sealed class AimEstimator
     /// <summary>trueなら、IRの出入りによる画面の切り替えを行わず、常に中央の画面を狙っているものとして扱う</summary>
     public bool CenterOnly { get; set; }
 
+    /// <summary>
+    /// 振動中に無視する、1レポートあたりの移動量(画面の0~1、片方の軸ごと)。0で無効。
+    /// Pod割り当て画面で設定する
+    /// </summary>
+    public double RumbleSuppressThreshold { get; set; }
+
+    // 振動による揺れはモーターの動きそのものなので、閾値未満の移動はまとめて無視する(閾値以上ならそのまま通す)
+    double Suppress(double delta, bool rumbleActive) =>
+        rumbleActive && Math.Abs(delta) < RumbleSuppressThreshold ? 0 : delta;
+
     /// <summary>今向いている方向をcenter画面の中央とみなす(リセンター)。Aボタンなどで呼ぶ</summary>
     public void ResetToCenter()
     {
@@ -164,8 +175,8 @@ public sealed class AimEstimator
 
         if (tracking)
         {
-            x += mx * gainX;
-            y += my * gainY;
+            x += Suppress(mx * gainX, s.RumbleActive);
+            y += Suppress(my * gainY, s.RumbleActive);
         }
 
         // 向きはデバッグ表示用に追う。画面の切り替え判定には使わない。
@@ -195,8 +206,8 @@ public sealed class AimEstimator
             // ジャイロがないときはIRをそのまま使う(加速度だけでは左右が分からず、滑らかにする役に立たない)
             var k = useGyro ? 1 - Math.Exp(-dt / CorrectionTau) : 1;
             if (!tracking || Math.Abs(ir.X - x) > SnapDistance || Math.Abs(ir.Y - y) > SnapDistance) k = 1;
-            x += k * (ir.X - x);
-            y += k * (ir.Y - y);
+            x += Suppress(k * (ir.X - x), s.RumbleActive);
+            y += Suppress(k * (ir.Y - y), s.RumbleActive);
             tracking = true;
 
             // IRが見えているのは今の画面のセンサーバーなので、画面内の照準から向きを決め直してドリフトを打ち消す
