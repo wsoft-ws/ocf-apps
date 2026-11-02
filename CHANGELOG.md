@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.0.26](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.25...v0.0.26) - 2026-11-02
+
+- shuttle: shot時の振動による照準のわずかな動きを抑制 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/237
+- feat(mcc,mantle): シューティング/謎解きの随時運行を会場モニターに反映する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/239
+
 ## [v0.0.25](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.24...v0.0.25) - 2026-11-02
 
 - feat(shuttle): セッションのPodを一括振動させるボタンを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/235
