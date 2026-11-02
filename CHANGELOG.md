@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.31](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.30...v0.0.31) - 2026-11-02
+
+- mccのミステリー予約画面に伝票発行ボタンを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/247
+
 ## [v0.0.30](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.29...v0.0.30) - 2026-11-02
 
 ## [v0.0.29](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.28...v0.0.29) - 2026-11-02
