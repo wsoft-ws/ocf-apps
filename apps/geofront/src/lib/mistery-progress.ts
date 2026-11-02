@@ -59,6 +59,10 @@ export type Progress = {
   approved: boolean;
   clearedAt: number | null;
   floor: Floor;
+  /** いまの段階になった時刻(問題ごとの所要時間の計測用)。nullなら作業開始(startedAt)から */
+  stageStartedAt: number | null;
+  /** 問題ごとのまちがえた回数(計測用、この端末で入れた分)。キーはquestionIdOf */
+  wrongCounts: Record<string, number>;
 };
 
 type Found = NightRoom | "S508";
@@ -80,6 +84,8 @@ export type ChatEntry =
 const STORAGE_KEY = "ocf.mistery-progress.v2";
 /** 進捗の報告先(自分のチームの予約ID)。端末をまたいでも報告できるよう保存する */
 const RESERV_KEY = "ocf.mistery-reserv-id";
+/** チームのテーブル番号(mccで運営が割り当てる予約のtable_id)。計測の属性に使う */
+const TABLE_KEY = "ocf.mistery-table-id";
 
 const DEFAULTS: Progress = {
   startedAt: null,
@@ -97,6 +103,8 @@ const DEFAULTS: Progress = {
   approved: false,
   clearedAt: null,
   floor: "3F",
+  stageStartedAt: null,
+  wrongCounts: {},
 };
 
 /** 今は通らない段階6(シューティング前)にいる保存データは、翌朝(段階7)へ進める */
@@ -130,7 +138,11 @@ function read(): Progress {
 
 function update(patch: Partial<Progress> | ((p: Progress) => Partial<Progress>)) {
   const p = read();
-  current = { ...p, ...(typeof patch === "function" ? patch(p) : patch) };
+  const next: Progress = { ...p, ...(typeof patch === "function" ? patch(p) : patch) };
+  // 段階が変わったら(自分の正解でも、他端末の同期でも、スタッフのジャンプでも)
+  // そこから次の問題の所要時間を測る
+  if (next.stage !== p.stage && next.stageStartedAt === p.stageStartedAt) next.stageStartedAt = Date.now();
+  current = next;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
   } catch {
@@ -178,10 +190,45 @@ function resolveReservId(): number | null {
   return reservId;
 }
 
+let tableId: number | null = null;
+
+/** チームのテーブル番号。モジュール変数に無ければlocalStorageから復元する */
+function resolveTableId(): number | null {
+  if (tableId !== null) return tableId;
+  try {
+    const saved = localStorage.getItem(TABLE_KEY);
+    if (saved) tableId = Number(saved);
+  } catch {
+    // 読めなければ計測の属性に付けないだけ
+  }
+  return tableId;
+}
+
+/** 予約から分かったテーブル番号を覚える(運営があとから割り当て・変更することがある) */
+function rememberTable(id: number | null | undefined) {
+  if (id === undefined || id === null || id === tableId) return;
+  tableId = id;
+  try {
+    localStorage.setItem(TABLE_KEY, String(id));
+  } catch {
+    // 保存できなくても、このタブの中では使える
+  }
+}
+
 /** 自分のチームの予約IDを覚える。覚えたら今の進捗をすぐ一度報告する */
-export function attachReservation(id: number) {
+export function attachReservation(id: number, table?: number | null) {
+  rememberTable(table);
   if (reservId === id) return;
   reservId = id;
+  // 別のチームに入り直したら、前のチームのテーブル番号は使わない
+  if (table === undefined || table === null) {
+    tableId = null;
+    try {
+      localStorage.removeItem(TABLE_KEY);
+    } catch {
+      // 消せなくても、次の同期で正しい番号に置き換わる
+    }
+  }
   try {
     localStorage.setItem(RESERV_KEY, String(id));
   } catch {
@@ -287,6 +334,7 @@ export function useMisterySync() {
       try {
         const reservation = await fetchReservation(id);
         if (cancelled) return;
+        rememberTable(reservation.table_id);
         const patch = mergeSharedProgress(read(), reservation.progress);
         if (patch) update(patch);
       } catch {
@@ -393,17 +441,22 @@ export type AnswerResult = "correct" | "wrong" | "duplicate" | "empty" | "s508";
 // サーバー(mantle)には段階とstatusしか届かないため、回答の正誤・ヒント・申請書の
 // まちがい・記録を開いた等、端末内でしか分からない出来事をここで送る。
 
-/** どのチームの・どの段階での出来事かを表す共通の属性 */
+/** どのチームの(予約番号・テーブル番号)・どの段階での出来事かを表す共通の属性 */
 function progressAttrs(p: Progress) {
   return {
     "ocf.reservation.id": resolveReservId() ?? -1,
+    // mantle側のメトリクス(ocf.mistery.table_assigned)と同じ属性名。未割り当ては-1
+    "ocf.mistery.table_id": resolveTableId() ?? -1,
     "ocf.mistery.stage": p.stage,
     "ocf.mistery.checkpoint": checkpointOf(p),
   };
 }
 
+/** スタッフモードの操作中か。その間の回答・正解は、所要時間の集計から外せるよう印を付ける */
+let byStaff = false;
+
 function track(name: string, p: Progress, attrs: Record<string, string | number | boolean | string[]> = {}) {
-  trackEvent(name, { ...progressAttrs(p), ...attrs });
+  trackEvent(name, { ...progressAttrs(p), "ocf.mistery.by_staff": byStaff, ...attrs });
 }
 
 /** 謎解きをクリアした瞬間に、所要時間とヒントの回数を送る */
@@ -416,16 +469,60 @@ function trackClearIfNew(before: Progress) {
   });
 }
 
+/**
+ * Grafanaで「何問目か」を見るための問題ID。画面の番号(①〜⑤)に合わせる。
+ * ②は曜日ごとに3つの回答枠があるので曜日を付ける。
+ */
+function questionIdOf(p: Progress): string {
+  if (p.stage === 1) return `q2-${p.day}`;
+  return ({ 0: "q1", 2: "q3", 3: "q4", 4: "q5", 5: "final", 7: "hi" } as Record<number, string>)[p.stage] ?? `stage${p.stage}`;
+}
+
+/** いまの問題が出てからの秒数(段階が変わった時刻、無ければ作業開始から) */
+function questionSeconds(p: Progress): number {
+  const from = p.stageStartedAt ?? p.startedAt;
+  return from !== null ? Math.max(0, (Date.now() - from) / 1000) : -1;
+}
+
+/** まちがえた回数を1つ増やして、増やしたあとの回数を返す */
+function countWrong(question: string): number {
+  const count = (read().wrongCounts[question] ?? 0) + 1;
+  update((p) => ({ wrongCounts: { ...p.wrongCounts, [question]: count } }));
+  return count;
+}
+
+/** 問題ごとの、まちがえた回数・所要時間・何回目の回答かの属性 */
+function questionAttrs(p: Progress, question: string, wrongCount: number, wrong: boolean) {
+  return {
+    "ocf.mistery.question": question,
+    // この回答が何回目か(この端末で、この問題に。正解・不正解のみ数える)
+    "ocf.mistery.attempt": wrongCount + (wrong ? 0 : 1),
+    "ocf.mistery.question.wrong_count": wrongCount,
+    "ocf.mistery.question.seconds": questionSeconds(p),
+  };
+}
+
 /** 回答ドックの答えを確かめて、正解なら物語を進める */
 export function submitAnswer(raw: string): AnswerResult {
   const before = read();
+  const question = questionIdOf(before);
   const result = checkAnswer(raw);
+  const wrongCount = result === "wrong" ? countWrong(question) : (before.wrongCounts[question] ?? 0);
   track("mistery.answer", before, {
     "ocf.mistery.answer.result": result,
+    // 入れた答え(正規化したもの)。よくある誤答を見るため。長すぎるものは切る
+    "ocf.mistery.answer.text": normalizeAnswer(raw).slice(0, 32),
+    ...questionAttrs(before, question, wrongCount, result === "wrong"),
     ...(before.stage === 1 ? { "ocf.mistery.day": before.day } : {}),
     // その段階で開いたヒントの数(ヒントのキーは「段階-番号-1/2」)
     "ocf.mistery.hints.used.stage": Object.keys(before.hintsUsed).filter((k) => k.startsWith(`${before.stage}-`)).length,
   });
+  if (result === "correct") {
+    track("mistery.question_solved", before, {
+      ...questionAttrs(before, question, wrongCount, false),
+      ...(before.stage === 1 ? { "ocf.mistery.day": before.day } : {}),
+    });
+  }
   if (result === "correct") {
     const after = read();
     if (after.stage !== before.stage) {
@@ -537,11 +634,16 @@ export function submitLoan() {
   });
   if (!before.approved) {
     const errors = read().loanErrors ?? [];
+    const question = questionIdOf(before);
+    const wrongCount = errors.length ? countWrong(question) : (before.wrongCounts[question] ?? 0);
+    const attrs = questionAttrs(before, question, wrongCount, errors.length > 0);
     track("mistery.loan_submitted", before, {
       "ocf.mistery.loan.approved": errors.length === 0,
       "ocf.mistery.loan.errors": errors,
       "ocf.mistery.loan.error_count": errors.length,
+      ...attrs,
     });
+    if (!errors.length) track("mistery.question_solved", before, attrs);
   }
 }
 
@@ -563,6 +665,15 @@ export function finishLoan() {
 
 /** スタッフモードの「正解を入力」 */
 export function enterCorrectAnswer() {
+  byStaff = true;
+  try {
+    enterCorrectAnswerAsStaff();
+  } finally {
+    byStaff = false;
+  }
+}
+
+function enterCorrectAnswerAsStaff() {
   const p = read();
   track("mistery.staff.correct_answer", p);
   if (!isStarted(p)) return startWork();

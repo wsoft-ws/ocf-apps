@@ -40,7 +40,7 @@ export function useMyTeam(type: "mistery" | "shooting", refreshKey = 0): TeamSta
             return;
           }
           // 謎解き側は、自分のチームの予約がわかった時点で進捗の報告先を覚える
-          if (type === "mistery") attachReservation(reservation.id);
+          if (type === "mistery") attachReservation(reservation.id, reservation.table_id);
           const meetAt = new Date(reservation.visit_at);
           setState({
             status: "ready",
