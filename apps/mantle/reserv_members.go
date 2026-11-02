@@ -28,6 +28,13 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// user_idは、ミステリーの勤務予定で予約番号を入力して自分を紐付けるときだけ送られる。
+	// 空ボディ(受付がmisteryの人数分を先に作る一括追加)ではデコードに失敗するので無視する。
+	var in struct {
+		UserID *int64 `json:"user_id"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&in)
+
 	tx, err := s.db.Begin(r.Context())
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
@@ -37,7 +44,8 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 
 	// FOR UPDATEでreserv行をロックし、同じ予約への同時addAttendeeを直列化する
 	// (ロックしないとCOUNTチェックがTOCTOUになり、shootingの3名制限を超えて
-	// 追加できてしまう)。
+	// 追加できてしまう。user_id指定時の「空き行への割り当てか新規作成か」の
+	// 判定も、このロックのおかげで複数端末が同時に入力しても競合しない)。
 	var reservType string
 	err = tx.QueryRow(r.Context(), `SELECT type FROM reserv WHERE id = $1 FOR UPDATE`, reservID).Scan(&reservType)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -48,31 +56,67 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// shootingのみチーム最大3名。misteryは上限なし。
-	if reservType == "shooting" {
-		var count int
-		if err := tx.QueryRow(r.Context(), `SELECT count(*) FROM reserv_member WHERE reserv_id = $1`, reservID).Scan(&count); err != nil {
+	var m Member
+	claimed := false
+	if in.UserID != nil {
+		// 受付が人数分の未割当クルー行を先に作っている(ミステリーの予約番号入力での
+		// 自己登録)ので、新規に増やす前に空き行へ割り当てる。
+		err = tx.QueryRow(r.Context(),
+			`UPDATE reserv_member SET user_id = $1
+			 WHERE id = (SELECT id FROM reserv_member WHERE reserv_id = $2 AND user_id IS NULL ORDER BY id LIMIT 1)
+			 RETURNING id, reserv_id, user_id`,
+			*in.UserID, reservID).Scan(&m.ID, &m.ReservID, &m.UserID)
+		if err == nil {
+			claimed = true
+		} else if isUniqueViolation(err, "reserv_member_reserv_id_user_id_key") {
+			writeError(w, r, http.StatusConflict, "user is already assigned to this team")
+			return
+		} else if !errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
 			return
 		}
-		if count >= 3 {
-			writeError(w, r, http.StatusUnprocessableEntity, "attendee limit reached")
+	}
+
+	if !claimed {
+		// shootingのみチーム最大3名。misteryは上限なし。空き行への割り当てでは
+		// 人数が増えないのでこのチェックは対象外。
+		if reservType == "shooting" {
+			var count int
+			if err := tx.QueryRow(r.Context(), `SELECT count(*) FROM reserv_member WHERE reserv_id = $1`, reservID).Scan(&count); err != nil {
+				writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+				return
+			}
+			if count >= 3 {
+				writeError(w, r, http.StatusUnprocessableEntity, "attendee limit reached")
+				return
+			}
+		}
+
+		err = tx.QueryRow(r.Context(),
+			`INSERT INTO reserv_member (reserv_id, user_id) VALUES ($1, $2) RETURNING id, reserv_id, user_id`,
+			reservID, in.UserID).Scan(&m.ID, &m.ReservID, &m.UserID)
+		if isUniqueViolation(err, "reserv_member_reserv_id_user_id_key") {
+			writeError(w, r, http.StatusConflict, "user is already assigned to this team")
 			return
+		} else if err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+			return
+		}
+
+		if reservType == "shooting" {
+			if _, err := tx.Exec(r.Context(),
+				`INSERT INTO reserv_shooting_member (reserv_member_id, reserv_id) VALUES ($1, $2)`,
+				m.ID, reservID); err != nil {
+				writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
+				return
+			}
 		}
 	}
 
-	var m Member
-	if err := tx.QueryRow(r.Context(),
-		`INSERT INTO reserv_member (reserv_id) VALUES ($1) RETURNING id, reserv_id, user_id`,
-		reservID).Scan(&m.ID, &m.ReservID, &m.UserID); err != nil {
-		writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
-		return
-	}
-
-	if reservType == "shooting" {
-		if _, err := tx.Exec(r.Context(),
-			`INSERT INTO reserv_shooting_member (reserv_member_id, reserv_id) VALUES ($1, $2)`,
-			m.ID, reservID); err != nil {
+	// user_id指定(予約番号入力での自己登録)では、updateAttendeeと同じく
+	// 既に入っているチームメイトと相互に知り合いにする。
+	if in.UserID != nil {
+		if err := addTeamFriends(r.Context(), tx, reservID, *in.UserID); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
 			return
 		}

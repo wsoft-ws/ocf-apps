@@ -159,6 +159,32 @@ export async function linkAttendee(attendeeId: number, userId: number): Promise<
   if (!res.ok) throw new Error("failed to link attendee");
 }
 
+export class ReservationNotFoundError extends Error {}
+export class ReservationTypeMismatchError extends Error {}
+
+/**
+ * ミステリーは求人票のQRのような経路を持たないので、勤務予定を初めて開いたときに
+ * 入力してもらった予約ID(受付で伝えられる番号)へ、現在のユーザーを紐付ける。
+ * 受付が人数分の未割当クルー行を先に作っているので、addAttendeeへuser_idを渡すと
+ * (新規に増やすのではなく)その空き行へ割り当ててもらえる。
+ * すでに紐付け済みの再送信はconflict(409)になるが、結果としては紐付いているので
+ * 成功として扱う。
+ */
+export async function joinMisteryReservation(reservationId: number, userId: number): Promise<void> {
+  const resRes = await fetch(`/api/reservations/${reservationId}`);
+  if (resRes.status === 404) throw new ReservationNotFoundError();
+  if (!resRes.ok) throw new Error("failed to fetch reservation");
+  const reservation = (await resRes.json()) as Reservation;
+  if (reservation.type !== "mistery") throw new ReservationTypeMismatchError();
+
+  const attendeeRes = await fetch(`/api/reservations/${reservationId}/attendees`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: userId }),
+  });
+  if (!attendeeRes.ok && attendeeRes.status !== 409) throw new Error("failed to join reservation");
+}
+
 /** mantle上の最新のユーザー情報(ハイスコア等)を取得する。localStorageのキャッシュは更新しない */
 export async function fetchUser(id: number): Promise<CurrentUser> {
   const res = await fetch(`/api/users/${id}`);
