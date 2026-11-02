@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.0.25](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.24...v0.0.25) - 2026-11-02
+
+- feat(shuttle): セッションのPodを一括振動させるボタンを追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/235
+- Update dependency baseline-browser-mapping to v2.11.33 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/234
+
 ## [v0.0.24](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.23...v0.0.24) - 2026-11-01
 
 - fix(mcc): 最終受付時刻を日付・空き状況で切り替える by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/232
