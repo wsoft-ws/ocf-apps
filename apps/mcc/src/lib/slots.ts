@@ -1,5 +1,12 @@
 import { RESERVATION_CAPACITY, RESERVATION_SLOT_MINUTES, type Reservation } from "@/api/types";
 
+/**
+ * モニターに並べる枠の刻み(分)。予約1件が占有する長さ(RESERVATION_SLOT_MINUTES、
+ * ミステリーは60分)とは別物で、こちらは「何時から入れるか」を見せる間隔にすぎない。
+ */
+export const SLOT_MINUTES = 15;
+const SLOT_MS = SLOT_MINUTES * 60000;
+
 export type SlotStatus = "open" | "few" | "full";
 
 export type Slot = { at: Date; remaining: number; status: SlotStatus };
@@ -34,9 +41,8 @@ function slotStatus(remaining: number, capacity: number): SlotStatus {
 }
 
 /**
- * nowより後の枠を最終受付(lastAccept, "HH:MM")まで並べる。枠の刻みは予約1件が
- * 占有する長さ(RESERVATION_SLOT_MINUTES)と同じで、シューティングは15分、
- * 謎解きは1時間(毎時0分)。最終受付を過ぎていれば空配列。
+ * nowより後の、15分刻みの枠を最終受付(lastAccept, "HH:MM")まで並べる。
+ * 最終受付を過ぎていれば空配列。
  */
 export function upcomingSlots(
   reservations: Reservation[],
@@ -48,13 +54,12 @@ export function upcomingSlots(
   const last = new Date(now);
   last.setHours(hour, minute, 0, 0);
 
-  const stepMinutes = RESERVATION_SLOT_MINUTES[type];
-  const minutesOfDay = now.getHours() * 60 + now.getMinutes();
   const first = new Date(now);
-  first.setHours(0, Math.ceil((minutesOfDay + 1) / stepMinutes) * stepMinutes, 0, 0);
+  first.setSeconds(0, 0);
+  first.setMinutes(Math.ceil((first.getMinutes() + 1) / SLOT_MINUTES) * SLOT_MINUTES);
 
   const slots: Slot[] = [];
-  for (let t = first.getTime(); t <= last.getTime(); t += stepMinutes * 60000) {
+  for (let t = first.getTime(); t <= last.getTime(); t += SLOT_MS) {
     const at = new Date(t);
     const remaining = remainingAt(reservations, type, at);
     slots.push({ at, remaining, status: slotStatus(remaining, RESERVATION_CAPACITY[type]) });
