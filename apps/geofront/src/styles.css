@@ -3466,18 +3466,6 @@ input {
   background: var(--pale);
 }
 
-.staff__toggle {
-  min-height: 44px;
-  padding: 4px 12px;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  background: #ffffff;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 .staff__actions {
   display: flex;
   gap: 8px;
@@ -4119,7 +4107,7 @@ input {
   }
 }
 
-/* チャットの中のボタン(申請書・発進許可証) */
+/* チャットの中のボタン(申請書) */
 .chat-card {
   align-self: stretch;
   display: flex;
@@ -4136,13 +4124,6 @@ input {
   cursor: pointer;
 }
 
-.chat-card--permit {
-  border-color: var(--orbit-ink);
-  background: var(--orbit-accent);
-  box-shadow: 0 4px 0 var(--orbit-ink);
-  color: var(--orbit-ink);
-}
-
 .chat-card__icon {
   flex-shrink: 0;
   display: flex;
@@ -4154,11 +4135,6 @@ input {
   border-radius: 12px;
   background: #ffffff;
   color: var(--ink);
-}
-
-.chat-card--permit .chat-card__icon {
-  border-color: var(--orbit-ink);
-  background: var(--orbit-light);
 }
 
 .chat-card__main {
@@ -4255,151 +4231,6 @@ input {
   font-weight: 700;
   line-height: 1.7;
   color: var(--pale);
-}
-
-/* 発進許可証(軌道・人事部の色) */
-.permit {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  display: flex;
-  flex-direction: column;
-  background: #1e2640;
-  color: var(--orbit-light);
-  animation: fade 0.2s ease-out;
-}
-
-.permit__bar {
-  display: flex;
-  justify-content: flex-end;
-  padding: 14px 14px 0;
-}
-
-.permit__close {
-  height: 44px;
-  padding: 0 16px;
-  border: 2px solid var(--orbit-light);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--orbit-light);
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.permit__center {
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0 18px 28px;
-}
-
-.permit__card {
-  overflow: hidden;
-  border: 3px solid var(--orbit-ink);
-  border-radius: 22px;
-  background: var(--orbit-paper);
-  box-shadow: 0 6px 0 #0e1325;
-  color: var(--orbit-ink);
-  animation: pop 0.4s ease-out both;
-}
-
-.permit__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 18px;
-  border-bottom: 3px solid var(--orbit-ink);
-  background: var(--orbit-accent);
-}
-
-.permit__kicker {
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-}
-
-.permit__route {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.permit__body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px 18px 22px;
-}
-
-.permit__title {
-  font-family: var(--font-display), var(--font-body);
-  font-size: 34px;
-  font-weight: 300;
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-.permit__grid {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px 16px;
-  align-items: baseline;
-}
-
-.permit__key {
-  font-size: 13px;
-  color: var(--orbit-muted);
-}
-
-.permit__group {
-  font-size: 22px;
-  font-weight: 700;
-}
-
-.permit__time {
-  font-family: var(--font-display);
-  font-size: 44px;
-  font-weight: 300;
-  line-height: 1;
-}
-
-.permit__value {
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.permit__foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 2px dashed #c9d1e6;
-}
-
-.permit__stamp {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 70px;
-  height: 70px;
-  border: 3px solid #4e68c9;
-  border-radius: 50%;
-  box-shadow:
-    inset 0 0 0 3px var(--orbit-paper),
-    inset 0 0 0 5px #4e68c9;
-  color: #4e68c9;
-  font-size: 18px;
-  font-weight: 700;
-  transform: rotate(-10deg);
-}
-
-.permit__text {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.6;
 }
 
 /* 最終問題：在庫貸出申請書 */

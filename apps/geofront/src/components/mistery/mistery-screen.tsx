@@ -1,14 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
-import {
-  canGoShooting,
-  finishShooting,
-  unlockedRecords,
-  useMisteryProgress,
-  useMisterySync,
-} from "../../lib/mistery-progress";
-import { useShootingDone, useShootingPolling } from "../../lib/shooting-booking";
+import { canGoShooting, unlockedRecords, useMisteryProgress, useMisterySync } from "../../lib/mistery-progress";
 import { AppWindow } from "../app-window";
 import { useStage } from "../flow/stage-context";
 import { LockIcon } from "../pod/pod-icon";
@@ -53,7 +46,6 @@ export function MisteryScreen({
 }) {
   const [staffOpen, setStaffOpen] = useState(false);
   useMisterySync();
-  useShootingReturn();
 
   return (
     <Screen
@@ -137,28 +129,14 @@ function StaffLogo({ onLongPress }: { onLongPress: () => void }) {
   );
 }
 
-/**
- * 発進許可証を出したあと(段階6)、予約したシューティングを遊び終えたら翌朝の書き置きへ進める。
- * シューティングの結果はshuttleが予約をdoneにすることで届くので、段階6の間だけ予約を見に行く。
- */
-function useShootingReturn() {
-  const progress = useMisteryProgress();
-  const waiting = progress.stage === 6;
-  const done = useShootingDone();
-  useShootingPolling(waiting);
-  useEffect(() => {
-    if (waiting && done) finishShooting();
-  }, [waiting, done]);
-}
-
-/** シューティングへの入口。予約があるチームが貸出申請を通したあとに開く */
+/** シューティングへの入口。謎解きをクリア(貸出申請書を提出)すると開く */
 function ShootingChip() {
   const { travel, travelButtonRef } = useStage();
   const progress = useMisteryProgress();
 
   if (!canGoShooting(progress)) {
     return (
-      <span className="shooting-chip shooting-chip--locked" title="貸出申請が承認されると開きます">
+      <span className="shooting-chip shooting-chip--locked" title="謎解きをクリアすると開きます">
         <LockIcon size={12} color="currentColor" />
         シューティング
       </span>

@@ -5,8 +5,7 @@ import {
   CHAT,
   CHAT6,
   CHAT7,
-  CHAT7_BOOKED,
-  CHAT7_UNBOOKED,
+  CHAT7_PODS,
   CHAT8,
   HINTS,
   LOAN_ANSWER,
@@ -29,7 +28,9 @@ import {
  * 謎解きの進行。この端末(localStorage)に保存し、リロードしても続きから遊べる。
  * stageは物語の段階:
  * 0〜4 回答ドックの謎(①保管場所 ②地図 ③メモ ④傷 ⑤方角)、5 真相と最終問題(貸出申請書)、
- * 6 承認・シューティング前(予約あり)、7 翌朝の書き置き(HIを読む)、8 業務完了。
+ * 7 翌朝の書き置き(HIを読む)、8 業務完了。
+ * 6(承認・シューティング前)はシューティングの予約で分岐していたころの段階で、今は通らない
+ * (申請書を出すと、予約の有無にかかわらずPod隊が道を空けて段階7へ進む)。
  */
 export type Progress = {
   startedAt: number | null;
@@ -55,10 +56,6 @@ export type Progress = {
   /** 申請してまちがっていた欄。nullはまだ申請していないか、書き直し中 */
   loanErrors: LoanField[] | null;
   approved: boolean;
-  /** 申請が承認されたとき、シューティングの予約があったか(エンディングの分岐)。未承認はnull */
-  booked: boolean | null;
-  /** スタッフモードでシューティングの予約あり/なしを切り替えた値。nullは実際の予約に従う */
-  bookingOverride: boolean | null;
   clearedAt: number | null;
   floor: Floor;
 };
@@ -75,8 +72,6 @@ export type ChatEntry =
   | { kind: "scene"; scene: SceneKind; text: string }
   /** 在庫貸出申請書をひらくボタン(段階5の間だけ最後に出る) */
   | { kind: "form" }
-  /** 発進許可証をひらくボタン(段階6の間だけ最後に出る) */
-  | { kind: "permit" }
   /** 書き置きの写真 */
   | { kind: "post" }
   | { kind: "done" };
@@ -99,11 +94,12 @@ const DEFAULTS: Progress = {
   loan: { time: LOAN_DEFAULT_TIME, room: "", item: null, kind: null },
   loanErrors: null,
   approved: false,
-  booked: null,
-  bookingOverride: null,
   clearedAt: null,
   floor: "3F",
 };
+
+/** 今は通らない段階6(シューティング前)にいる保存データは、翌朝(段階7)へ進める */
+const skipShootingStage = (stage: number) => (stage === 6 ? 7 : stage);
 
 const listeners = new Set<() => void>();
 let current: Progress | null = null;
@@ -116,7 +112,10 @@ function subscribe(listener: () => void) {
 function load(): Progress {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    if (saved && typeof saved === "object") return { ...DEFAULTS, ...saved };
+    if (saved && typeof saved === "object") {
+      const p: Progress = { ...DEFAULTS, ...saved };
+      return { ...p, stage: skipShootingStage(p.stage) };
+    }
   } catch {
     // 読めなければ最初から
   }
@@ -160,7 +159,7 @@ function checkpointOf(p: Progress): number {
   if (p.stage === 1) return 1 + foundRooms(p).length; // 段階0を解いて1、見つけた部屋ごとに+1(1〜3)
   if (p.stage < 5) return p.stage + 2; // 段階2〜4 → 4〜6
   if (p.stage === 5) return p.approved ? 8 : 7; // 真相・申請書 → 承認
-  return p.stage + 3; // 6 シューティング前 → 9、7 書き置き → 10、8 クリア → 11
+  return p.stage + 3; // 7 書き置き → 10、8 クリア → 11(9は今は通らない段階6のぶん)
 }
 
 let reservId: number | null = null;
@@ -200,7 +199,6 @@ function buildReportPayload(p: Progress) {
       stage: p.stage,
       found: p.found,
       approved: p.approved,
-      booked: p.booked,
       cleared_at: p.clearedAt,
       started_at: p.startedAt,
     },
@@ -241,7 +239,7 @@ function reportStaffOverride(p: Progress) {
  * 単純に「進んでいる方で丸ごと上書き」はしない: 段階1では複数端末が別々の部屋を
  * 同時に見つけることがあり、checkpointが並んでいても発見済みの部屋の内容が違う
  * ことがあるため。foundは和集合、approvedはOR、stageは両者のstageとfoundの和集合
- * から再計算する(3部屋そろうと段階2)。bookedは承認した端末が決めた値を使う。
+ * から再計算する(3部屋そろうと段階2)。
  * startedAt/clearedAtはタイムスタンプなのでmax/minせず、ローカルが無ければ採用する。
  */
 function mergeSharedProgress(local: Progress, remote: RemoteMisteryProgress | null | undefined): Partial<Progress> | null {
@@ -250,13 +248,12 @@ function mergeSharedProgress(local: Progress, remote: RemoteMisteryProgress | nu
   // 混ざっていても壊れないようisFoundで絞る。
   const found = Array.from(new Set([...local.found, ...(remote.found ?? []).filter(isFound)]));
   const nights = found.filter(isNightRoom).length;
-  const stage = Math.max(local.stage, remote.stage ?? 0, nights >= NIGHT_ROOMS.length ? 2 : 0);
+  const stage = skipShootingStage(Math.max(local.stage, remote.stage ?? 0, nights >= NIGHT_ROOMS.length ? 2 : 0));
   const merged: Partial<Progress> = {
     startedAt: local.startedAt ?? remote.started_at ?? null,
     stage,
     found,
     approved: local.approved || !!remote.approved || stage >= 6,
-    booked: local.booked ?? remote.booked ?? null,
     clearedAt: local.clearedAt ?? remote.cleared_at ?? null,
   };
   // 他の端末で段階1の回答枠が埋まったら、まだ空いている曜日へ回答枠を移す
@@ -322,8 +319,8 @@ export const isStarted = (p: Progress) => p.startedAt !== null;
 const isCleared = (p: Progress) => p.clearedAt !== null;
 /** 回答ドックを出す段階(謎①〜⑤と、書き置きのHI) */
 export const hasDock = (p: Progress) => p.stage <= 4 || p.stage === 7;
-/** シューティングへ行ける(予約ありで申請が承認された) */
-export const canGoShooting = (p: Progress) => p.approved && p.booked === true && p.stage >= 6;
+/** シューティングへ行ける(申請書を出して謎解きをクリアした) */
+export const canGoShooting = (p: Progress) => p.stage >= 7;
 
 /** いまの段階の問い(段階1は選んでいる曜日の回答枠) */
 export function questionOf(stage: number, day: Day) {
@@ -362,12 +359,12 @@ function correctAnswer(p: Progress) {
 }
 
 /**
- * チャットの最後に出る一時的なボタン(申請書・発進許可証)を除いた長さ。
+ * チャットの最後に出る一時的なボタン(申請書)を除いた長さ。
  * 物語が進むと、新着はちょうどこの位置から始まる。
  */
 function settledLength(p: Progress) {
   const log = chatLog(p);
-  return log.length - log.filter((e) => e.kind === "form" || e.kind === "permit").length;
+  return log.length - log.filter((e) => e.kind === "form").length;
 }
 
 /** 新しく開いた記録に、開いた時刻を付ける */
@@ -473,29 +470,18 @@ export function submitLoan() {
 
 /**
  * 承認された申請書を出して、チャット⑦へ進む。
- * シューティングの予約があれば発進許可証(段階6)、なければPod隊が道を空けてそのまま翌朝(段階7)。
+ * シューティングの予約の有無にかかわらず、Pod隊が道を空けてそのまま翌朝(段階7)へ。
  */
-export function finishLoan(hasBooking: boolean) {
+export function finishLoan() {
   const p = read();
   if (!p.approved || p.stage !== 5) return;
-  const booked = p.bookingOverride ?? hasBooking;
-  advance(p, { stage: booked ? 6 : 7, booked });
-}
-
-/** シューティングを終えて戻ってきた。翌朝の書き置きが届く */
-export function finishShooting() {
-  const p = read();
-  if (p.stage !== 6) return;
   advance(p, { stage: 7 });
 }
 
 // --- スタッフモード ---
 
-/**
- * スタッフモードの「正解を入力」。hasBookingは予約の有無で、取得できていなければnull。
- * 予約の有無がわからないうちは申請の承認までにとどめ、分岐(提出)はしない。
- */
-export function enterCorrectAnswer(hasBooking: boolean | null) {
+/** スタッフモードの「正解を入力」 */
+export function enterCorrectAnswer() {
   const p = read();
   if (!isStarted(p)) return startWork();
   if (hasDock(p)) return void submitAnswer(correctAnswer(p));
@@ -504,24 +490,15 @@ export function enterCorrectAnswer(hasBooking: boolean | null) {
       update({ loan: { time: LOAN_ANSWER.time, room: LOAN_ANSWER.room, item: LOAN_ANSWER.item, kind: LOAN_ANSWER.kind } });
       submitLoan();
     }
-    if (hasBooking === null && read().bookingOverride === null) return;
-    return finishLoan(!!hasBooking);
+    finishLoan();
   }
-  if (p.stage === 6) finishShooting();
-}
-
-/** スタッフモードのシューティング予約あり/なしの切り替え(これからの分岐と、いまのチャットの両方に効く) */
-export function setBookingOverride(booked: boolean) {
-  update((p) => ({ bookingOverride: booked, booked: p.booked === null ? null : booked }));
 }
 
 /** スタッフモードの段階ジャンプ */
-export function jumpToStage(stage: number, hasBooking: boolean) {
+export function jumpToStage(stage: number) {
   const answers = ["S308", "", "S101", "BACK", "14", "", "", "HI"].slice(0, stage);
   update((p) => {
-    const booked = stage >= 6 ? (p.bookingOverride ?? hasBooking) : null;
-    // 予約なしのチームは段階6(発進前)を飛ばして翌朝へ
-    const to = stage === 6 && !booked ? 7 : stage;
+    const to = skipShootingStage(stage);
     const next: Progress = {
       ...p,
       startedAt: p.startedAt ?? Date.now(),
@@ -533,7 +510,6 @@ export function jumpToStage(stage: number, hasBooking: boolean) {
       loan: to >= 6 ? { ...LOAN_ANSWER } : DEFAULTS.loan,
       loanErrors: null,
       approved: to >= 6,
-      booked,
       clearedAt: to >= 8 ? Date.now() : null,
     };
     return next;
@@ -613,10 +589,7 @@ export function chatLog(p: Progress): ChatEntry[] {
   if (p.stage >= 6) {
     mine("在庫貸出申請書を提出");
     CHAT7.forEach(line);
-    if (p.booked) {
-      CHAT7_BOOKED.forEach(line);
-      if (p.stage === 6) log.push({ kind: "permit" });
-    } else CHAT7_UNBOOKED.forEach(line);
+    CHAT7_PODS.forEach(line);
   }
   if (p.stage >= 7) {
     log.push({ kind: "notice", tag: "翌朝", text: MORNING_NOTE, alarm: false });

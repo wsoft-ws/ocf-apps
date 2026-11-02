@@ -1,7 +1,7 @@
 import { Link, Navigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { NIGHT_ROOMS, QUESTIONS, RECORDS, TRUTH, UNBOOKED_GUIDE } from "../../data/mistery";
+import { DONE_GUIDE, NIGHT_ROOMS, QUESTIONS, RECORDS, TRUTH } from "../../data/mistery";
 import {
   chatLog,
   chooseDay,
@@ -18,15 +18,14 @@ import {
   type Progress,
 } from "../../lib/mistery-progress";
 import { useGroupSize } from "../../lib/team";
-import { FormIcon, PodBadge, SceneArt } from "./chat-art";
+import { FormIcon, SceneArt } from "./chat-art";
 import { ArrivalNotice, Message } from "./chat-entries";
 import { HintButton, HintSheet } from "./hint-sheet";
 import { PostDrawing } from "./item-icons";
 import { MisteryScreen } from "./mistery-screen";
-import { PermitCard } from "./permit-card";
 import { PhotoViewer, ZoomableArt } from "./photo-viewer";
 
-type Overlay = "hints" | "permit" | "post" | null;
+type Overlay = "hints" | "post" | null;
 
 /** 謎解き側のホーム。物語のチャットと、答えを入れる回答ドック */
 export function ChatScreen() {
@@ -47,8 +46,6 @@ export function ChatScreen() {
       overlay={
         overlay === "hints" ? (
           <HintSheet onClose={close} />
-        ) : overlay === "permit" ? (
-          <PermitCard onClose={close} />
         ) : overlay === "post" ? (
           <PhotoViewer item="post" people={people} onClose={close} />
         ) : null
@@ -208,19 +205,6 @@ function ChatRow({
             <span className="chat-card__go">{progress.approved ? "ひらく ›" : "書く ›"}</span>
           </Link>
         );
-      case "permit":
-        return (
-          <button type="button" className={cx("chat-card chat-card--permit", className)} style={style} onClick={() => onOpen("permit")}>
-            <span className="chat-card__icon">
-              <PodBadge />
-            </span>
-            <span className="chat-card__main">
-              <span className="chat-card__title">発進許可証</span>
-              <span className="chat-card__sub">受付で見せて、シューティングへ</span>
-            </span>
-            <span className="chat-card__go">ひらく ›</span>
-          </button>
-        );
       case "post":
         return (
           <div className={cx("post-photo post-photo--chat", className)} style={style}>
@@ -236,7 +220,7 @@ function ChatRow({
             <span className="done-card__title">業務完了。おつかれさま！</span>
             <span className="done-card__stats">{clearStats(progress)}</span>
             <span className="done-card__text">受付でこの画面を見せると、書き置きと同じ絵柄のハガキをもらえるよ。</span>
-            {!progress.booked && <span className="done-card__guide">{UNBOOKED_GUIDE}</span>}
+            <span className="done-card__guide">{DONE_GUIDE}</span>
           </div>
         );
     }

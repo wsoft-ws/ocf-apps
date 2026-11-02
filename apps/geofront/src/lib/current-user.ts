@@ -246,8 +246,6 @@ export type MisteryProgress = {
   stage: number;
   found: string[];
   approved: boolean;
-  /** 申請が承認されたとき、シューティングの予約があったか(エンディングの分岐)。未承認はnull */
-  booked: boolean | null;
   cleared_at: number | null;
   started_at: number | null;
 };

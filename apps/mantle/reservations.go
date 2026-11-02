@@ -35,14 +35,10 @@ type Reservation struct {
 // 送ってくるが、omitemptyだとnil(未クリア等)のときキー自体が消え、クライアントの
 // `local ?? remote`マージがundefinedを拾ってnullのはずの値を巻き戻せなくする
 // (isCleared/isStartedがnullとの比較のため、未クリアなのにクリア済みと誤判定する)。
-//
-// Bookedは貸出申請が承認されたときにシューティングの予約があったか(エンディングの
-// 分岐)で、承認前はnull。ClearedAt/StartedAtと同じ理由でomitemptyを付けない。
 type MisteryProgress struct {
 	Stage     int      `json:"stage"`
 	Found     []string `json:"found"`
 	Approved  bool     `json:"approved"`
-	Booked    *bool    `json:"booked"`
 	ClearedAt *int64   `json:"cleared_at"`
 	StartedAt *int64   `json:"started_at"`
 }
