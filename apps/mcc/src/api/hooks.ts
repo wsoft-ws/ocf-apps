@@ -22,6 +22,7 @@ import {
   usersListSchema,
 } from "@/api/types";
 import { recruitmentNoticeText } from "@/lib/recruitment-notice";
+import { slipText } from "@/lib/slip";
 
 /** refetchIntervalを渡すと定期的に取り直す(会場モニターのように常設する画面向け)。 */
 export function useReservations(refetchInterval?: number) {
@@ -205,6 +206,24 @@ export function useIssueRecruitmentNotice() {
       }
     },
     onSuccess: () => toast.success("採用通知を発行しました。"),
+    onError: (error) => toast.error(error.message),
+  });
+}
+
+export function useIssueSlip() {
+  return useMutation({
+    mutationFn: async (reservation: Reservation) => {
+      const response = await fetch("https://receipt.taiseiue.jp/print", {
+        method: "POST",
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        body: slipText(reservation),
+      });
+
+      if (!response.ok) {
+        throw new Error(`印刷サービスへの送信に失敗しました (${response.status})`);
+      }
+    },
+    onSuccess: () => toast.success("伝票を発行しました。"),
     onError: (error) => toast.error(error.message),
   });
 }
