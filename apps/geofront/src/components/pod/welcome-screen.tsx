@@ -5,7 +5,7 @@ import { AppWindow } from "../app-window";
 import { BookingTicket, OpenCountdown } from "../booking-ticket";
 import { DeptChip, Screen, ScreenBar } from "../screen";
 
-/** 採用通知(予約確認)。求人票のQRから最初に開く。集合時間の10分前までは受付前の表示にする */
+/** 採用通知(予約確認)。Pod設定のヘッダーや受付前カードから開く。集合時間の10分前までは受付前の表示にする */
 export function WelcomeScreen() {
   const teamState = useMyTeam("shooting");
   const now = useNow();
