@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { advanceReservation, fetchReservation, type MisteryProgress as RemoteMisteryProgress } from "./current-user";
+import { trackEvent } from "../otel";
 import {
   CHAT,
   CHAT6,
@@ -388,8 +389,58 @@ function advance(p: Progress, patch: Partial<Progress>, typed?: string) {
 
 export type AnswerResult = "correct" | "wrong" | "duplicate" | "empty" | "s508";
 
+// --- 計測(OpenTelemetry) ---
+// サーバー(mantle)には段階とstatusしか届かないため、回答の正誤・ヒント・申請書の
+// まちがい・記録を開いた等、端末内でしか分からない出来事をここで送る。
+
+/** どのチームの・どの段階での出来事かを表す共通の属性 */
+function progressAttrs(p: Progress) {
+  return {
+    "ocf.reservation.id": resolveReservId() ?? -1,
+    "ocf.mistery.stage": p.stage,
+    "ocf.mistery.checkpoint": checkpointOf(p),
+  };
+}
+
+function track(name: string, p: Progress, attrs: Record<string, string | number | boolean | string[]> = {}) {
+  trackEvent(name, { ...progressAttrs(p), ...attrs });
+}
+
+/** 謎解きをクリアした瞬間に、所要時間とヒントの回数を送る */
+function trackClearIfNew(before: Progress) {
+  const after = read();
+  if (before.clearedAt !== null || after.clearedAt === null) return;
+  track("mistery.cleared", after, {
+    "ocf.mistery.clear.seconds": after.startedAt !== null ? Math.max(0, (after.clearedAt - after.startedAt) / 1000) : -1,
+    "ocf.mistery.hints.used": Object.keys(after.hintsUsed).length,
+  });
+}
+
 /** 回答ドックの答えを確かめて、正解なら物語を進める */
 export function submitAnswer(raw: string): AnswerResult {
+  const before = read();
+  const result = checkAnswer(raw);
+  track("mistery.answer", before, {
+    "ocf.mistery.answer.result": result,
+    ...(before.stage === 1 ? { "ocf.mistery.day": before.day } : {}),
+    // その段階で開いたヒントの数(ヒントのキーは「段階-番号-1/2」)
+    "ocf.mistery.hints.used.stage": Object.keys(before.hintsUsed).filter((k) => k.startsWith(`${before.stage}-`)).length,
+  });
+  if (result === "correct") {
+    const after = read();
+    if (after.stage !== before.stage) {
+      track("mistery.stage_advanced", after, {
+        "ocf.mistery.stage.from": before.stage,
+        // 作業開始(持ち物チェック)からの経過
+        "ocf.mistery.elapsed.seconds": before.startedAt !== null ? (Date.now() - before.startedAt) / 1000 : -1,
+      });
+    }
+    trackClearIfNew(before);
+  }
+  return result;
+}
+
+function checkAnswer(raw: string): AnswerResult {
   const p = read();
   const a = normalizeAnswer(raw);
   if (!a) return "empty";
@@ -421,14 +472,29 @@ export function chooseDay(day: Day) {
 
 /** 持ち物チェックのあと、チャットを開く */
 export function startWork() {
+  const before = read();
   update((p) => ({ startedAt: p.startedAt ?? Date.now(), unreadAt: p.stage === 0 ? 1 : -1 }));
+  if (before.startedAt === null) track("mistery.work_started", read());
 }
 
 export function markOpened(record: RecordKey) {
+  const before = read();
   update((p) => (p.opened.includes(record) ? {} : { opened: [...p.opened, record] }));
+  if (!before.opened.includes(record)) {
+    const unlockedAt = before.recordTimes[record];
+    track("mistery.record_opened", before, {
+      "ocf.mistery.record": record,
+      // 記録が届いてから開くまで(届いた時刻が無ければ-1)
+      "ocf.mistery.record.delay.seconds": unlockedAt ? (Date.now() - unlockedAt) / 1000 : -1,
+    });
+  }
 }
 
 export function toggleHint(key: string) {
+  const before = read();
+  if (!before.hintsShown[key]) {
+    track("mistery.hint_shown", before, { "ocf.mistery.hint": key, "ocf.mistery.hint.first_time": !before.hintsUsed[key] });
+  }
   update((p) => {
     const shown = !p.hintsShown[key];
     return {
@@ -439,7 +505,9 @@ export function toggleHint(key: string) {
 }
 
 export function setFloor(floor: Floor) {
+  const before = read();
   update({ floor });
+  if (before.floor !== floor) track("mistery.floor_changed", before, { "ocf.mistery.floor": floor });
 }
 
 // --- 最終問題：在庫貸出申請書 ---
@@ -461,11 +529,20 @@ function loanErrorsOf(loan: Progress["loan"]): LoanField[] {
 
 /** 申請する。4つの欄がすべて正しければ承認される */
 export function submitLoan() {
+  const before = read();
   update((p) => {
     if (p.approved) return {};
     const errors = loanErrorsOf(p.loan);
     return errors.length ? { loanErrors: errors } : { loanErrors: [], approved: true };
   });
+  if (!before.approved) {
+    const errors = read().loanErrors ?? [];
+    track("mistery.loan_submitted", before, {
+      "ocf.mistery.loan.approved": errors.length === 0,
+      "ocf.mistery.loan.errors": errors,
+      "ocf.mistery.loan.error_count": errors.length,
+    });
+  }
 }
 
 /**
@@ -476,6 +553,10 @@ export function finishLoan() {
   const p = read();
   if (!p.approved || p.stage !== 5) return;
   advance(p, { stage: 7 });
+  track("mistery.stage_advanced", read(), {
+    "ocf.mistery.stage.from": p.stage,
+    "ocf.mistery.elapsed.seconds": p.startedAt !== null ? (Date.now() - p.startedAt) / 1000 : -1,
+  });
 }
 
 // --- スタッフモード ---
@@ -483,8 +564,12 @@ export function finishLoan() {
 /** スタッフモードの「正解を入力」 */
 export function enterCorrectAnswer() {
   const p = read();
+  track("mistery.staff.correct_answer", p);
   if (!isStarted(p)) return startWork();
-  if (hasDock(p)) return void submitAnswer(correctAnswer(p));
+  if (hasDock(p)) {
+    checkAnswer(correctAnswer(p));
+    return trackClearIfNew(p);
+  }
   if (p.stage === 5) {
     if (!p.approved) {
       update({ loan: { time: LOAN_ANSWER.time, room: LOAN_ANSWER.room, item: LOAN_ANSWER.item, kind: LOAN_ANSWER.kind } });
@@ -496,6 +581,7 @@ export function enterCorrectAnswer() {
 
 /** スタッフモードの段階ジャンプ */
 export function jumpToStage(stage: number) {
+  track("mistery.staff.jump", read(), { "ocf.mistery.stage.to": stage });
   const answers = ["S308", "", "S101", "BACK", "14", "", "", "HI"].slice(0, stage);
   update((p) => {
     const to = skipShootingStage(stage);
@@ -519,6 +605,7 @@ export function jumpToStage(stage: number) {
 }
 
 export function resetProgress() {
+  track("mistery.staff.reset", read());
   update(DEFAULTS);
   reportStaffOverride(read());
 }

@@ -71,5 +71,7 @@ func (s *server) updateAttractionSetting(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	writeJSON(w, http.StatusOK, AttractionSetting{Type: t, ContinuousOperation: in.ContinuousOperation})
+	out := AttractionSetting{Type: t, ContinuousOperation: in.ContinuousOperation}
+	recordAttractionSetting(r.Context(), out)
+	writeJSON(w, http.StatusOK, out)
 }

@@ -53,6 +53,11 @@ CREATE TABLE IF NOT EXISTS reserv (
 -- visit_at(予定時刻)ではなく実際の完了順で選ぶために使う。
 ALTER TABLE reserv ADD COLUMN IF NOT EXISTS done_at TIMESTAMPTZ;
 
+-- playing_at: statusが初めてplayingになった時刻(acceptedへ戻すと消える)。
+-- 受付(created_at)から開始までの待ち時間・開始から完了(done_at)までのプレイ時間を
+-- メトリクス(metrics.go)で測るために使う。
+ALTER TABLE reserv ADD COLUMN IF NOT EXISTS playing_at TIMESTAMPTZ;
+
 -- reserv_mistery_team: mistery型reservに1行だけ対応する付帯情報(reservと1:1)。
 CREATE TABLE IF NOT EXISTS reserv_mistery_team (
     reserv_id BIGINT PRIMARY KEY REFERENCES reserv(id) ON DELETE CASCADE,
@@ -64,6 +69,10 @@ CREATE TABLE IF NOT EXISTS reserv_mistery_team (
 -- 複数端末間で合わせる必要がある項目のみ(stage/found/approved/booked/
 -- cleared_at/started_at)。hintsShown等の端末ローカルなUI状態は含めない。
 ALTER TABLE reserv_mistery_team ADD COLUMN IF NOT EXISTS progress JSONB;
+
+-- checkpoint_at: 今のcheckpoint_idになった時刻。チェックポイントごとの滞在時間を
+-- メトリクス(metrics.go)で測るために使う。
+ALTER TABLE reserv_mistery_team ADD COLUMN IF NOT EXISTS checkpoint_at TIMESTAMPTZ;
 
 -- reserv_member: チームの空き枠/割り当て済みメンバー。user_idは未割り当てを許容する
 -- (予約登録後、ユーザーがセルフサービスで割り当てるため)。人数上限はテーブル構造では

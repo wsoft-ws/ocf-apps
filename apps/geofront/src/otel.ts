@@ -1,4 +1,4 @@
-import { context, propagation, trace } from "@opentelemetry/api";
+import { context, propagation, trace, type Attributes } from "@opentelemetry/api";
 import { W3CTraceContextPropagator } from "@opentelemetry/core";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { registerInstrumentations } from "@opentelemetry/instrumentation";
@@ -47,4 +47,20 @@ export function setupOTel() {
   registerInstrumentations({
     instrumentations: [new FetchInstrumentation(), new DocumentLoadInstrumentation()],
   });
+}
+
+const tracer = trace.getTracer("geofront");
+
+/**
+ * 画面上の出来事(謎解きの回答・ヒント・申請書など、サーバーには届かない操作)を、
+ * 長さ0のスパンとして1件送る。コレクター側でspanmetrics等によりメトリクス化する前提で、
+ * 属性は値の種類が少ないもの(段階・結果・欄名など)を中心にする。
+ * setupOTel前(またはエンドポイント未設定)ならグローバルのno-opトレーサーで何もしない。
+ */
+export function trackEvent(name: string, attributes: Attributes = {}) {
+  try {
+    tracer.startSpan(name, { attributes }).end();
+  } catch {
+    // 計測の失敗で画面の操作を止めない
+  }
 }

@@ -10,11 +10,11 @@ import (
 )
 
 type Member struct {
-	ID       int64             `json:"id"`
-	ReservID int64             `json:"reserv_id"`
-	UserID   *int64            `json:"user_id,omitempty"`
-	PodID    *int64            `json:"pod_id,omitempty"`
-	Score    *int64            `json:"score,omitempty"`
+	ID       int64  `json:"id"`
+	ReservID int64  `json:"reserv_id"`
+	UserID   *int64 `json:"user_id,omitempty"`
+	PodID    *int64 `json:"pod_id,omitempty"`
+	Score    *int64 `json:"score,omitempty"`
 	// Result はポインタにして「mistery型メンバー(shooting専用情報を持たない)→nilで
 	// omitempty」と「shooting型メンバーでまだ結果がない→空マップ'{}'」を区別する
 	// (map自体はomitemptyだと空マップも省略されてしまい、仕様上区別できない)。
@@ -115,8 +115,9 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 
 	// user_id指定(予約番号入力での自己登録)では、updateAttendeeと同じく
 	// 既に入っているチームメイトと相互に知り合いにする。
+	var friendsAdded int64
 	if in.UserID != nil {
-		if err := addTeamFriends(r.Context(), tx, reservID, *in.UserID); err != nil {
+		if friendsAdded, err = addTeamFriends(r.Context(), tx, reservID, *in.UserID); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
 			return
 		}
@@ -126,6 +127,8 @@ func (s *server) addAttendee(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, "failed to add attendee")
 		return
 	}
+	recordAttendeeAdded(r.Context(), reservID, reservType, in.UserID != nil, claimed)
+	recordFriendsAdded(r.Context(), "team", friendsAdded)
 
 	writeJSON(w, http.StatusCreated, m)
 }
@@ -159,6 +162,16 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 
 	var m Member
+	var prevPodID *int64
+	if in.PodID != nil {
+		// Podの割り当て回数をメトリクスに出すため、変更前のpod_idを読む(同じPodの
+		// 再送は数えない)。mistery型メンバーは行が無いのでnilのまま。
+		if err := tx.QueryRow(r.Context(),
+			`SELECT pod_id FROM reserv_shooting_member WHERE reserv_member_id = $1`, id).Scan(&prevPodID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
+			return
+		}
+	}
 	err = tx.QueryRow(r.Context(),
 		`UPDATE reserv_member SET user_id = COALESCE($1, user_id)
 		 WHERE id = $2
@@ -208,15 +221,18 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// resultにコレクションのデブリがあれば、そのユーザーの回収済みにする
+	var newDebris []string
+	var collectionCompleted bool
 	if in.Result != nil && m.UserID != nil {
-		if err := recordDebris(r.Context(), tx, *m.UserID, in.Result); err != nil {
+		if newDebris, collectionCompleted, err = recordDebris(r.Context(), tx, *m.UserID, in.Result); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to record collection")
 			return
 		}
 	}
 
+	var friendsAdded int64
 	if in.UserID != nil {
-		if err := addTeamFriends(r.Context(), tx, m.ReservID, *in.UserID); err != nil {
+		if friendsAdded, err = addTeamFriends(r.Context(), tx, m.ReservID, *in.UserID); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to update friends")
 			return
 		}
@@ -226,6 +242,20 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
 		return
 	}
+	var fields []string
+	for _, f := range []struct {
+		name string
+		set  bool
+	}{{"user", in.UserID != nil}, {"pod", in.PodID != nil}, {"score", in.Score != nil}, {"result", in.Result != nil}} {
+		if f.set {
+			fields = append(fields, f.name)
+		}
+	}
+	recordAttendeeUpdated(r.Context(), m, fields, in.PodID != nil && optInt(prevPodID) != *in.PodID)
+	if m.UserID != nil {
+		recordDebrisCollected(r.Context(), *m.UserID, newDebris, collectionCompleted)
+	}
+	recordFriendsAdded(r.Context(), "team", friendsAdded)
 
 	writeJSON(w, http.StatusOK, m)
 }
@@ -236,15 +266,20 @@ func (s *server) deleteAttendee(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tag, err := s.db.Exec(r.Context(), `DELETE FROM reserv_member WHERE id = $1`, id)
-	if err != nil {
+	var reservID int64
+	var reservType string
+	err := s.db.QueryRow(r.Context(),
+		`DELETE FROM reserv_member m USING reserv r
+		 WHERE m.id = $1 AND r.id = m.reserv_id
+		 RETURNING m.reserv_id, r.type`, id).Scan(&reservID, &reservType)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, r, http.StatusNotFound, "attendee not found")
+		return
+	} else if err != nil {
 		writeError(w, r, http.StatusInternalServerError, "failed to delete attendee")
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, r, http.StatusNotFound, "attendee not found")
-		return
-	}
+	recordAttendeeRemoved(r.Context(), reservID, reservType)
 
 	w.WriteHeader(http.StatusNoContent)
 }

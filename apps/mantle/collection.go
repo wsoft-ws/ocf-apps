@@ -45,7 +45,8 @@ type Collection struct {
 
 // recordDebris はゲームの結果のresultのうち、コレクションのデブリを回収済みにする。
 // 最初に回収した日時を残すので、同じデブリをまた撃っても変わらない。
-func recordDebris(ctx context.Context, tx pgx.Tx, userID int64, result map[string]int64) error {
+// 戻り値(メトリクス用)は今回初めて回収したデブリと、それで全種そろったかどうか。
+func recordDebris(ctx context.Context, tx pgx.Tx, userID int64, result map[string]int64) (newDebris []string, completed bool, err error) {
 	var found []string
 	for _, kind := range debrisKinds {
 		if result[kind] > 0 {
@@ -53,13 +54,22 @@ func recordDebris(ctx context.Context, tx pgx.Tx, userID int64, result map[strin
 		}
 	}
 	if len(found) == 0 {
-		return nil
+		return nil, false, nil
 	}
-	_, err := tx.Exec(ctx,
+	rows, err := tx.Query(ctx,
 		`INSERT INTO collected_debris (user_id, debris)
 		 SELECT $1, unnest($2::text[])
-		 ON CONFLICT DO NOTHING`, userID, found)
-	return err
+		 ON CONFLICT DO NOTHING
+		 RETURNING debris`, userID, found)
+	if err != nil {
+		return nil, false, err
+	}
+	newDebris, err = pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(newDebris) == 0 {
+		return newDebris, false, err
+	}
+	completed, err = collectionComplete(ctx, tx, userID)
+	return newDebris, completed, err
 }
 
 // collectionComplete は全種そろっているか。
@@ -182,6 +192,7 @@ func (s *server) setCollection(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, "failed to update collection")
 		return
 	}
+	recordCollectionOverridden(r.Context(), id, len(in.Debris))
 
 	collection, err := s.loadCollection(r.Context(), id)
 	if err != nil {

@@ -625,6 +625,11 @@ components:
           format: date-time
           nullable: true
           description: statusがdoneになった時刻。done以外ならnull
+        playing_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: statusが初めてplayingになった時刻。まだ始まっていない(またはacceptedへ戻した)ならnull。done等になっても残る
         issuer:
           type: string
         status:

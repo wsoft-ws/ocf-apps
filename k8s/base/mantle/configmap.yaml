@@ -8,7 +8,8 @@ data:
   DB_USER: mantle
   DB_NAME: mantle
   DB_HOST: CHANGE-ME.invalid
-  # シークレットではないためprod/stg共通でベタ書き。「/v1/traces」はotlptracehttpが
-  # 自動で付与する。
+  # シークレットではないためprod/stg共通でベタ書き。「/v1/traces」「/v1/metrics」は
+  # otlptracehttp/otlpmetrichttpが自動で付与する。メトリクスの送信間隔は
+  # OTEL_METRIC_EXPORT_INTERVAL(ミリ秒、デフォルト60000)で変えられる。
   OTEL_EXPORTER_OTLP_ENDPOINT: https://dash.wsnet.jp/otlp
   OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
