@@ -211,7 +211,6 @@ function AttractionPanel({
   // 最終受付の時刻になった、またそれまでの空きがなくなった(満席)場合は「本日終了」にする。
   // 時刻判定はAPI応答を待たずに分かるため、reservations未取得(読み込み中・失敗)でも適用する。
   const closed = isPastLastAccept(now, lastAccept);
-  const lastAcceptLabel = closed || (slots && !next) ? "本日終了" : lastAccept;
   const style = {
     "--ink": colors.ink,
     "--card": colors.card,
@@ -286,7 +285,7 @@ function AttractionPanel({
             </span>
             <span className="flex items-center justify-between px-[24px]">
               <span className="text-[26px] text-(--sub)">最終受付</span>
-              <span className="font-[Outfit,sans-serif] text-[36px] font-medium">{lastAcceptLabel}</span>
+              <span className="font-[Outfit,sans-serif] text-[36px] font-medium">{lastAccept}</span>
             </span>
           </div>
         </div>
