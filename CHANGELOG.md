@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.29](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.28...v0.0.29) - 2026-11-02
+
+- fix(mcc): 会場モニターの枠をシューティング15分・謎解き1時間刻みにする by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/244
+
 ## [v0.0.28](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.27...v0.0.28) - 2026-11-02
 
 - fix(geofront,mantle,mcc): 謎解きのエンディングをシューティング予約で分岐させない by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/241
