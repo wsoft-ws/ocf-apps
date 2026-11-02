@@ -282,6 +282,8 @@ export type Reservation = {
   created_at: string;
   status: string;
   type: string;
+  /** 謎解きのテーブル番号(mccで運営が割り当てる)。未割り当てなら無い */
+  table_id?: number | null;
   progress?: MisteryProgress | null;
   members?: { id: number }[];
 };

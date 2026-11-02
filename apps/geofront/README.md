@@ -42,7 +42,19 @@ pnpm --filter geofront dev
 `VITE_OTEL_EXPORTER_OTLP_ENDPOINT`を設定するとトレースを送る(`src/otel.ts`)。fetch・初回読み込みの自動計装に加えて、サーバー(mantle)には届かない画面上の出来事を`trackEvent`で長さ0のスパンとして送る(コレクター側でメトリクス化する前提)。
 
 - `geofront.page_view`: 画面遷移(`ocf.page.route`/`from`)
-- 謎解き(`src/lib/mistery-progress.ts`、どれも予約ID・段階・チェックポイントを属性に持つ): `mistery.work_started`、`mistery.answer`(`ocf.mistery.answer.result`=correct/wrong/duplicate/empty/s508)、`mistery.stage_advanced`、`mistery.hint_shown`、`mistery.record_opened`、`mistery.floor_changed`、`mistery.loan_submitted`(まちがえた欄)、`mistery.cleared`(クリアタイム・ヒント回数)、スタッフ操作の`mistery.staff.*`
+- 謎解き(`src/lib/mistery-progress.ts`、どれも予約番号`ocf.reservation.id`・テーブル番号`ocf.mistery.table_id`(未割り当ては-1)・段階・チェックポイント・スタッフ操作か`ocf.mistery.by_staff`を属性に持つ): `mistery.work_started`、`mistery.answer`(回答のたびに1件。`ocf.mistery.answer.result`=correct/wrong/duplicate/empty/s508、入れた答え`ocf.mistery.answer.text`)、`mistery.question_solved`(問題ごとの正解)、`mistery.stage_advanced`、`mistery.hint_shown`、`mistery.record_opened`、`mistery.floor_changed`、`mistery.loan_submitted`(まちがえた欄)、`mistery.cleared`(クリアタイム・ヒント回数)、スタッフ操作の`mistery.staff.*`
+- 回答・正解・申請書のスパンには問題ごとの属性も付く: `ocf.mistery.question`(`q1`〜`q5`、②は曜日付きの`q2-mon`等、申請書は`final`、書き置きは`hi`)、`ocf.mistery.attempt`(何回目の回答か)、`ocf.mistery.question.wrong_count`(それまでにまちがえた回数)、`ocf.mistery.question.seconds`(その問題が出てからの秒数。段階が変わった時刻から測る。②の3つの回答枠は段階②の開始から)。回数と秒数は端末ごとに数える(チームの合計はスパンを予約番号で集計する)
+
+Grafana(Tempo)のTraceQL例:
+
+```
+# テーブル3の回答をすべて(問題・結果・入れた答え・秒数を表で見る)
+{ name = "mistery.answer" && span.ocf.mistery.table_id = 3 } | select(span.ocf.mistery.question, span.ocf.mistery.answer.result, span.ocf.mistery.answer.text, span.ocf.mistery.question.seconds)
+
+# 各問題を何回まちがえて何秒で解いたか(スタッフの「正解を入力」は除く)
+{ name = "mistery.question_solved" && span.ocf.mistery.by_staff = false } | select(span.ocf.reservation.id, span.ocf.mistery.table_id, span.ocf.mistery.question, span.ocf.mistery.question.wrong_count, span.ocf.mistery.question.seconds)
+```
+
 
 ## デプロイ
 
