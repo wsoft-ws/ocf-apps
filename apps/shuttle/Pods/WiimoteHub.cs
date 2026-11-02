@@ -27,6 +27,9 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
 {
     static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(10);
     static readonly TimeSpan IdentifyRumble = TimeSpan.FromSeconds(1);
+    // 点滅中にLEDを点ける・消すを切り替える間隔
+    static readonly TimeSpan BlinkHalfPeriod = TimeSpan.FromMilliseconds(125);
+    const byte AllLeds = 0b1111;
     static readonly TimeSpan StatusInterval = TimeSpan.FromSeconds(3);
     static readonly TimeSpan ScanInterval = TimeSpan.FromSeconds(2);
     static readonly TimeSpan InputTimeout = TimeSpan.FromSeconds(5);
@@ -85,6 +88,24 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
                 remote.RumbleUntil = DateTime.UtcNow + duration;
             if (virtuals.Find(v => v.PodId == podId) is { } pod)
                 pod.RumbleUntil = DateTime.UtcNow + duration;
+        }
+    }
+
+    /// <summary>
+    /// 指定したPodのWiiリモコンのLEDをすべて一定時間点滅させ、振動させる(セッション開始の合図)。
+    /// 点滅が終わるとPodの順番を示すLEDに戻る。仮想デバイスは振動(枠が光る)だけ
+    /// </summary>
+    public void Signal(long podId, TimeSpan blink, TimeSpan rumble)
+    {
+        lock (remotes)
+        {
+            if (remotes.Find(r => r.PodId == podId) is { } remote)
+            {
+                remote.BlinkUntil = DateTime.UtcNow + blink;
+                remote.RumbleUntil = DateTime.UtcNow + rumble;
+            }
+            if (virtuals.Find(v => v.PodId == podId) is { } pod)
+                pod.RumbleUntil = DateTime.UtcNow + rumble;
         }
     }
 
@@ -235,7 +256,9 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         foreach (var remote in remotes)
         {
             var n = order.IndexOf(remote);
-            remote.Wiimote.SendPlayerLED(n == 0, n == 1, n == 2, n == 3);
+            remote.PlayerLeds = n is >= 0 and < 4 ? (byte)(1 << n) : (byte)0;
+            // 点滅中なら、点滅が終わったときにPollで新しいLEDにする
+            if (DateTime.UtcNow >= remote.BlinkUntil) SendLeds(remote, remote.PlayerLeds);
         }
 
         AssignVirtuals();
@@ -450,16 +473,33 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
     }
 
     // RumbleOnは次の出力レポートで反映されるので、状態が変わったときだけ空のレポートを送る。
-    // 電池残量はステータスの応答でしか更新されないので、一定間隔でも問い合わせる
+    // 電池残量はステータスの応答でしか更新されないので、一定間隔でも問い合わせる。
+    // LEDも点滅中・点滅の終わりで変わるときだけ送る
     static void UpdateRumbleAndStatus(PodRemote remote, Wiimote wiimote, long now)
     {
-        var rumble = DateTime.UtcNow < remote.RumbleUntil;
+        var utcNow = DateTime.UtcNow;
+        var rumble = utcNow < remote.RumbleUntil;
         if (rumble != wiimote.RumbleOn || now >= remote.NextStatusRequest)
         {
             wiimote.RumbleOn = rumble;
             wiimote.SendStatusInfoRequest();
             remote.NextStatusRequest = now + (long)(StatusInterval.TotalSeconds * Stopwatch.Frequency);
         }
+
+        var leds = remote.PlayerLeds;
+        if (utcNow < remote.BlinkUntil)
+        {
+            // 点滅の終わりから数えて、点ける・消すを切り替える(最後は消えた状態からPodのLEDに戻る)
+            var phase = (long)((remote.BlinkUntil - utcNow) / BlinkHalfPeriod);
+            leds = phase % 2 == 1 ? AllLeds : (byte)0;
+        }
+        if (leds != remote.SentLeds) SendLeds(remote, leds);
+    }
+
+    static void SendLeds(PodRemote remote, byte leds)
+    {
+        remote.Wiimote.SendPlayerLED((leds & 1) != 0, (leds & 2) != 0, (leds & 4) != 0, (leds & 8) != 0);
+        remote.SentLeds = leds;
     }
 
     // モーションプラスを検出して1度だけ有効化する。
@@ -558,6 +598,12 @@ public sealed class WiimoteHub(IReadOnlyList<long> fallbackPodIds, IReadOnlyList
         public PodPointer? LastPointer { get; set; }
         public bool LastTrigger { get; set; }
         public DateTime RumbleUntil { get; set; }
+        /// <summary>LEDをすべて点滅させる時刻まで</summary>
+        public DateTime BlinkUntil { get; set; }
+        /// <summary>Podの順番を示すLED(下位ビットから1~4番目)</summary>
+        public byte PlayerLeds { get; set; }
+        /// <summary>最後にリモコンへ送ったLED</summary>
+        public byte SentLeds { get; set; }
         public PodStatus? Status { get; set; }
         public AimEstimator Estimator { get; } = new();
         public AimEstimate Aim { get; set; }

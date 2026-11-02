@@ -57,6 +57,7 @@ static async Task VerifyUdpRouting(string json)
     var readyJson = JsonSerializer.Serialize(new { type = "session_ready", sid = 4, success = true, udpPort = expectedPort });
     await manager.HandleAsync(JsonSerializer.Deserialize<UnityInbound>(readyJson, NdJson.Options), target, default);
     Check(udp.Target?.Port == expectedPort && manager.State.Phase == SessionPhase.Playing, "Unity's announced UDP port is selected");
+    Check(hub.Signaled.Order().SequenceEqual([1L, 2L, 3L]), "session_ready blinks and rumbles the session's controllers");
     foreach (var type in new[] { "aim", "shot" })
     {
         hub.Emit(type, 1, new PodPointer(true, 0.25, 0.75, "center"));
@@ -71,8 +72,10 @@ static async Task VerifyUdpRouting(string json)
     await manager.HandleAsync(new UnityInbound(MessageType.SessionReady, 4, true, null, null), target, default);
     Check(udp.Target is null, "Missing UDP port does not route packets to a guessed destination");
     await manager.StartAsync(4, target);
+    hub.Signaled.Clear();
     await manager.HandleAsync(new UnityInbound(MessageType.SessionReady, 4, false, null, null, UdpPort: expectedPort), target, default);
     Check(udp.Target is null && manager.State.Phase == SessionPhase.Idle, "Failed preparation returns to idle without routing input");
+    Check(hub.Signaled.Count == 0, "Failed preparation does not signal controllers");
 }
 
 static void Check(bool condition, string message)

@@ -39,7 +39,7 @@ shuttle・UnityともUDPの送信元ポートはOSに自動割当させ、Unity�
 | 方向 | type | 内容 |
 | --- | --- | --- |
 | shuttle→Unity (TCP) | `session_prepare` | セッション開始。shuttleの画面でセッションIDを指定して「セッション開始」を押すと、mantleから各Podの特殊弾頭を取って送る。`success`は常に`true`(mantleへの問い合わせに失敗した場合は送らない) |
-| Unity→shuttle (TCP) | `session_ready` | 準備完了。`success:true`でゲーム中になり、shuttleは予約を`playing`にする。`udpPort`にUnityのUDP受信ポートを入れる(shuttleはこのポート宛にaim/shotを送る)。`success:false`なら待機に戻る(予約は`ready`のまま) |
+| Unity→shuttle (TCP) | `session_ready` | 準備完了。`success:true`でゲーム中になり、shuttleは予約を`playing`にする。セッションで使うPodのWiiリモコンはLEDがすべて1秒間点滅し、1秒間振動する(仮想デバイスは枠が光る)。`udpPort`にUnityのUDP受信ポートを入れる(shuttleはこのポート宛にaim/shotを送る)。`success:false`なら待機に戻る(予約は`ready`のまま) |
 | Unity→shuttle (TCP) | `elementario` | ゲーム中の特殊弾頭の変更(`podId`・`warheadId`)。返信はしない。以降のshotの`warheadId`が変わる |
 | shuttle→Unity (UDP) | `aim` | 照準(Wiiリモコンが動いたとき) |
 | shuttle→Unity (UDP) | `shot` | 発射。照準に加え、撃ったときの`warheadId`を含む。トリガー(Bボタン)を引いた瞬間に1発、引きっぱなしの間は連射の間隔ごとに送る |
@@ -95,7 +95,7 @@ shuttle・UnityともUDPの送信元ポートはOSに自動割当させ、Unity�
 - 1つでも割り当てがあれば、割り当てたリモコンだけを使う。PodIDが空のリモコンは使わない。割り当てがなければ、検出順に`POD_IDS`を割り当てる
 - 接続中のリモコンは電池残量も表示する(30秒ごとに問い合わせる。20%未満は赤)
 - 「中央のみ」にしたWiiリモコンは左右の画面へ移らず、常に中央の画面を狙っているものとして扱う(IRの出入りによる判定も、ボタンモードの-/+による切り替えも効かない)
-- LEDはPodIDの小さい順に1~4番目が点く
+- LEDはPodIDの小さい順に1~4番目が点く(session_readyの合図で1秒間すべて点滅した後も、この表示に戻る)
 - 起動後にペアリングしたリモコンは「再検出」で拾う
 - MACアドレスはhidapiのシリアル番号(WindowsではBluetoothアドレス)から取る
 
