@@ -1,8 +1,8 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useAttractionSettings, useReservations } from "@/api/hooks";
-import { RESERVATION_SLOT_MINUTES, type Reservation } from "@/api/types";
-import { type Slot, type SlotStatus, upcomingSlots } from "@/lib/slots";
+import { type Reservation } from "@/api/types";
+import { SLOT_MINUTES, type Slot, type SlotStatus, upcomingSlots } from "@/lib/slots";
 import { STAGE_HEIGHT, STAGE_WIDTH, useStageScale } from "@/lib/stage";
 
 const VISIBLE_SLOTS = 5;
@@ -293,9 +293,7 @@ function AttractionPanel({
 
         <div className="flex items-baseline justify-between px-[6px]">
           <span className="text-[28px] font-bold">このあとの枠</span>
-          <span className="text-[24px] text-(--sub)">
-            {RESERVATION_SLOT_MINUTES[attraction.type] === 60 ? "1時間" : `${RESERVATION_SLOT_MINUTES[attraction.type]}分`}ごと
-          </span>
+          <span className="text-[24px] text-(--sub)">{SLOT_MINUTES}分ごと</span>
         </div>
         {slots ? (
           <div className="flex flex-col gap-[6px]">
