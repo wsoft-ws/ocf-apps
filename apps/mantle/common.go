@@ -79,5 +79,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/users/{id}/collection", s.getCollection)
 	mux.HandleFunc("PUT /api/users/{id}/collection", s.setCollection)
 	mux.HandleFunc("GET /api/friend-codes/{code}", s.getFriendCode)
+	mux.HandleFunc("GET /api/attraction-settings", s.listAttractionSettings)
+	mux.HandleFunc("PUT /api/attraction-settings/{type}", s.updateAttractionSetting)
 	return mux
 }

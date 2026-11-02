@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
-import { useReservations } from "@/api/hooks";
+import { useAttractionSettings, useReservations } from "@/api/hooks";
 import { type Reservation } from "@/api/types";
 import { SLOT_MINUTES, type Slot, type SlotStatus, upcomingSlots } from "@/lib/slots";
 import { STAGE_HEIGHT, STAGE_WIDTH, useStageScale } from "@/lib/stage";
@@ -195,11 +195,14 @@ function AttractionPanel({
   attraction,
   reservations,
   now,
+  continuousOperation,
 }: {
   attraction: Attraction;
   /** 予約を取得できていないとき(読み込み中・取得失敗)はundefined。空きを推測では出さない。 */
   reservations: Reservation[] | undefined;
   now: Date;
+  /** trueの間は「次の空き」を固定枠の案内の代わりに「随時運行」と表示する。 */
+  continuousOperation: boolean;
 }) {
   const { colors } = attraction;
   const lastAccept = getLastAccept(attraction.type, now);
@@ -207,7 +210,8 @@ function AttractionPanel({
   const next = slots?.find((slot) => slot.status !== "full");
   // 最終受付の時刻になった、またそれまでの空きがなくなった(満席)場合は「本日終了」にする。
   // 時刻判定はAPI応答を待たずに分かるため、reservations未取得(読み込み中・失敗)でも適用する。
-  const lastAcceptLabel = isPastLastAccept(now, lastAccept) || (slots && !next) ? "本日終了" : lastAccept;
+  const closed = isPastLastAccept(now, lastAccept);
+  const lastAcceptLabel = closed || (slots && !next) ? "本日終了" : lastAccept;
   const style = {
     "--ink": colors.ink,
     "--card": colors.card,
@@ -248,7 +252,13 @@ function AttractionPanel({
         <div className="grid grid-cols-[1.25fr_1fr] gap-[22px]">
           <div className="flex flex-col gap-[4px] rounded-[20px] border-3 border-(--ink) bg-(--accent) px-[24px] py-[16px] text-(--accent-ink) shadow-[0_5px_0_var(--ink)]">
             <span className="text-[28px] font-bold">次の空き</span>
-            {next ? (
+            {closed ? (
+              <span className="flex h-[96px] items-center text-[40px] font-bold">本日の受付は終了しました</span>
+            ) : continuousOperation ? (
+              <span className="flex h-[96px] items-center font-[Outfit,'Zen_Maru_Gothic',sans-serif] text-[64px] leading-none font-light">
+                随時運行
+              </span>
+            ) : next ? (
               <span className="flex items-baseline gap-[18px]">
                 <span className="font-[Outfit,sans-serif] text-[96px] leading-none font-light">
                   {formatTime(next.at)}
@@ -318,6 +328,10 @@ export function MonitorPage() {
   // 残っていても古くなっている)のときに全枠「空きあり」や古い空きを見せないため。
   const { data, isSuccess } = useReservations(15_000);
   const reservations = isSuccess ? data : undefined;
+  // reservationsと同じく、直近の取得が成功しているときだけ設定を信用する。取得失敗時に
+  // 古い随時運行フラグが残って「本日終了」等の案内より優先されてしまうのを防ぐ。
+  const { data: settingsData, isSuccess: isSettingsSuccess } = useAttractionSettings(15_000);
+  const settings = isSettingsSuccess ? settingsData : undefined;
 
   return (
     <div className="fixed inset-0 flex items-center justify-center overflow-hidden bg-[linear-gradient(90deg,#E9E1D8_0_50%,#DDE2EE_50%_100%)]">
@@ -356,7 +370,15 @@ export function MonitorPage() {
 
         <main className="grid min-h-0 grow grid-cols-2 gap-[44px]">
           {ATTRACTIONS.map((attraction) => (
-            <AttractionPanel key={attraction.type} attraction={attraction} reservations={reservations} now={now} />
+            <AttractionPanel
+              key={attraction.type}
+              attraction={attraction}
+              reservations={reservations}
+              now={now}
+              continuousOperation={
+                settings?.find((s) => s.type === attraction.type)?.continuous_operation ?? false
+              }
+            />
           ))}
         </main>
 

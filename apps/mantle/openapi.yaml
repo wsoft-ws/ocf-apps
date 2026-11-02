@@ -445,6 +445,49 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/attraction-settings:
+    get:
+      summary: アトラクション単位の運営設定一覧
+      description: 設定行が無いtypeはcontinuous_operation=false(通常運行)として補って返す。
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttractionSetting"
+
+  /api/attraction-settings/{type}:
+    put:
+      summary: アトラクション単位の運営設定を更新
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ReservationType"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [continuous_operation]
+              properties:
+                continuous_operation:
+                  type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttractionSetting"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
   /api/friend-codes/{code}:
     get:
       summary: 知り合いコードの持ち主(追加前の確認用)
@@ -509,6 +552,17 @@ components:
       type: string
       enum: [mistery, shooting]
       description: どちらのアトラクションの予約か。1つの予約はどちらか一方のみに属する。
+
+    AttractionSetting:
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/ReservationType"
+        continuous_operation:
+          type: boolean
+          description: |
+            時間枠を使わず随時受け付ける運行形態かどうか。trueの間、会場モニターは
+            「次の空き」の代わりに「随時運行」を表示する。
 
     HighScore:
       type: string

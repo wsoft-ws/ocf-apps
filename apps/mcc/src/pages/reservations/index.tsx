@@ -2,12 +2,13 @@ import { CalendarDaysIcon, Clock3Icon, PlusIcon, UsersIcon } from "lucide-react"
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { useReservations } from "@/api/hooks";
+import { useAttractionSettings, useReservations, useUpdateAttractionSetting } from "@/api/hooks";
 import {
   RESERVATION_CAPACITY,
   RESERVATION_CODE_PREFIX,
   RESERVATION_SLOT_MINUTES,
   RESERVATION_TYPE_LABELS,
+  RESERVATION_TYPES,
   type Reservation,
 } from "@/api/types";
 import { Button } from "@/components/ui/button";
@@ -339,6 +340,32 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
   );
 }
 
+/**
+ * アトラクションごとの「随時運行」切り替え。ONにすると会場モニターの「次の空き」が
+ * 固定枠の案内の代わりに「随時運行」になる(入場列での随時案内に合わせる運営操作)。
+ */
+function ContinuousOperationToggles() {
+  const { data: settings } = useAttractionSettings();
+  const update = useUpdateAttractionSetting();
+  const continuousByType = new Map((settings ?? []).map((s) => [s.type, s.continuous_operation]));
+
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-background px-4 py-3 text-sm shadow-sm">
+      {RESERVATION_TYPES.map((type) => (
+        <label key={type} className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={continuousByType.get(type) ?? false}
+            onChange={(e) => update.mutate({ type, continuous_operation: e.target.checked })}
+          />
+          {RESERVATION_TYPE_LABELS[type]}を随時運行にする
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function ReservationsPage() {
   const { data, isPending, isError, error } = useReservations();
 
@@ -354,6 +381,8 @@ export function ReservationsPage() {
           新規予約
         </Button>
       </div>
+
+      <ContinuousOperationToggles />
 
       {isPending ? (
         <div className="space-y-3 rounded-xl border bg-background p-5 shadow-sm">

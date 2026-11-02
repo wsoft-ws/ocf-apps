@@ -9,9 +9,11 @@ import { toast } from "sonner";
 import { apiFetch } from "@/api/client";
 import {
   type Attendee,
+  type AttractionSetting,
   type Collection,
   type Reservation,
   type User,
+  attractionSettingsListSchema,
   collectionSchema,
   overallRankingSchema,
   reservationSchema,
@@ -111,6 +113,31 @@ export function useDeleteReservation() {
       apiFetch<void>(`/api/reservations/${id}`, { method: "DELETE" }),
     invalidateKey: ["reservations"],
     successMessage: "予約を削除しました。",
+  });
+}
+
+/** refetchIntervalを渡すと定期的に取り直す(会場モニターのように常設する画面向け)。 */
+export function useAttractionSettings(refetchInterval?: number) {
+  return useQuery({
+    queryKey: ["attraction-settings"],
+    queryFn: async () =>
+      attractionSettingsListSchema.parse(
+        await apiFetch<unknown>("/api/attraction-settings"),
+      ),
+    refetchInterval,
+  });
+}
+
+export function useUpdateAttractionSetting() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ type, continuous_operation }: { type: Reservation["type"]; continuous_operation: boolean }) =>
+      apiFetch<AttractionSetting>(`/api/attraction-settings/${type}`, {
+        method: "PUT",
+        body: JSON.stringify({ continuous_operation }),
+      }),
+    onError: (error) => toast.error(error.message),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["attraction-settings"] }),
   });
 }
 
