@@ -194,7 +194,7 @@ export const reservationsListSchema = z.array(reservationSchema);
  * アトラクション(type)単位の運営設定。continuous_operationは時間枠を使わず随時受け付ける
  * 運行形態かどうかで、trueの間は会場モニターの「次の空き」が「随時運行」になる。
  */
-export const attractionSettingSchema = z.object({
+const attractionSettingSchema = z.object({
   type: z.enum(RESERVATION_TYPES),
   continuous_operation: z.boolean(),
 });
