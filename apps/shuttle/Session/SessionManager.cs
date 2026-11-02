@@ -22,6 +22,10 @@ public sealed class SessionManager : IUnityMessageHandler
     // 1発ごとの振動。連射の間隔より短くして、連射中も1発ずつの手応えが分かるようにする
     static readonly TimeSpan ShotRumble = TimeSpan.FromMilliseconds(200);
 
+    // session_readyを受けたら、使うPodのWiiリモコンのLEDをすべて点滅させて振動させ、ゲームが始まったことを知らせる
+    static readonly TimeSpan ReadyBlink = TimeSpan.FromSeconds(1);
+    static readonly TimeSpan ReadyRumble = TimeSpan.FromSeconds(1);
+
     // 連射の間隔。トリガーを引きっぱなしにすると、この間隔でshotを送り続ける。
     // 特殊弾頭ごとに変える場合はFireIntervalByWarheadに書く(ないものはFireInterval)
     static readonly TimeSpan FireInterval = TimeSpan.FromMilliseconds(1000);
@@ -137,6 +141,7 @@ public sealed class SessionManager : IUnityMessageHandler
     // 失敗した(success=false)場合は待機に戻す。mantleはreadyのままなので、画面からもう一度始められる
     async Task OnSessionReadyAsync(UnityInbound message, IUnityConnection connection, CancellationToken ct)
     {
+        long[] podIds;
         lock (gate)
         {
             if (phase != SessionPhase.Preparing || sid != message.Sid)
@@ -144,6 +149,7 @@ public sealed class SessionManager : IUnityMessageHandler
                 Log.Error($"unexpected session_ready: sid={message.Sid} (current sid={sid}, phase={phase})");
                 return;
             }
+            podIds = [.. warheads.Keys];
             if (message.Success)
             {
                 phase = SessionPhase.Playing;
@@ -165,6 +171,7 @@ public sealed class SessionManager : IUnityMessageHandler
             return;
         }
 
+        foreach (var podId in podIds) wiimotes.Signal(podId, ReadyBlink, ReadyRumble);
         Log.Info($"session {message.Sid} playing (udp target={(udp.Target is { } t ? t.ToString() : "未設定、aim/shotは送信されません")})");
         // Unityはもう始まっているので、mantleの更新に失敗してもゲームは止めない(終了時にcompletedにする)
         try
