@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.0.35](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.34...v0.0.35) - 2026-11-02
+
+- feat: export attraction metrics and events via OpenTelemetry by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/258
+- Update dependency @tanstack/react-query to v5.105.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/257
+
 ## [v0.0.34](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.33...v0.0.34) - 2026-11-02
 
 - mcc: ダッシュボード画面(日別ゲームプレイ数)を追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/255
