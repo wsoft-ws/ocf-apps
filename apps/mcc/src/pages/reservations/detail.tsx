@@ -8,6 +8,7 @@ import {
   useDeleteAttendee,
   useDeleteReservation,
   useIssueRecruitmentNotice,
+  useIssueSlip,
   useReservation,
   useUpdateReservation,
 } from "@/api/hooks";
@@ -75,6 +76,7 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
   const assignUserMutation = useAssignAttendeeUser(reservationId);
   const assignPodMutation = useAssignAttendeePod(reservationId);
   const issueRecruitmentNoticeMutation = useIssueRecruitmentNotice();
+  const issueSlipMutation = useIssueSlip();
 
   const isShooting = reservation.type === "shooting";
   const isMistery = reservation.type === "mistery";
@@ -171,6 +173,16 @@ function ReservationDetailForm({ reservation }: { reservation: Reservation }) {
             <Button type="submit" disabled={updateMutation.isPending}>
               更新
             </Button>
+            {isMistery && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={issueSlipMutation.isPending}
+                onClick={() => issueSlipMutation.mutate(reservation)}
+              >
+                伝票発行
+              </Button>
+            )}
             <ConfirmActionButton
               triggerLabel="予約を削除"
               triggerVariant="destructive"
