@@ -12,6 +12,8 @@ namespace shuttle
 
     public partial class Form1 : Form
     {
+        static readonly TimeSpan PodRumble = TimeSpan.FromSeconds(1);
+
         readonly UnityTcpServer? tcp;
         readonly MantleClient? mantle;
         readonly DebugTools? tools;
@@ -94,6 +96,42 @@ namespace shuttle
             finally
             {
                 startButton.Enabled = true;
+            }
+        }
+
+        // 指定したセッションIDの予約に参加するPodのWiiリモコン(仮想デバイス含む)をまとめて振動させ、どのリモコンを使うか分かるようにする
+        async void rumbleButton_Click(object? sender, EventArgs e)
+        {
+            if (mantle is null || tools is null) return;
+            var sessionId = (long)sessionIdInput.Value;
+
+            rumbleButton.Enabled = false;
+            try
+            {
+                var reservation = await mantle.GetReservationAsync(sessionId);
+                var podIds = (reservation.Members ?? [])
+                    .Where(a => a.PodId is not null)
+                    .Select(a => a.PodId!.Value)
+                    .Distinct()
+                    .ToList();
+                if (podIds.Count == 0)
+                {
+                    MessageBox.Show(this, $"セッション {sessionId} にPodIDが割り当てられた参加者がいません", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                foreach (var podId in podIds)
+                    tools.Wiimotes.Rumble(podId, PodRumble);
+                Log.Info($"session {sessionId}: Pod {string.Join(", ", podIds)} を振動させました");
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"session {sessionId}: Podの一括振動に失敗しました", ex);
+                MessageBox.Show(this, $"Podの一括振動に失敗しました: {ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                rumbleButton.Enabled = true;
             }
         }
 
