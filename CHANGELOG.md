@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.27](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.26...v0.0.27) - 2026-11-02
+
+- feat(geofront): ミステリーの勤務予定で予約番号を入力してユーザーを紐付ける by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/240
+
 ## [v0.0.26](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.25...v0.0.26) - 2026-11-02
 
 - shuttle: shot時の振動による照準のわずかな動きを抑制 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/237
