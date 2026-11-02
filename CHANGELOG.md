@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.34](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.33...v0.0.34) - 2026-11-02
+
+- mcc: ダッシュボード画面(日別ゲームプレイ数)を追加 by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/255
+
 ## [v0.0.33](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.32...v0.0.33) - 2026-11-02
 
 - fix(mcc): monitorの受付終了表示を「本日終了」に短縮する by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/251
