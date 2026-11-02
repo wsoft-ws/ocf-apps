@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -68,6 +69,10 @@ func reservationStatusRank(status string) int {
 		return -1
 	}
 }
+
+// maxMisteryCheckpoint はcheckpoint_idの最大値(クリア)。0〜11の対応はgeofrontの
+// checkpointOf(mistery-progress.ts)・mccのMISTERY_CHECKPOINT_LABELSと同じ。
+const maxMisteryCheckpoint = 11
 
 func validReservationType(t string) bool {
 	switch t {
@@ -349,6 +354,10 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Status != nil && !validReservationStatus(*in.Status) {
 		writeError(w, r, http.StatusBadRequest, "status must be one of accepted, playing, done, canceled, error")
+		return
+	}
+	if in.CheckpointID != nil && (*in.CheckpointID < 0 || *in.CheckpointID > maxMisteryCheckpoint) {
+		writeError(w, r, http.StatusBadRequest, fmt.Sprintf("checkpoint_id must be between 0 and %d", maxMisteryCheckpoint))
 		return
 	}
 

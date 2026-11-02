@@ -359,8 +359,10 @@ func recordMisteryUpdate(ctx context.Context, o reservationUpdateObs) {
 
 		// 前進したら、間を飛ばしたチェックポイントも含めて到達として数える
 		// (他端末の報告をポーリングで取り込むと、一度に複数進むことがあるため)。
+		// ループは有効なチェックポイントの範囲(0〜maxMisteryCheckpoint)に限る
+		// (この検証を入れる前に保存された範囲外の値が残っていても回数が爆発しないように)。
 		if to > from {
-			for c := from + 1; c <= to; c++ {
+			for c := max(from+1, 0); c <= min(to, maxMisteryCheckpoint); c++ {
 				ocfm.checkpointReached.Add(ctx, 1, addOpt(attrCheckpoint.Int64(c)))
 			}
 		}

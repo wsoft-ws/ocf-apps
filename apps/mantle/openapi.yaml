@@ -108,6 +108,9 @@ paths:
                 checkpoint_id:
                   type: integer
                   format: int64
+                  minimum: 0
+                  maximum: 11
+                  description: 謎解きの進行(0=未着手〜11=クリア)。範囲外は400
                 progress:
                   $ref: "#/components/schemas/MisteryProgress"
                 advance_only:

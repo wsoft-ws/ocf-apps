@@ -373,12 +373,12 @@ func TestMisteryReservationAdvanceOnly(t *testing.T) {
 	}
 
 	// クリア(done)後に、別端末のplaying報告でstatusが引き戻らない
-	got = patch(map[string]any{"status": "done", "checkpoint_id": 12, "advance_only": true})
-	if got.Status != "done" || got.CheckpointID == nil || *got.CheckpointID != 12 {
+	got = patch(map[string]any{"status": "done", "checkpoint_id": 11, "advance_only": true})
+	if got.Status != "done" || got.CheckpointID == nil || *got.CheckpointID != 11 {
 		t.Fatalf("after done: %+v", got)
 	}
 	got = patch(map[string]any{"status": "playing", "checkpoint_id": 6, "advance_only": true})
-	if got.Status != "done" || *got.CheckpointID != 12 {
+	if got.Status != "done" || *got.CheckpointID != 11 {
 		t.Fatalf("playing after done should be ignored: %+v", got)
 	}
 
@@ -655,5 +655,32 @@ func TestReservationMisteryProgressNullTimestampsNotOmitted(t *testing.T) {
 	}
 	if clearedAt != nil {
 		t.Fatalf("expected cleared_at to be null, got %v", clearedAt)
+	}
+}
+
+func TestUpdateReservationRejectsOutOfRangeCheckpoint(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Now().Add(time.Hour), "issuer": "staff", "type": "mistery",
+	})
+	var res Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatalf("decode reservation: %v", err)
+	}
+	path := fmt.Sprintf("/api/reservations/%d", res.ID)
+
+	for _, cp := range []int64{-1, maxMisteryCheckpoint + 1, 9223372036854775807} {
+		rec = doJSON(t, mux, http.MethodPatch, path, map[string]any{"checkpoint_id": cp})
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("checkpoint_id=%d: expected 400, got %d: %s", cp, rec.Code, rec.Body.String())
+		}
+	}
+	for _, cp := range []int64{0, maxMisteryCheckpoint} {
+		rec = doJSON(t, mux, http.MethodPatch, path, map[string]any{"checkpoint_id": cp})
+		if rec.Code != http.StatusOK {
+			t.Errorf("checkpoint_id=%d: expected 200, got %d: %s", cp, rec.Code, rec.Body.String())
+		}
 	}
 }
