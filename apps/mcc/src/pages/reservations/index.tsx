@@ -1,5 +1,5 @@
-import { CalendarDaysIcon, Clock3Icon, PlusIcon, UsersIcon } from "lucide-react";
-import { useState } from "react";
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, Clock3Icon, PlusIcon, UsersIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { useAttractionSettings, useReservations, useUpdateAttractionSetting } from "@/api/hooks";
@@ -45,6 +45,28 @@ function isToday(date: Date, today: Date) {
     date.getMonth() === today.getMonth() &&
     date.getDate() === today.getDate()
   );
+}
+
+function startOfDay(date: Date) {
+  const result = new Date(date);
+  result.setHours(0, 0, 0, 0);
+  return result;
+}
+
+function addDays(date: Date, delta: number) {
+  const result = new Date(date);
+  result.setDate(result.getDate() + delta);
+  return result;
+}
+
+/** 1秒ごとに更新される現在時刻。スケジュール表の「現在時刻の線」に使う。 */
+function useNow() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
 }
 
 function formatTime(date: Date) {
@@ -193,16 +215,30 @@ function peakOccupancyIfAdded(schedule: ScheduleItem[], type: Reservation["type"
   return peak;
 }
 
-function DaySchedule({ reservations }: { reservations: Reservation[] }) {
-  const [today] = useState(() => new Date());
+function DaySchedule({
+  reservations,
+  day,
+  onPrevDay,
+  onNextDay,
+  onToday,
+}: {
+  reservations: Reservation[];
+  day: Date;
+  onPrevDay: () => void;
+  onNextDay: () => void;
+  onToday: () => void;
+}) {
+  const now = useNow();
+  const isCurrentDay = isToday(now, day);
+  const nowTop = ((now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60) / 60) * HOUR_HEIGHT;
   const schedule = reservations
     .map((reservation) => ({ reservation, visitAt: new Date(reservation.visit_at) }))
-    .filter(({ visitAt }) => !Number.isNaN(visitAt.getTime()) && isToday(visitAt, today))
+    .filter(({ visitAt }) => !Number.isNaN(visitAt.getTime()) && isToday(visitAt, day))
     .sort((a, b) => a.visitAt.getTime() - b.visitAt.getTime());
   const laneOf = assignLanes(schedule);
   const itemsByLane = new Map<string, ScheduleItem[]>(LANES.map((lane) => [lane.key, []]));
   for (const item of schedule) itemsByLane.get(laneOf.get(item.reservation.id)!)!.push(item);
-  const dayLabel = today.toLocaleDateString("ja-JP", {
+  const dayLabel = day.toLocaleDateString("ja-JP", {
     month: "long",
     day: "numeric",
     weekday: "short",
@@ -215,7 +251,18 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
           <CalendarDaysIcon className="size-4 text-muted-foreground" />
           <h2 className="font-medium">{dayLabel} のスケジュール</h2>
         </div>
-        <span className="text-sm text-muted-foreground">{schedule.length}件</span>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon" aria-label="前の日" onClick={onPrevDay}>
+            <ChevronLeftIcon className="size-4" />
+          </Button>
+          <Button variant="outline" onClick={onToday}>
+            今日
+          </Button>
+          <Button variant="outline" size="icon" aria-label="次の日" onClick={onNextDay}>
+            <ChevronRightIcon className="size-4" />
+          </Button>
+          <span className="text-sm text-muted-foreground">{schedule.length}件</span>
+        </div>
       </div>
 
       <div className="max-h-[calc(100svh-15rem)] min-h-96 overflow-auto">
@@ -246,6 +293,14 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
                   {String(hour).padStart(2, "0")}:00
                 </span>
               ))}
+              {isCurrentDay && (
+                <span
+                  className="absolute right-3 -translate-y-1/2 text-xs font-medium tabular-nums text-red-500"
+                  style={{ top: nowTop }}
+                >
+                  {formatTime(now)}
+                </span>
+              )}
             </div>
 
             {LANES.map((lane) => (
@@ -263,9 +318,13 @@ function DaySchedule({ reservations }: { reservations: Reservation[] }) {
                   )),
                 )}
 
+                {isCurrentDay && (
+                  <div className="absolute inset-x-0 z-20 border-t-2 border-red-500" style={{ top: nowTop }} />
+                )}
+
                 {Array.from({ length: 96 }, (_, slot) => {
                   const start = slot * GRID_MINUTES;
-                  const slotDate = new Date(today);
+                  const slotDate = new Date(day);
                   slotDate.setHours(0, start, 0, 0);
 
                   const slotMs = RESERVATION_SLOT_MINUTES[lane.type] * 60000;
@@ -368,6 +427,7 @@ function ContinuousOperationToggles() {
 
 export function ReservationsPage() {
   const { data, isPending, isError, error } = useReservations();
+  const [day, setDay] = useState(() => startOfDay(new Date()));
 
   return (
     <div className="space-y-4">
@@ -394,7 +454,13 @@ export function ReservationsPage() {
           {error.message}
         </div>
       ) : (
-        <DaySchedule reservations={data} />
+        <DaySchedule
+          reservations={data}
+          day={day}
+          onPrevDay={() => setDay((d) => addDays(d, -1))}
+          onNextDay={() => setDay((d) => addDays(d, 1))}
+          onToday={() => setDay(startOfDay(new Date()))}
+        />
       )}
 
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
