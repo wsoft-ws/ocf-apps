@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.28](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.27...v0.0.28) - 2026-11-02
+
+- fix(geofront,mantle,mcc): 謎解きのエンディングをシューティング予約で分岐させない by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/241
+
 ## [v0.0.27](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.26...v0.0.27) - 2026-11-02
 
 - feat(geofront): ミステリーの勤務予定で予約番号を入力してユーザーを紐付ける by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/240
