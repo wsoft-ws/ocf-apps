@@ -41,6 +41,7 @@
             sessionIdLabel = new Label();
             sessionIdInput = new NumericUpDown();
             startButton = new Button();
+            rumbleButton = new Button();
             mantleUrlLabel = new Label();
             mantleUrlInput = new TextBox();
             applyMantleUrlButton = new Button();
@@ -118,6 +119,7 @@
             sessionPanel.Controls.Add(sessionIdLabel);
             sessionPanel.Controls.Add(sessionIdInput);
             sessionPanel.Controls.Add(startButton);
+            sessionPanel.Controls.Add(rumbleButton);
             sessionPanel.Controls.Add(mantleUrlLabel);
             sessionPanel.Controls.Add(mantleUrlInput);
             sessionPanel.Controls.Add(applyMantleUrlButton);
@@ -151,6 +153,14 @@
             startButton.Text = "セッション開始(&S)";
             startButton.Click += startButton_Click;
             //
+            // rumbleButton
+            //
+            rumbleButton.AutoSize = true;
+            rumbleButton.Name = "rumbleButton";
+            rumbleButton.TabIndex = 2;
+            rumbleButton.Text = "Pod一括振動(&R)";
+            rumbleButton.Click += rumbleButton_Click;
+            //
             // mantleUrlLabel
             //
             mantleUrlLabel.AutoSize = true;
@@ -162,14 +172,14 @@
             //
             mantleUrlInput.Name = "mantleUrlInput";
             mantleUrlInput.Size = new Size(240, 23);
-            mantleUrlInput.TabIndex = 2;
+            mantleUrlInput.TabIndex = 3;
             mantleUrlInput.KeyDown += mantleUrlInput_KeyDown;
             //
             // applyMantleUrlButton
             //
             applyMantleUrlButton.AutoSize = true;
             applyMantleUrlButton.Name = "applyMantleUrlButton";
-            applyMantleUrlButton.TabIndex = 3;
+            applyMantleUrlButton.TabIndex = 4;
             applyMantleUrlButton.Text = "適用";
             applyMantleUrlButton.Click += applyMantleUrlButton_Click;
             //
@@ -208,6 +218,7 @@
         private Label sessionIdLabel;
         private NumericUpDown sessionIdInput;
         private Button startButton;
+        private Button rumbleButton;
         private Label mantleUrlLabel;
         private TextBox mantleUrlInput;
         private Button applyMantleUrlButton;
