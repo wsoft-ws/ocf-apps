@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 )
@@ -677,6 +678,51 @@ func TestReservationMisteryHintsUsed(t *testing.T) {
 	got = patch(map[string]any{"checkpoint_id": 0, "progress": progress([]string{})})
 	if got.Progress == nil || len(got.Progress.HintsUsed) != 0 {
 		t.Fatalf("manual update should overwrite hints_used, got %+v", got.Progress)
+	}
+}
+
+// 同時に届いたadvance_onlyの報告でも、それぞれのhints_usedがすべて残る
+// (ロック待ちのあとに古いhints_usedで和集合をとって上書きしない)。
+func TestReservationMisteryHintsUsedConcurrent(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC), "issuer": "staff-a", "type": "mistery",
+	})
+	var created Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode created reservation: %v", err)
+	}
+	path := fmt.Sprintf("/api/reservations/%d", created.ID)
+
+	const n = 10
+	var wg sync.WaitGroup
+	codes := make([]int, n)
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			codes[i] = doJSON(t, mux, http.MethodPatch, path, map[string]any{
+				"advance_only": true, "checkpoint_id": 1,
+				"progress": map[string]any{"stage": 1, "found": []string{}, "hints_used": []string{fmt.Sprintf("1-%d-1", i)}},
+			}).Code
+		}()
+	}
+	wg.Wait()
+	for i, code := range codes {
+		if code != http.StatusOK {
+			t.Fatalf("patch %d: expected 200, got %d", i, code)
+		}
+	}
+
+	rec = doJSON(t, mux, http.MethodGet, path, nil)
+	var got Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode reservation: %v", err)
+	}
+	if got.Progress == nil || len(got.Progress.HintsUsed) != n {
+		t.Fatalf("expected %d hints after concurrent reports, got %+v", n, got.Progress)
 	}
 }
 

@@ -398,23 +398,32 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 
 	// メトリクス(metrics.go)用に、更新前の状態(created_at/playing_at/チェックポイント等)も
-	// ここでまとめて読む。reserv_mistery_teamへの書き込みはすべてこのreserv行のロックの
-	// 下で行われるので、FOR UPDATE OF rだけで更新前の値が確定する。
+	// ここで読む。reserv_mistery_teamへの書き込みはすべてこのreserv行のロックの
+	// 下で行われるので、ロックを取ったあとに読めば更新前の値が確定する。
 	// now()はトランザクション開始時刻で、後段のdone_at/playing_at/checkpoint_atと同じ値になる。
 	var reservType, currentStatus string
 	var currentVisitAt time.Time
 	obs := reservationUpdateObs{id: id, advanceOnly: in.AdvanceOnly}
 	err = tx.QueryRow(r.Context(),
-		`SELECT r.type, r.status, r.visit_at, r.created_at, r.playing_at, now(),
-		        m.table_id, m.checkpoint_id, m.checkpoint_at, m.progress
-		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
-		 WHERE r.id = $1 FOR UPDATE OF r`, id).
-		Scan(&reservType, &currentStatus, &currentVisitAt, &obs.createdAt, &obs.playingAt, &obs.now,
-			&obs.fromTableID, &obs.fromCheckpoint, &obs.checkpointAt, &obs.fromProgress)
+		`SELECT type, status, visit_at, created_at, playing_at, now()
+		 FROM reserv WHERE id = $1 FOR UPDATE`, id).
+		Scan(&reservType, &currentStatus, &currentVisitAt, &obs.createdAt, &obs.playingAt, &obs.now)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
 	} else if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+		return
+	}
+	// reserv_mistery_teamはロックを取ってから別の文で読む。同じ文でJOINして読むと、
+	// ロック待ちのあいだに先行トランザクションがコミットした値がREAD COMMITTEDでも
+	// 見えない(ロック対象のreserv行だけが読み直される)ため、同時に届いた報告の
+	// hints_usedの和集合やメトリクスの更新前の値が古いものになる。
+	err = tx.QueryRow(r.Context(),
+		`SELECT table_id, checkpoint_id, checkpoint_at, progress
+		 FROM reserv_mistery_team WHERE reserv_id = $1`, id).
+		Scan(&obs.fromTableID, &obs.fromCheckpoint, &obs.checkpointAt, &obs.fromProgress)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 		return
 	}
