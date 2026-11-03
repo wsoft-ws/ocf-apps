@@ -220,11 +220,31 @@ func (s *server) updateAttendee(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// resultにコレクションのデブリがあれば、そのユーザーの回収済みにする
+	// 終了済み(done)の予約のクルーにユーザーが紐付けられたら、そのプレイの結果を
+	// ハイスコア・ミッションに反映する(done時点で未紐付けだったクルーの取りこぼし対策)。
+	if in.UserID != nil {
+		if err := applyLateResult(r.Context(), tx, m.ID, *in.UserID); err != nil {
+			writeError(w, r, http.StatusInternalServerError, "failed to update attendee")
+			return
+		}
+	}
+
+	// resultにコレクションのデブリがあれば、そのユーザーの回収済みにする。
+	// resultが先に届いていて、後からユーザーが紐付けられた場合(ゲーム後に求人票の
+	// QRを読んだ等)は、保存済みのresultから回収済みにする(同じデブリは重複しない)。
+	debrisResult := in.Result
+	if debrisResult == nil && in.UserID != nil {
+		if err := tx.QueryRow(r.Context(),
+			`SELECT result FROM reserv_shooting_member WHERE reserv_member_id = $1 AND pod_id IS NOT NULL`, m.ID).
+			Scan(&debrisResult); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, r, http.StatusInternalServerError, "failed to record collection")
+			return
+		}
+	}
 	var newDebris []string
 	var collectionCompleted bool
-	if in.Result != nil && m.UserID != nil {
-		if newDebris, collectionCompleted, err = recordDebris(r.Context(), tx, *m.UserID, in.Result); err != nil {
+	if debrisResult != nil && m.UserID != nil {
+		if newDebris, collectionCompleted, err = recordDebris(r.Context(), tx, *m.UserID, debrisResult); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to record collection")
 			return
 		}

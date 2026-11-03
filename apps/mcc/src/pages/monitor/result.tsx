@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 
 import { useOverallRanking, useReservation, useReservations } from "@/api/hooks";
-import { DEBRIS_NAMES, type RankingEntry } from "@/api/types";
+import { DEBRIS_NAMES, type RankingEntry, rankingEntryKey } from "@/api/types";
 import { DebrisGlyph, OcfLogo, PixelShip, PodIcon, Starfield } from "@/components/monitor/pixel-art";
 import { type CrewResult, type GroupResult, TEAM_MISSION_SCORE, groupResult, latestFinishedShooting } from "@/lib/result";
 import { STAGE_HEIGHT, STAGE_WIDTH, useStageScale } from "@/lib/stage";
@@ -247,7 +247,7 @@ function CrewPanel({ crew, progress }: { crew: CrewResult[]; progress: number })
   );
 }
 
-function DailyRankingPanel({ daily, highlight }: { daily: RankingEntry[] | undefined; highlight: Set<number> }) {
+function DailyRankingPanel({ daily, highlight }: { daily: RankingEntry[] | undefined; highlight: Set<string> }) {
   return (
     <div className={`box-border flex flex-col gap-[4px] px-[18px] py-[16px] ${PANEL}`}>
       <div className="flex items-baseline justify-between px-[16px] pb-[6px]">
@@ -257,9 +257,9 @@ function DailyRankingPanel({ daily, highlight }: { daily: RankingEntry[] | undef
       {daily && daily.length > 0 ? (
         <div className="flex flex-col overflow-hidden">
           {daily.slice(0, 5).map((entry) => {
-            const color = entry.rank === 1 ? "text-[#D9A85E]" : highlight.has(entry.id) ? "text-[#F2B79A]" : "text-[#EEF0F5]";
+            const color = entry.rank === 1 ? "text-[#D9A85E]" : highlight.has(rankingEntryKey(entry)) ? "text-[#F2B79A]" : "text-[#EEF0F5]";
             return (
-              <div key={entry.id} className="grid h-[36px] grid-cols-[90px_minmax(0,1fr)_200px] items-center px-[16px]">
+              <div key={rankingEntryKey(entry)} className="grid h-[36px] grid-cols-[90px_minmax(0,1fr)_200px] items-center px-[16px]">
                 <span className={`${PIXEL} text-[18px] ${color}`}>{place(entry.rank)}</span>
                 <span className={`overflow-hidden text-[26px] text-ellipsis whitespace-nowrap ${color}`}>{entry.name}</span>
                 <span className={`${PIXEL} text-right text-[20px] ${color}`}>{pad(Number(entry.high_score), 6)}</span>
@@ -343,7 +343,10 @@ function ResultScreen({
 }) {
   const { progress, skip } = useCountUp();
   // 今日のランキングに入ったこのグループのクルーを目立たせる
-  const highlight = new Set(result.crew.flatMap((c) => (c.userId === null ? [] : [c.userId])));
+  // 今回のクルーをデイリーランキングで強調する(ゲストはクルーのIDで載る)
+  const highlight = new Set(
+    result.crew.map((c) => rankingEntryKey(c.userId === null ? { id: c.memberId, guest: true } : { id: c.userId })),
+  );
   return (
     <Frame onClick={skip}>
       <Header todayHigh={daily?.[0]} group={{ code, size: result.crew.length }} />
@@ -375,7 +378,7 @@ function WaitingScreen({ daily, message }: { daily: RankingEntry[] | undefined; 
         <span className="text-[34px] text-[#C9D1E6]">{message}</span>
       </div>
       <div className="relative grid min-h-0 flex-[0_0_236px] grid-cols-[620px_1fr] grid-rows-[minmax(0,1fr)] gap-[28px]">
-        <DailyRankingPanel daily={daily} highlight={new Set()} />
+        <DailyRankingPanel daily={daily} highlight={new Set<string>()} />
         <div className={`box-border flex flex-col justify-center gap-[12px] px-[32px] ${PANEL}`}>
           <span className={`${PIXEL} text-[16px] text-[#9FB3F0]`}>NEXT MISSION</span>
           <span className="text-[30px]">プレイが終わると、グループ全員のスコアがここに出ます</span>

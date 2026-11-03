@@ -314,7 +314,7 @@ paths:
   /api/ranking:
     get:
       summary: 全体ランキング(運営向け)
-      description: ユーザーを指定せず、ハイスコア上位limit人・今日のベスト上位limit人・掲載人数を返す。
+      description: ユーザーを指定せず、ハイスコア上位limit件・今日のベスト上位limit件・掲載人数を返す。ユーザーを紐付けないまま遊んだクルーのプレイ(終了済みでPodがありscoreが1以上)もゲストとして1プレイ1件で混ぜる。
       parameters:
         - name: limit
           in: query
@@ -774,6 +774,11 @@ components:
         same_team:
           type: boolean
           description: friendsでのみ使う。自分と同じチーム(予約)のクルーならtrue
+        guest:
+          type: boolean
+          description: >-
+            GET /api/rankingでのみ使う。ユーザーを紐付けないまま遊んだクルーの1プレイならtrue。
+            このときidはユーザーIDではなくクルー(attendee)のID、nameは「ゲスト」
 
     Ranking:
       type: object
@@ -797,7 +802,11 @@ components:
         total:
           type: integer
           format: int64
-          description: ランキングに掲載されている人数
+          description: ランキングに掲載されている人数(ユーザーのみ、ゲストは含まない)
+        guests:
+          type: integer
+          format: int64
+          description: overallに混ぜたゲストのプレイ件数
 
     OverallRanking:
       type: object

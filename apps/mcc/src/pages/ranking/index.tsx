@@ -3,7 +3,7 @@ import { useState } from "react";
 import { cn } from "cn";
 
 import { useOverallRanking } from "@/api/hooks";
-import { type RankingEntry } from "@/api/types";
+import { type RankingEntry, rankingEntryKey } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -47,12 +47,17 @@ function RankBadge({ rank }: { rank: number }) {
   );
 }
 
+/** ゲストはユーザーIDが無いので、クルーIDを添えて区別する */
+function EntryId({ entry }: { entry: RankingEntry }) {
+  return <>{entry.guest ? `クルー ${entry.id}` : `ID ${entry.id}`}</>;
+}
+
 function Podium({ entries }: { entries: RankingEntry[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       {entries.map((entry) => (
         <div
-          key={entry.id}
+          key={rankingEntryKey(entry)}
           className={cn(
             "flex items-center gap-3 rounded-xl border bg-background p-4 shadow-sm",
             entry.rank === 1 && "ring-1 ring-amber-400/40",
@@ -61,7 +66,9 @@ function Podium({ entries }: { entries: RankingEntry[] }) {
           <RankBadge rank={entry.rank} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{entry.name}</p>
-            <p className="text-xs text-muted-foreground">ID {entry.id}</p>
+            <p className="text-xs text-muted-foreground">
+              <EntryId entry={entry} />
+            </p>
           </div>
           <p className="shrink-0 text-lg font-semibold tabular-nums">
             {formatScore(entry.high_score)}
@@ -89,12 +96,12 @@ export function RankingPage() {
             スコアランキング
           </h1>
           <p className="text-sm text-muted-foreground">
-            シューティングのハイスコア上位です。数秒ごとに自動更新します。
+            シューティングのハイスコア上位です。ユーザー未登録で遊んだクルーも「ゲスト」として1プレイずつ載ります。数秒ごとに自動更新します。
           </p>
         </div>
         {data && (
           <span className="shrink-0 text-sm text-muted-foreground">
-            掲載 {data.total}人
+            掲載 {data.total}人{data.guests ? ` + ゲスト ${data.guests}件` : ""}
           </span>
         )}
       </div>
@@ -151,13 +158,15 @@ export function RankingPage() {
                 </TableHeader>
                 <TableBody>
                   {rest.map((entry) => (
-                    <TableRow key={entry.id}>
+                    <TableRow key={rankingEntryKey(entry)}>
                       <TableCell>
                         <RankBadge rank={entry.rank} />
                       </TableCell>
                       <TableCell>
                         <span className="font-medium">{entry.name}</span>
-                        <span className="ml-2 text-xs text-muted-foreground">ID {entry.id}</span>
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          <EntryId entry={entry} />
+                        </span>
                       </TableCell>
                       <TableCell className="text-right font-semibold tabular-nums">
                         {formatScore(entry.high_score)}

@@ -23,14 +23,26 @@ const rankingEntrySchema = z.object({
   name: z.string(),
   high_score: z.string(),
   icon: z.number(),
+  /** ユーザーを紐付けないまま遊んだクルーの1プレイならtrue。このときidはクルー(attendee)のID */
+  guest: z.boolean().optional(),
 });
 export type RankingEntry = z.infer<typeof rankingEntrySchema>;
+
+/**
+ * ランキングの行を一意に区別するキー。ゲストのidはクルーのIDでユーザーIDと
+ * 重なりうるので、ユーザーかゲストかも含める。
+ */
+export function rankingEntryKey(entry: { id: number; guest?: boolean }) {
+  return `${entry.guest ? "guest" : "user"}-${entry.id}`;
+}
 
 /** 運営向けの全体ランキング(GET /api/ranking)。総合と今日(JST)のベスト、掲載人数。 */
 export const overallRankingSchema = z.object({
   overall: z.array(rankingEntrySchema),
   daily: z.array(rankingEntrySchema),
   total: z.number(),
+  /** overallに混ぜたゲストのプレイ件数(古いmantleでは無い) */
+  guests: z.number().optional(),
 });
 
 /** コレクションのデブリの種類名(mantleのcollection.goと同じ14種、この順がNo.01〜14) */

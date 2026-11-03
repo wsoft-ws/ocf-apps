@@ -36,7 +36,15 @@ function UserDetailForm({ user }: { user: User }) {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          updateMutation.mutate({ name, high_score: highScore, ranked, warhead });
+          // high_scoreは編集したときだけ送る。mantleは送られた値でそのまま上書きするので、
+          // 画面を開いた時点の値を毎回送ると、開いている間に終わったゲームのスコアを
+          // (名前やranked等を直しただけで)古い値に巻き戻してしまう。
+          updateMutation.mutate({
+            name,
+            ...(highScore !== user.high_score ? { high_score: highScore } : {}),
+            ranked,
+            warhead,
+          });
         }}
       >
         <Field>
