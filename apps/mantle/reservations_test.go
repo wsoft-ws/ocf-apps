@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -613,6 +614,58 @@ func TestReservationMisteryProgressAdvanceOnly(t *testing.T) {
 	got = patch(map[string]any{"table_id": 5})
 	if got.Progress == nil || len(got.Progress.Found) != 0 {
 		t.Fatalf("update without progress should keep existing progress, got %+v", got.Progress)
+	}
+}
+
+// hints_usedは前進のみの報告どうしで和集合をとる(チーム内の端末が別々に開いた
+// ヒントをすべて数える)。運営の手動更新では送った値で上書きする。一覧(GET
+// /api/reservations)でもcheckpoint_id/progressを返す(mccの謎解き管理ページ用)。
+func TestReservationMisteryHintsUsed(t *testing.T) {
+	s := testServer(t)
+	mux := s.routes()
+
+	rec := doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC), "issuer": "staff-a", "type": "mistery",
+	})
+	var created Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode created reservation: %v", err)
+	}
+	path := fmt.Sprintf("/api/reservations/%d", created.ID)
+	patch := func(body map[string]any) Reservation {
+		rec := doJSON(t, mux, http.MethodPatch, path, body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("patch: expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		var got Reservation
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatalf("decode patched reservation: %v", err)
+		}
+		return got
+	}
+	progress := func(hints []string) map[string]any {
+		return map[string]any{"stage": 1, "found": []string{}, "hints_used": hints}
+	}
+
+	patch(map[string]any{"advance_only": true, "checkpoint_id": 1, "progress": progress([]string{"0-0-1", "1-0-1"})})
+	got := patch(map[string]any{"advance_only": true, "checkpoint_id": 1, "progress": progress([]string{"1-0-1", "1-0-2"})})
+	if got.Progress == nil || !reflect.DeepEqual(got.Progress.HintsUsed, []string{"0-0-1", "1-0-1", "1-0-2"}) {
+		t.Fatalf("advance_only reports should union hints_used, got %+v", got.Progress)
+	}
+
+	rec = doJSON(t, mux, http.MethodGet, "/api/reservations", nil)
+	var list []Reservation
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("decode list: %v", err)
+	}
+	if len(list) != 1 || list[0].CheckpointID == nil || *list[0].CheckpointID != 1 ||
+		list[0].Progress == nil || len(list[0].Progress.HintsUsed) != 3 {
+		t.Fatalf("list should include checkpoint_id and progress, got %+v", list)
+	}
+
+	got = patch(map[string]any{"checkpoint_id": 0, "progress": progress([]string{})})
+	if got.Progress == nil || len(got.Progress.HintsUsed) != 0 {
+		t.Fatalf("manual update should overwrite hints_used, got %+v", got.Progress)
 	}
 }
 

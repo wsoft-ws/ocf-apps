@@ -668,6 +668,7 @@ components:
       description: |
         geofront(謎解きアプリ)のProgressのうち、チームの複数端末間で合わせる
         必要がある項目だけを持つ(ヒント開閉等の端末ローカルなUI状態は含まない)。
+        hints_usedは前進のみの報告(advance_only)どうしで和集合をとり、運営の手動更新では送った値で上書きする。
       properties:
         stage:
           type: integer
@@ -688,6 +689,12 @@ components:
           format: int64
           nullable: true
           description: エポックミリ秒(JSのDate.now())
+        hints_used:
+          type: array
+          nullable: true
+          items:
+            type: string
+          description: チームの誰かが一度でも開いたヒントのキー(「段階-番号-1/2」)。件数がヒントを使った回数
 
     Attendee:
       type: object
