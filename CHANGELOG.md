@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.37](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.36...v0.0.37) - 2026-11-03
+
+- Add mystery game management dashboard with real-time progress tracking by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/267
+
 ## [v0.0.36](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.35...v0.0.36) - 2026-11-03
 
 - Redirect recruit flow directly to Pod settings instead of ticket by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/260
