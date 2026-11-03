@@ -1,5 +1,14 @@
 # Changelog
 
+## [v0.0.36](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.35...v0.0.36) - 2026-11-03
+
+- Redirect recruit flow directly to Pod settings instead of ticket by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/260
+- feat(shuttle): session_readyでPodのWiiリモコンのLEDを点滅させて振動させる by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/262
+- feat(geofront): 謎解きの回答ごとにテーブル番号・問題・誤答回数・所要時間をOTelで送る by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/263
+- fix(geofront): クリア後の「受付で画面を見せてハガキをもらう」案内を削除 by @ikotome in https://github.com/wsoft-ws/ocf-apps/pull/266
+- Update pnpm to v12.16.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/265
+- Update Node.js to v24.22.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/264
+
 ## [v0.0.35](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.34...v0.0.35) - 2026-11-02
 
 - feat: export attraction metrics and events via OpenTelemetry by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/258
