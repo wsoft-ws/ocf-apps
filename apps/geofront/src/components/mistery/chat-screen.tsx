@@ -219,7 +219,6 @@ function ChatRow({
             <span className="done-card__kicker">MISSION CLEAR</span>
             <span className="done-card__title">業務完了。おつかれさま！</span>
             <span className="done-card__stats">{clearStats(progress)}</span>
-            <span className="done-card__text">受付でこの画面を見せると、書き置きと同じ絵柄のハガキをもらえるよ。</span>
             <span className="done-card__guide">{DONE_GUIDE}</span>
           </div>
         );
