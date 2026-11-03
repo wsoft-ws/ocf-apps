@@ -437,6 +437,8 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	// 開いたヒントを消さないように)。運営の手動更新ではそのまま書く。
 	// 進捗(checkpoint_id)が遅れている端末からの報告でprogress自体は採用しない場合も、
 	// その端末で開いたヒントは残す(staleHints、下のUPSERTで既存のprogressへ書き戻す)。
+	// 運営がmccでcheckpoint_idだけ先に設定していてprogressがまだ無い場合は、
+	// hints_usedだけのprogressを作る(他の項目はゼロ値として読まれる)。
 	var staleHints []string
 	if in.AdvanceOnly && in.Progress != nil {
 		if obs.fromProgress != nil {
@@ -572,7 +574,7 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 			              OR EXCLUDED.checkpoint_id >= reserv_mistery_team.checkpoint_id)
 			      THEN EXCLUDED.progress
 			    WHEN $6::text[] IS NOT NULL
-			      THEN jsonb_set(reserv_mistery_team.progress, '{hints_used}', to_jsonb($6::text[]))
+			      THEN jsonb_set(COALESCE(reserv_mistery_team.progress, '{}'::jsonb), '{hints_used}', to_jsonb($6::text[]))
 			    ELSE reserv_mistery_team.progress
 			  END
 			RETURNING table_id, checkpoint_id, progress

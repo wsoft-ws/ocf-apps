@@ -679,6 +679,25 @@ func TestReservationMisteryHintsUsed(t *testing.T) {
 	if got.Progress == nil || len(got.Progress.HintsUsed) != 0 {
 		t.Fatalf("manual update should overwrite hints_used, got %+v", got.Progress)
 	}
+
+	// 運営がcheckpoint_idだけ先に設定してprogressが無い予約でも、それより遅れた
+	// 端末の報告のヒントは残る。
+	rec = doJSON(t, mux, http.MethodPost, "/api/reservations", map[string]any{
+		"visit_at": time.Date(2026, 11, 1, 11, 0, 0, 0, time.UTC), "issuer": "staff-a", "type": "mistery",
+	})
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode created reservation: %v", err)
+	}
+	path = fmt.Sprintf("/api/reservations/%d", created.ID)
+	if got = patch(map[string]any{"checkpoint_id": 5}); got.Progress != nil {
+		t.Fatalf("expected no progress yet, got %+v", got.Progress)
+	}
+	got = patch(map[string]any{"advance_only": true, "checkpoint_id": 1, "progress": progress([]string{"0-0-1"})})
+	if got.CheckpointID == nil || *got.CheckpointID != 5 || got.Progress == nil ||
+		got.Progress.Stage != 0 || !reflect.DeepEqual(got.Progress.HintsUsed, []string{"0-0-1"}) {
+		t.Fatalf("stale report on a reservation without progress should keep only its hints, got checkpoint=%v progress=%+v",
+			got.CheckpointID, got.Progress)
+	}
 }
 
 // 同時に届いたadvance_onlyの報告でも、それぞれのhints_usedがすべて残る
