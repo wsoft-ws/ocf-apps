@@ -653,13 +653,24 @@ func TestReservationMisteryHintsUsed(t *testing.T) {
 		t.Fatalf("advance_only reports should union hints_used, got %+v", got.Progress)
 	}
 
+	// checkpoint_idが遅れている端末の報告はprogressとしては採用しないが、
+	// その端末で開いたヒントは残す。
+	patch(map[string]any{"advance_only": true, "checkpoint_id": 2, "progress": progress([]string{})})
+	got = patch(map[string]any{"advance_only": true, "checkpoint_id": 1, "progress": map[string]any{
+		"stage": 0, "found": []string{}, "hints_used": []string{"1-1-1"},
+	}})
+	if got.Progress == nil || got.Progress.Stage != 1 ||
+		!reflect.DeepEqual(got.Progress.HintsUsed, []string{"0-0-1", "1-0-1", "1-0-2", "1-1-1"}) {
+		t.Fatalf("stale report should keep progress but add its hints, got %+v", got.Progress)
+	}
+
 	rec = doJSON(t, mux, http.MethodGet, "/api/reservations", nil)
 	var list []Reservation
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
 		t.Fatalf("decode list: %v", err)
 	}
-	if len(list) != 1 || list[0].CheckpointID == nil || *list[0].CheckpointID != 1 ||
-		list[0].Progress == nil || len(list[0].Progress.HintsUsed) != 3 {
+	if len(list) != 1 || list[0].CheckpointID == nil || *list[0].CheckpointID != 2 ||
+		list[0].Progress == nil || len(list[0].Progress.HintsUsed) != 4 {
 		t.Fatalf("list should include checkpoint_id and progress, got %+v", list)
 	}
 

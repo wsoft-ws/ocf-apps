@@ -426,8 +426,17 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 
 	// ヒントの使用は前進のみの報告どうしで和集合をとる(後着の端末が先着の端末で
 	// 開いたヒントを消さないように)。運営の手動更新ではそのまま書く。
-	if in.AdvanceOnly && in.Progress != nil && obs.fromProgress != nil {
-		in.Progress.HintsUsed = mergeHintsUsed(obs.fromProgress.HintsUsed, in.Progress.HintsUsed)
+	// 進捗(checkpoint_id)が遅れている端末からの報告でprogress自体は採用しない場合も、
+	// その端末で開いたヒントは残す(staleHints、下のUPSERTで既存のprogressへ書き戻す)。
+	var staleHints []string
+	if in.AdvanceOnly && in.Progress != nil {
+		if obs.fromProgress != nil {
+			in.Progress.HintsUsed = mergeHintsUsed(obs.fromProgress.HintsUsed, in.Progress.HintsUsed)
+		}
+		staleHints = in.Progress.HintsUsed
+		if staleHints == nil {
+			staleHints = []string{}
+		}
 	}
 
 	// 前進のみの報告では、statusを後退させたり終端状態(canceled/error/done)から
@@ -553,10 +562,12 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 			         AND (reserv_mistery_team.checkpoint_id IS NULL
 			              OR EXCLUDED.checkpoint_id >= reserv_mistery_team.checkpoint_id)
 			      THEN EXCLUDED.progress
+			    WHEN $6::text[] IS NOT NULL
+			      THEN jsonb_set(reserv_mistery_team.progress, '{hints_used}', to_jsonb($6::text[]))
 			    ELSE reserv_mistery_team.progress
 			  END
 			RETURNING table_id, checkpoint_id, progress
-			`, id, in.TableID, in.CheckpointID, in.AdvanceOnly, in.Progress).
+			`, id, in.TableID, in.CheckpointID, in.AdvanceOnly, in.Progress, staleHints).
 			Scan(&obs.toTableID, &obs.toCheckpoint, &obs.toProgress); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 			return
