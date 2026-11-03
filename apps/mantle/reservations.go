@@ -43,6 +43,30 @@ type MisteryProgress struct {
 	Approved  bool     `json:"approved"`
 	ClearedAt *int64   `json:"cleared_at"`
 	StartedAt *int64   `json:"started_at"`
+	// HintsUsed はチームの誰かが一度でも開いたヒントのキー(geofrontのhintsUsedのキー、
+	// 「段階-番号-1/2」)。mccの謎解き管理でヒントを使った回数(件数)を出すために使う。
+	// 前進のみの報告では既存の値と和集合をとる(mergeHintsUsed)。
+	HintsUsed []string `json:"hints_used"`
+}
+
+// mergeHintsUsed は前進のみの報告で、既に保存されているヒントを落とさないよう
+// 送られてきたhints_usedに既存のhints_usedを足す(順序は既存→新規)。
+// ヒントは一度開いたら減らないので、チーム内の端末が別々に開いた分も全部数える。
+func mergeHintsUsed(stored, incoming []string) []string {
+	if len(stored) == 0 {
+		return incoming
+	}
+	seen := make(map[string]bool, len(stored)+len(incoming))
+	merged := make([]string, 0, len(stored)+len(incoming))
+	for _, list := range [][]string{stored, incoming} {
+		for _, k := range list {
+			if !seen[k] {
+				seen[k] = true
+				merged = append(merged, k)
+			}
+		}
+	}
+	return merged
 }
 
 func validReservationStatus(status string) bool {
@@ -231,10 +255,12 @@ func (s *server) createReservation(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	// mcc側のスケジュール表はmisteryをtable_idでレーン分けして表示するので、
-	// 一覧でもreserv_mistery_teamをJOINしてtable_idを返す。人数はmcc側のバッジ表示用で、
+	// 一覧でもreserv_mistery_teamをJOINしてtable_idを返す。謎解き管理ページが
+	// テーブルごとの進捗(checkpoint_id/progress)を一覧だけで出せるよう、それらも返す。人数はmcc側のバッジ表示用で、
 	// 一覧では詳細(getReservation)のようにMembersをフルJOINせず件数だけ返す。
 	rows, err := s.db.Query(r.Context(),
 		`SELECT r.id, r.visit_at, r.created_at, r.done_at, r.playing_at, r.issuer, r.status, r.type, m.table_id,
+		        m.checkpoint_id, m.progress,
 		        (SELECT count(*) FROM reserv_member rm WHERE rm.reserv_id = r.id)
 		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
 		 ORDER BY r.id`)
@@ -248,7 +274,7 @@ func (s *server) listReservations(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var res Reservation
 		var memberCount int64
-		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.DoneAt, &res.PlayingAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &memberCount); err != nil {
+		if err := rows.Scan(&res.ID, &res.VisitAt, &res.CreatedAt, &res.DoneAt, &res.PlayingAt, &res.Issuer, &res.Status, &res.Type, &res.TableID, &res.CheckpointID, &res.Progress, &memberCount); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to list reservations")
 			return
 		}
@@ -372,19 +398,16 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 
 	// メトリクス(metrics.go)用に、更新前の状態(created_at/playing_at/チェックポイント等)も
-	// ここでまとめて読む。reserv_mistery_teamへの書き込みはすべてこのreserv行のロックの
-	// 下で行われるので、FOR UPDATE OF rだけで更新前の値が確定する。
+	// ここで読む。reserv_mistery_teamへの書き込みはすべてこのreserv行のロックの
+	// 下で行われるので、ロックを取ったあとに読めば更新前の値が確定する。
 	// now()はトランザクション開始時刻で、後段のdone_at/playing_at/checkpoint_atと同じ値になる。
 	var reservType, currentStatus string
 	var currentVisitAt time.Time
 	obs := reservationUpdateObs{id: id, advanceOnly: in.AdvanceOnly}
 	err = tx.QueryRow(r.Context(),
-		`SELECT r.type, r.status, r.visit_at, r.created_at, r.playing_at, now(),
-		        m.table_id, m.checkpoint_id, m.checkpoint_at, m.progress
-		 FROM reserv r LEFT JOIN reserv_mistery_team m ON m.reserv_id = r.id
-		 WHERE r.id = $1 FOR UPDATE OF r`, id).
-		Scan(&reservType, &currentStatus, &currentVisitAt, &obs.createdAt, &obs.playingAt, &obs.now,
-			&obs.fromTableID, &obs.fromCheckpoint, &obs.checkpointAt, &obs.fromProgress)
+		`SELECT type, status, visit_at, created_at, playing_at, now()
+		 FROM reserv WHERE id = $1 FOR UPDATE`, id).
+		Scan(&reservType, &currentStatus, &currentVisitAt, &obs.createdAt, &obs.playingAt, &obs.now)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, r, http.StatusNotFound, "reservation not found")
 		return
@@ -392,10 +415,39 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 		return
 	}
+	// reserv_mistery_teamはロックを取ってから別の文で読む。同じ文でJOINして読むと、
+	// ロック待ちのあいだに先行トランザクションがコミットした値がREAD COMMITTEDでも
+	// 見えない(ロック対象のreserv行だけが読み直される)ため、同時に届いた報告の
+	// hints_usedの和集合やメトリクスの更新前の値が古いものになる。
+	err = tx.QueryRow(r.Context(),
+		`SELECT table_id, checkpoint_id, checkpoint_at, progress
+		 FROM reserv_mistery_team WHERE reserv_id = $1`, id).
+		Scan(&obs.fromTableID, &obs.fromCheckpoint, &obs.checkpointAt, &obs.fromProgress)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
+		return
+	}
 
 	if (in.TableID != nil || in.CheckpointID != nil || in.Progress != nil) && reservType != "mistery" {
 		writeError(w, r, http.StatusBadRequest, "table_id/checkpoint_id/progress can only be set on a mistery reservation")
 		return
+	}
+
+	// ヒントの使用は前進のみの報告どうしで和集合をとる(後着の端末が先着の端末で
+	// 開いたヒントを消さないように)。運営の手動更新ではそのまま書く。
+	// 進捗(checkpoint_id)が遅れている端末からの報告でprogress自体は採用しない場合も、
+	// その端末で開いたヒントは残す(staleHints、下のUPSERTで既存のprogressへ書き戻す)。
+	// 運営がmccでcheckpoint_idだけ先に設定していてprogressがまだ無い場合は、
+	// hints_usedだけのprogressを作る(他の項目はゼロ値として読まれる)。
+	var staleHints []string
+	if in.AdvanceOnly && in.Progress != nil {
+		if obs.fromProgress != nil {
+			in.Progress.HintsUsed = mergeHintsUsed(obs.fromProgress.HintsUsed, in.Progress.HintsUsed)
+		}
+		staleHints = in.Progress.HintsUsed
+		if staleHints == nil {
+			staleHints = []string{}
+		}
 	}
 
 	// 前進のみの報告では、statusを後退させたり終端状態(canceled/error/done)から
@@ -521,10 +573,12 @@ func (s *server) updateReservation(w http.ResponseWriter, r *http.Request) {
 			         AND (reserv_mistery_team.checkpoint_id IS NULL
 			              OR EXCLUDED.checkpoint_id >= reserv_mistery_team.checkpoint_id)
 			      THEN EXCLUDED.progress
+			    WHEN $6::text[] IS NOT NULL
+			      THEN jsonb_set(COALESCE(reserv_mistery_team.progress, '{}'::jsonb), '{hints_used}', to_jsonb($6::text[]))
 			    ELSE reserv_mistery_team.progress
 			  END
 			RETURNING table_id, checkpoint_id, progress
-			`, id, in.TableID, in.CheckpointID, in.AdvanceOnly, in.Progress).
+			`, id, in.TableID, in.CheckpointID, in.AdvanceOnly, in.Progress, staleHints).
 			Scan(&obs.toTableID, &obs.toCheckpoint, &obs.toProgress); err != nil {
 			writeError(w, r, http.StatusInternalServerError, "failed to update reservation")
 			return

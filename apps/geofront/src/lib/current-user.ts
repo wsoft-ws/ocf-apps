@@ -274,6 +274,8 @@ export type MisteryProgress = {
   approved: boolean;
   cleared_at: number | null;
   started_at: number | null;
+  /** チームの誰かが一度でも開いたヒントのキー(mccの謎解き管理でヒント回数として出す) */
+  hints_used?: string[] | null;
 };
 
 export type Reservation = {

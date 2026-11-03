@@ -67,7 +67,8 @@ CREATE TABLE IF NOT EXISTS reserv_mistery_team (
 
 -- progress: チームで共有する進行状態(JSONB)。mistery-progress.tsのProgressのうち、
 -- 複数端末間で合わせる必要がある項目のみ(stage/found/approved/booked/
--- cleared_at/started_at)。hintsShown等の端末ローカルなUI状態は含めない。
+-- cleared_at/started_at/hints_used)。hintsShown等の端末ローカルなUI状態は含めない。
+-- hints_usedはチームで一度でも開いたヒントのキーで、mccの謎解き管理でヒント回数を出す。
 ALTER TABLE reserv_mistery_team ADD COLUMN IF NOT EXISTS progress JSONB;
 
 -- checkpoint_at: 今のcheckpoint_idになった時刻。チェックポイントごとの滞在時間を

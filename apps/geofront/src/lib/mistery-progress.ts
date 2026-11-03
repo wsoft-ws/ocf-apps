@@ -238,7 +238,10 @@ export function attachReservation(id: number, table?: number | null) {
   reportProgress(read());
 }
 
-/** advanceReservationへ送るペイロード。チームで共有する進行状態だけを持つ(hintsShown等の端末ローカルなUI状態は含めない) */
+/**
+ * advanceReservationへ送るペイロード。チームで共有する進行状態だけを持つ(hintsShown等の端末ローカルなUI状態は含めない)。
+ * hintsUsedは運営がmccでヒント回数を見られるよう、一度でも開いたヒントのキーを送る(mantleが端末間で和集合をとる)。
+ */
 function buildReportPayload(p: Progress) {
   return {
     status: (isCleared(p) ? "done" : "playing") as "playing" | "done",
@@ -249,6 +252,7 @@ function buildReportPayload(p: Progress) {
       approved: p.approved,
       cleared_at: p.clearedAt,
       started_at: p.startedAt,
+      hints_used: Object.keys(p.hintsUsed),
     },
   };
 }
@@ -303,6 +307,8 @@ function mergeSharedProgress(local: Progress, remote: RemoteMisteryProgress | nu
     found,
     approved: local.approved || !!remote.approved || stage >= 6,
     clearedAt: local.clearedAt ?? remote.cleared_at ?? null,
+    // チームの他端末で開いたヒントも数える(クリア時の回数をチーム全体で揃える)
+    hintsUsed: { ...local.hintsUsed, ...Object.fromEntries((remote.hints_used ?? []).map((k) => [k, true as const])) },
   };
   // 他の端末で段階1の回答枠が埋まったら、まだ空いている曜日へ回答枠を移す
   if (ROOM_OF_DAY[local.day] && found.includes(ROOM_OF_DAY[local.day])) merged.day = nextOpenDay(found, local.day);

@@ -1,4 +1,4 @@
-import { BarChart3Icon, CalendarCheckIcon, MedalIcon, MonitorIcon, TrophyIcon, UsersIcon } from "lucide-react";
+import { BarChart3Icon, CalendarCheckIcon, MedalIcon, MonitorIcon, PuzzleIcon, TrophyIcon, UsersIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import { cn } from "cn";
 
@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 const navItems = [
   { to: "/", label: "予約一覧", icon: CalendarCheckIcon, end: true },
   { to: "/dashboard", label: "ダッシュボード", icon: BarChart3Icon, end: false },
+  { to: "/mistery", label: "謎解き管理", icon: PuzzleIcon, end: false },
   { to: "/users", label: "ユーザー管理", icon: UsersIcon, end: false },
   { to: "/ranking", label: "ランキング", icon: TrophyIcon, end: false },
   { to: "/monitor", label: "会場モニター", icon: MonitorIcon, end: true },

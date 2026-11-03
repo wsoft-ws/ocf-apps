@@ -171,18 +171,34 @@ export const RESERVATION_SLOT_MINUTES: Record<
   shooting: 15,
 };
 
+/**
+ * ミステリーのチームで共有する進行状態(geofrontが報告する)。cleared_at/started_atは
+ * エポックミリ秒。hints_usedはチームで一度でも開いたヒントのキーで、件数がヒント回数。
+ */
+const misteryProgressSchema = z.object({
+  stage: z.number(),
+  found: z.array(z.string()).nullable().optional(),
+  approved: z.boolean().optional(),
+  cleared_at: z.number().nullable().optional(),
+  started_at: z.number().nullable().optional(),
+  hints_used: z.array(z.string()).nullable().optional(),
+});
+
 export const reservationSchema = z.object({
   id: z.number(),
   visit_at: z.string(),
   created_at: z.string(),
   // done_at: statusがdoneになった実際の時刻(予定時刻のvisit_atとは別物)。
   done_at: z.string().nullable().optional(),
+  // playing_at: statusが初めてplayingになった時刻(謎解き管理の経過時間の起点の予備)。
+  playing_at: z.string().nullable().optional(),
   issuer: z.string(),
   status: z.enum(RESERVATION_STATUSES),
   type: z.enum(RESERVATION_TYPES),
   // mistery型予約のみ値を持つ(物理テーブル番号・進行チェックポイント)
   table_id: z.number().nullable().optional(),
   checkpoint_id: z.number().nullable().optional(),
+  progress: misteryProgressSchema.nullable().optional(),
   members: z.array(memberSchema).optional(),
   // 一覧(GET /api/reservations)のみ返る人数。詳細はmembersの件数で分かる
   member_count: z.number().optional(),
