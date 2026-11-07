@@ -1,5 +1,26 @@
 # Changelog
 
+## [v0.0.38](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.37...v0.0.38) - 2026-11-07
+
+- Update dependency lucide-react to v1.62.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/269
+- Update dependency baseline-browser-mapping to v2.11.34 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/271
+- Update dependency react-router to v8.5.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/272
+- Update pnpm to v12.16.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/274
+- Update dependency lucide-react to v1.63.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/277
+- Update dependency oxlint to v1.90.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/270
+- Update dependency @types/node to v26.6.6 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/278
+- Update dependency @opentelemetry/semantic-conventions to v1.44.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/280
+- Update dependency @sentry/react to v11.10.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/279
+- Update dependency lucide-react to v1.64.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/281
+- Update dependency knip to v6.44.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/282
+- Update dependency shadcn to v4.23.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/275
+- Update Node.js by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/276
+- Update dependency cn to v0.5.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/283
+- Update dependency lucide-react to v1.65.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/284
+- Update pnpm to v12.17.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/285
+- Update module github.com/jackc/pgx/v5 to v5.12.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/286
+- Update dependency lucide-react to v1.66.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/287
+
 ## [v0.0.37](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.36...v0.0.37) - 2026-11-03
 
 - Add mystery game management dashboard with real-time progress tracking by @taiseiue in https://github.com/wsoft-ws/ocf-apps/pull/267
