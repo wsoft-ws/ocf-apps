@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.0.40](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.39...v0.0.40) - 2026-11-11
+
+- Update dependency @tanstack/react-query to v5.105.3 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/291
+- Update dependency baseline-browser-mapping to v2.11.35 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/294
+- Update dependency cn to v0.5.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/292
+- Update tailwindcss monorepo to v4.3.4 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/295
+- Update dependency @vitejs/plugin-react to v6.2.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/296
+
 ## [v0.0.39](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.38...v0.0.39) - 2026-11-08
 
 - Update dependency @tanstack/react-query to v5.105.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/289
