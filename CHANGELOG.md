@@ -7,6 +7,9 @@
 - Update dependency cn to v0.5.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/292
 - Update tailwindcss monorepo to v4.3.4 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/295
 - Update dependency @vitejs/plugin-react to v6.2.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/296
+- Update dependency oxlint to v1.91.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/299
+- Update dependency lucide-react to v1.67.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/297
+- Update Songmu/tagpr action to v1.22.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/298
 
 ## [v0.0.39](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.38...v0.0.39) - 2026-11-08
 
