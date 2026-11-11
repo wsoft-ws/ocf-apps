@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.41](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.40...v0.0.41) - 2026-11-11
+
+- Update dependency lucide-react to v1.68.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/301
+
 ## [v0.0.40](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.39...v0.0.40) - 2026-11-11
 
 - Update dependency @tanstack/react-query to v5.105.3 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/291
