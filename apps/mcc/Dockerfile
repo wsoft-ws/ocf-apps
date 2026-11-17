@@ -5,7 +5,7 @@
 # 見つからず壊れるため、CIランナーと同じglibc系(bookworm-slim)を使う。
 #
 # ビルドコンテキストはリポジトリルート(pnpm workspace全体)。
-FROM node:26.12.1-bookworm-slim AS build
+FROM node:26.13.0-bookworm-slim AS build
 WORKDIR /app
 # Node 26ではcorepackが同梱されなくなったため、明示的にインストールする。
 RUN npm install -g corepack@latest && corepack enable
