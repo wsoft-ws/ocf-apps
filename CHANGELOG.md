@@ -1,5 +1,27 @@
 # Changelog
 
+## [v0.0.42](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.41...v0.0.42) - 2026-11-17
+
+- Update dependency @tanstack/react-query to v5.106.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/303
+- Update pnpm to v12.18.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/305
+- Update dependency @tanstack/react-query to v5.106.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/306
+- Update dependency vite to v8.3.6 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/307
+- Update dependency @opentelemetry/instrumentation-document-load to ^0.70.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/310
+- Update dependency @sentry/react to v11.11.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/308
+- Update dependency knip to v6.44.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/316
+- Update tailwindcss monorepo to v4.3.5 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/314
+- Update dependency @tanstack/react-query to v5.107.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/315
+- Update dependency @tanstack/router-cli to v1.168.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/317
+- Update dependency vite to v8.3.7 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/319
+- Update Node.js by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/311
+- Update dependency @vitejs/plugin-react to v6.3.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/318
+- Update dependency @sentry/react to v11.12.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/322
+- Update dependency knip to v6.45.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/321
+- Update pnpm to v12.19.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/320
+- Update dependency oxlint to v1.93.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/313
+- Update opentelemetry-js monorepo by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/312
+- Update dependency lucide-react to v1.71.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/309
+
 ## [v0.0.41](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.40...v0.0.41) - 2026-11-11
 
 - Update dependency lucide-react to v1.68.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/301
