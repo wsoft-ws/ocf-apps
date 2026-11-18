@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.0.43](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.42...v0.0.43) - 2026-11-18
+
+- Update dependency vite to v8.3.8 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/323
+
 ## [v0.0.42](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.41...v0.0.42) - 2026-11-17
 
 - Update dependency @tanstack/react-query to v5.106.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/303
