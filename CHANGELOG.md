@@ -1,5 +1,18 @@
 # Changelog
 
+## [v0.0.44](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.43...v0.0.44) - 2026-11-21
+
+- Update dependency knip to v6.45.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/325
+- Update dependency lucide-react to v1.72.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/326
+- Update dependency baseline-browser-mapping to v2.11.36 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/328
+- Update Node.js to v26.13.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/329
+- Update module github.com/jackc/pgx/v5 to v5.13.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/330
+- Update dependency @opentelemetry/instrumentation to v0.301.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/332
+- Update dependency baseline-browser-mapping to v2.11.37 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/334
+- Update dependency @opentelemetry/instrumentation-document-load to v0.70.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/333
+- Update pnpm to v12.21.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/331
+- Update dependency lucide-react to v1.73.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/335
+
 ## [v0.0.43](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.42...v0.0.43) - 2026-11-18
 
 - Update dependency vite to v8.3.8 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/323
