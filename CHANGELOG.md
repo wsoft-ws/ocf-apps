@@ -1,5 +1,32 @@
 # Changelog
 
+## [v0.0.45](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.44...v0.0.45) - 2026-12-01
+
+- Update golang Docker tag to v1.27.4 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/336
+- Update dependency baseline-browser-mapping to v2.11.38 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/338
+- Update dependency @sentry/react to v11.13.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/337
+- Update dependency lucide-react to v1.74.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/341
+- Update dependency @sentry/react to v11.14.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/342
+- Update dependency @tanstack/react-query to v5.108.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/343
+- Update dependency oxlint to v1.94.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/340
+- Update dependency react-router to v8.5.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/345
+- Update actions/create-github-app-token action to v3.4.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/346
+- Update dependency knip to v6.46.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/347
+- Update dependency @tanstack/react-query to v5.108.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/349
+- Update dependency baseline-browser-mapping to v2.11.39 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/350
+- Update dependency lucide-react to v1.77.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/348
+- Update dependency @tanstack/react-query to v5.108.2 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/352
+- Update dependency @sentry/react to v11.16.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/351
+- Update dependency knip to v6.47.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/353
+- Update pnpm to v12.22.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/344
+- Update pnpm to v12.23.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/354
+- Update dependency @tanstack/react-query to v5.108.3 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/355
+- Update dependency knip to v6.48.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/356
+- Update dependency lucide-react to v1.78.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/357
+- Update dependency @tanstack/react-query to v5.108.4 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/358
+- Update dependency @sentry/react to v11.17.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/359
+- Update dependency oxlint to v1.95.0 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/360
+
 ## [v0.0.44](https://github.com/wsoft-ws/ocf-apps/compare/v0.0.43...v0.0.44) - 2026-11-21
 
 - Update dependency knip to v6.45.1 by @renovate[bot] in https://github.com/wsoft-ws/ocf-apps/pull/325
